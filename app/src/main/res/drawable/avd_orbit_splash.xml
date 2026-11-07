@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orbit · animated splash icon (Android 12+ SplashScreen API). ~800 ms total.
+     The planet settles in, the orbit draws around it, then the moon arrives. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <group android:rotation="-20" android:pivotX="54" android:pivotY="54">
+                <path android:name="orbitBack" android:pathData="M23,54 A31,11 0 0,1 85,54"
+                    android:strokeColor="#1C1A17" android:strokeWidth="2.2" android:strokeLineCap="round"
+                    android:trimPathEnd="0"/>
+                <group android:name="core" android:pivotX="54" android:pivotY="54"
+                    android:scaleX="0.82" android:scaleY="0.82">
+                    <path android:name="coreFill" android:pathData="M39,54 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0"
+                        android:fillColor="#A8C9C8" android:fillAlpha="0"/>
+                </group>
+                <path android:name="knockout" android:pathData="M73.09,62.67 A31,11 0 0,1 34.91,62.67"
+                    android:strokeColor="#FAF7F1" android:strokeWidth="4.6" android:trimPathEnd="0"/>
+                <path android:name="orbitFront" android:pathData="M85,54 A31,11 0 0,1 23,54"
+                    android:strokeColor="#1C1A17" android:strokeWidth="2.2" android:strokeLineCap="round"
+                    android:trimPathEnd="0"/>
+                <group android:name="moon" android:pivotX="79.39" android:pivotY="60.31"
+                    android:scaleX="0" android:scaleY="0">
+                    <path android:pathData="M73.79,60.31 a5.6,5.6 0 1,0 11.2,0 a5.6,5.6 0 1,0 -11.2,0" android:fillColor="#FAF7F1"/>
+                    <path android:pathData="M75.19,60.31 a4.2,4.2 0 1,0 8.4,0 a4.2,4.2 0 1,0 -8.4,0" android:fillColor="#F45B0B"/>
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="coreFill">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1"
+                android:duration="320" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+        </aapt:attr>
+    </target>
+    <target android:name="core">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0.82" android:valueTo="1"
+                    android:duration="420" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0.82" android:valueTo="1"
+                    android:duration="420" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="orbitBack">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="160" android:duration="300" android:interpolator="@android:interpolator/fast_out_linear_in"/>
+        </aapt:attr>
+    </target>
+    <target android:name="orbitFront">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="460" android:duration="300" android:interpolator="@android:interpolator/linear_out_slow_in"/>
+        </aapt:attr>
+    </target>
+    <target android:name="knockout">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="520" android:duration="200" android:interpolator="@android:interpolator/linear"/>
+        </aapt:attr>
+    </target>
+    <target android:name="moon">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1"
+                    android:startOffset="640" android:duration="200" android:interpolator="@android:interpolator/overshoot"/>
+                <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1"
+                    android:startOffset="640" android:duration="200" android:interpolator="@android:interpolator/overshoot"/>
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

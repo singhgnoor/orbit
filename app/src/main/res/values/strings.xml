@@ -1,3 +1,345 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">orbit</string>
+    <string name="app_name">Orbit</string>
+    <string name="tagline">A little more life, a little less chaos.</string>
+
+    <!-- Nav -->
+    <string name="nav_today">Today</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_habits">Habits</string>
+    <string name="nav_dump">Dump</string>
+
+    <!-- Common -->
+    <string name="dot_sep">" · "</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_open">Open</string>
+    <string name="action_see_all">See all</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_done">Done</string>
+    <string name="action_back">Back</string>
+    <string name="action_add">Add</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_settings">Level %1$d. Open settings</string>
+    <string name="xp_amount">%1$s XP</string>
+    <string name="xp_plus">+%1$d XP</string>
+    <string name="level_at">Lv%1$d @ %2$s</string>
+    <string name="tag_priority">P%1$d</string>
+    <string name="tag_todo">Todo</string>
+    <string name="tag_idea">Idea</string>
+    <string name="tag_worry">Worry</string>
+    <string name="tag_note">Note</string>
+
+    <!-- Greetings -->
+    <string name="greeting_morning">Morning, %1$s</string>
+    <string name="greeting_afternoon">Afternoon, %1$s</string>
+    <string name="greeting_evening">Evening, %1$s</string>
+    <string name="greeting_morning_plain">Morning</string>
+    <string name="greeting_afternoon_plain">Afternoon</string>
+    <string name="greeting_evening_plain">Evening</string>
+
+    <!-- 01 Today -->
+    <string name="ring_done">done</string>
+    <plurals name="planned_days">
+        <item quantity="one">%1$d planned day</item>
+        <item quantity="other">%1$d planned days</item>
+    </plurals>
+    <string name="hero_planned_last_night_1">You planned this last night. One thing, nothing more.</string>
+    <string name="hero_planned_last_night_2">You planned this last night. Two things, nothing more.</string>
+    <string name="hero_planned_last_night_3">You planned this last night. Three things, nothing more.</string>
+    <string name="hero_picked_this_morning">You picked this today. One thing is enough.</string>
+    <string name="hero_all_done">All done. The rest of the day is yours.</string>
+    <string name="drop_title">A little something</string>
+    <string name="drop_locked">Finish any one thing and it opens.</string>
+    <string name="drop_ready">You finished one thing today. It\'s ready when you are.</string>
+    <string name="section_todays_1">Today\'s one · planned last night</string>
+    <string name="section_todays_2">Today\'s two · planned last night</string>
+    <string name="section_todays_3">Today\'s three · planned last night</string>
+    <string name="section_todays_picked">Today\'s one · picked this morning</string>
+    <string name="running_behind">Running behind? Move anything to tomorrow — nothing is lost.</string>
+    <string name="section_up_next">Up next · calendar</string>
+    <string name="empty_today">A quiet day. Add something if you want to.</string>
+    <string name="task_meta_done">Done %1$s · +%2$d XP</string>
+    <string name="task_meta_from_earlier">From earlier</string>
+    <string name="task_meta_dump">Dump</string>
+    <string name="task_meta_notion">Notion</string>
+    <string name="task_meta_due">Due %1$s</string>
+    <string name="section_open_tasks">Open, whenever you like</string>
+
+    <!-- Task edit sheet -->
+    <string name="edit_task_title">Edit</string>
+    <string name="edit_task_name_hint">What is it?</string>
+    <string name="edit_task_note_hint">A note, if it helps…</string>
+    <string name="edit_task_move">Move to tomorrow</string>
+    <string name="edit_task_moved">Moved. It\'ll be there when you plan.</string>
+    <string name="add_task_hint">Add something small…</string>
+
+    <!-- 06 Fresh start -->
+    <string name="fresh_kicker">Fresh start</string>
+    <string name="fresh_headline">Nothing planned — and that\'s okay.</string>
+    <string name="fresh_body">Last night was a night off. Pick one small thing, or take today as it comes.</string>
+    <string name="fresh_pick_one">Pick one thing</string>
+    <string name="fresh_as_it_comes">Take it as it comes</string>
+    <string name="section_already_calendar">Already on your calendar</string>
+    <plurals name="section_from_head">
+        <item quantity="one">From your head · %1$d thought</item>
+        <item quantity="other">From your head · %1$d thoughts</item>
+    </plurals>
+    <string name="fresh_nothing_resets">Your %1$d planned days are still %1$d. Nothing resets.</string>
+    <string name="fresh_nothing_resets_zero">Nothing resets here. Ever.</string>
+    <string name="pick_one_title">One small thing for today</string>
+    <string name="pick_one_hint">Or type it here…</string>
+    <string name="pick_one_confirm">That\'s the one</string>
+    <string name="pick_one_empty">Nothing waiting. Type one small thing above.</string>
+
+    <!-- 02 Plan tomorrow -->
+    <string name="plan_kicker">Evening · about a minute</string>
+    <string name="plan_kicker_today">Today · about a minute</string>
+    <string name="plan_title">Plan tomorrow</string>
+    <string name="plan_title_today">Plan today</string>
+    <string name="energy_question">How much energy for tomorrow?</string>
+    <string name="energy_question_today">How much energy for today?</string>
+    <string name="energy_light">Light</string>
+    <string name="energy_steady">Steady</string>
+    <string name="energy_full">Full</string>
+    <string name="energy_caption_light">Light days get one — and that still counts as a good day.</string>
+    <string name="energy_caption_steady">Steady means up to three things. Light days get one — and that still counts as a good day.</string>
+    <string name="energy_caption_full">Full means three things. Keep them kind; tomorrow is still a day.</string>
+    <string name="step_text">Step %1$d of 3 · Empty head ✓ → Choose up to 3 → Done</string>
+    <string name="step_text_1">Step 1 of 3 · Empty head → Choose up to 3 → Done</string>
+    <string name="empty_head_question">Anything on your mind before you choose?</string>
+    <string name="empty_head_hint">Type it and press enter…</string>
+    <string name="empty_head_skip">Nothing — skip</string>
+    <string name="empty_head_continue">That\'s all</string>
+    <string name="slot_optional">Optional</string>
+    <string name="slot_pick">Pick one</string>
+    <string name="cd_clear_slot">Remove %1$s from slot %2$d</string>
+    <plurals name="candidates_header">
+        <item quantity="one">From Notion + your dump · %1$d item</item>
+        <item quantity="other">From Notion + your dump · %1$d items</item>
+    </plurals>
+    <string name="candidates_header_short">From Notion + your dump</string>
+    <plurals name="candidates_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="candidates_empty">Nothing waiting. Add something below, or keep tomorrow light.</string>
+    <string name="candidate_meta_dump_today">Dump · today</string>
+    <string name="candidate_meta_dump_yesterday">Dump · yesterday</string>
+    <string name="candidate_meta_dump_days">Dump · %1$d days old</string>
+    <string name="candidate_meta_task">Task</string>
+    <string name="candidate_new_hint">Something else…</string>
+    <string name="plan_calendar_line">Tomorrow: %1$d calendar events, first at %2$s. Orbit suggests free slots — you decide.</string>
+    <string name="plan_calendar_line_one">Tomorrow: 1 calendar event, at %1$s. Orbit suggests free slots — you decide.</string>
+    <string name="plan_calendar_line_none">Tomorrow\'s calendar is clear. Plenty of room.</string>
+    <string name="plan_calendar_today">Today: %1$d calendar events, next at %2$s.</string>
+    <string name="plan_cta">Set tomorrow</string>
+    <string name="plan_cta_today">Set today</string>
+    <string name="plan_not_tonight">Not tonight — tomorrow morning works too</string>
+
+    <!-- 09 Wind-down -->
+    <string name="wind_kicker">Evening · all set</string>
+    <string name="wind_title">Tomorrow is set. You can stop now.</string>
+    <string name="wind_tomorrows_three">Tomorrow\'s three</string>
+    <string name="wind_left_open">Left open — room to breathe</string>
+    <string name="feel_question">How did today feel?</string>
+    <string name="feel_heavy">Heavy</string>
+    <string name="feel_okay">Okay</string>
+    <string name="feel_good">Good</string>
+    <string name="feel_hint">One line about today, if you want…</string>
+    <string name="feel_caption">Only you see this. Skip it anytime.</string>
+    <string name="wind_quiet_until">Orbit stays quiet until %1$s.</string>
+    <string name="wind_done">Done for today</string>
+    <string name="wind_change">Change tomorrow</string>
+
+    <!-- 07 Reveal -->
+    <string name="reveal_kicker">A little something</string>
+    <string name="reveal_headline">You finished one thing. That\'s the day moving.</string>
+    <string name="reveal_xp">Today it\'s %1$d XP.</string>
+    <string name="reveal_treat">%1$s costs 25%% less this week.</string>
+    <string name="reveal_note">Today it\'s a note from past you.</string>
+    <string name="reveal_moment">Just this moment. Take a breath — that counts.</string>
+    <string name="reveal_written">You wrote this · %1$s</string>
+    <string name="reveal_back">Back to today</string>
+    <string name="reveal_caption">What can show up here? XP, a treat, a note, or just this moment.</string>
+
+    <!-- 03 Rhythms -->
+    <string name="rhythms_kicker">Week %1$d · %2$d check-ins · %3$d rest day</string>
+    <string name="rhythms_kicker_plural_rest">Week %1$d · %2$d check-ins · %3$d rest days</string>
+    <string name="rhythms_kicker_no_rest">Week %1$d · %2$d check-ins</string>
+    <string name="rhythms_title">Your rhythms</string>
+    <string name="rest_day">Rest day</string>
+    <string name="rest_day_on">Resting today</string>
+    <string name="cd_week_day">%1$s: %2$s</string>
+    <string name="week_state_done">checked in</string>
+    <string name="week_state_rest">rest day</string>
+    <string name="week_state_open">open</string>
+    <string name="month_count">%1$d this month</string>
+    <string name="habit_checked">checked in today</string>
+    <string name="habit_not_checked">tap to check in</string>
+    <string name="habits_empty">Add a rhythm you\'d like to keep. Long-press any tile to edit it.</string>
+    <string name="add_habit">Add a rhythm</string>
+    <string name="intentions_header">Intentions &amp; treats</string>
+    <string name="intention_week">This week: %1$s</string>
+    <string name="intention_default">plan most evenings</string>
+    <string name="intention_reward_left">%1$d more and %2$s is yours. If it doesn\'t happen, nothing is lost — next week starts fresh.</string>
+    <string name="intention_reward_reached">%1$s is yours. Enjoy it — you earned the rest.</string>
+    <string name="intention_no_reward_left">%1$d more this week. If it doesn\'t happen, nothing is lost — next week starts fresh.</string>
+    <string name="intention_reached">That\'s the week. Anything more is a bonus.</string>
+    <string name="treats_empty">Add a treat in Settings — something you\'d genuinely enjoy.</string>
+    <string name="treat_redeem_title">Enjoy %1$s?</string>
+    <string name="treat_redeem_body">Spends %1$s of your %2$s spendable XP. Your level and lifetime XP stay exactly where they are.</string>
+    <string name="treat_redeem_short">You have %1$s spendable XP — keep going, it\'s on its way.</string>
+    <string name="treat_redeem_confirm">Enjoy it</string>
+    <string name="treat_redeemed">Enjoy. You earned it.</string>
+    <string name="spendable_xp">%1$s spendable XP</string>
+    <string name="habit_edit_title">Rhythm</string>
+    <string name="habit_name_hint">Name (e.g. Read 20 pages)</string>
+    <string name="habit_schedule_hint">When (e.g. Most days · before bed)</string>
+    <string name="habit_archive">Put this rhythm away</string>
+    <string name="intention_edit_title">This week\'s intention</string>
+    <string name="intention_text_hint">plan most evenings</string>
+    <string name="intention_target">Target this week</string>
+    <string name="intention_reward">Reward</string>
+    <string name="intention_reward_none">None</string>
+
+    <!-- 04 Dump -->
+    <string name="dump_kicker">Brain dump</string>
+    <string name="dump_title">Empty your head</string>
+    <string name="dump_hint">What\'s on your mind? Type it, or hold the mic and talk. No need to sort it.</string>
+    <string name="dump_listening">Listening…</string>
+    <string name="dump_sort_later">Sort later. Orbit brings these up during your evening plan.</string>
+    <plurals name="inbox_header">
+        <item quantity="one">Inbox · %1$d thought</item>
+        <item quantity="other">Inbox · %1$d thoughts</item>
+    </plurals>
+    <string name="inbox_header_zero">Inbox</string>
+    <string name="sort_now">Sort now</string>
+    <string name="sort_done">Done sorting</string>
+    <string name="triage_tomorrow">→ Tomorrow</string>
+    <string name="triage_task">→ Task</string>
+    <string name="triage_note">→ Note</string>
+    <string name="empty_inbox">Nothing on your mind right now. Nice.</string>
+    <plurals name="kept_notes_link">
+        <item quantity="one">Kept notes · %1$d →</item>
+        <item quantity="other">Kept notes · %1$d →</item>
+    </plurals>
+    <string name="cd_mic">Hold to talk</string>
+    <string name="mic_permission">Orbit needs the microphone to hear you. Nothing is recorded or sent anywhere.</string>
+    <string name="time_yesterday">Yesterday</string>
+    <string name="time_days_ago">%1$d days ago</string>
+    <string name="captured">Caught. Sort it later.</string>
+
+    <!-- 08 Notes -->
+    <string name="notes_kicker">Notes · %1$d kept</string>
+    <string name="notes_title">Kept thoughts</string>
+    <string name="notes_search">Search your notes</string>
+    <string name="filter_all">All</string>
+    <string name="filter_ideas">Ideas</string>
+    <string name="filter_projects">Projects</string>
+    <string name="filter_journal">Journal</string>
+    <string name="section_pinned">Pinned</string>
+    <string name="section_recent">Recent</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_title">A–Z</string>
+    <string name="empty_notes">Notes you keep from your dump will live here.</string>
+    <string name="empty_search">Nothing matches that. Try a softer word.</string>
+    <string name="cd_new_note">New note</string>
+    <string name="meta_pinned">pinned</string>
+    <string name="meta_from_dump">from dump</string>
+    <string name="meta_today">today</string>
+    <string name="meta_yesterday">yesterday</string>
+    <string name="meta_last_week">last week</string>
+    <string name="note_title_hint">Title</string>
+    <string name="note_body_hint">Write anything…</string>
+    <string name="note_pin">Pin</string>
+    <string name="note_unpin">Pinned</string>
+    <string name="note_saved">Saved</string>
+    <string name="tag_none">#note</string>
+    <string name="tag_hash_idea">#idea</string>
+    <string name="tag_hash_project">#project</string>
+    <string name="tag_hash_journal">#journal</string>
+    <string name="tag_hash_todo">#todo</string>
+    <string name="tag_hash_worry">#worry</string>
+
+    <!-- Notifications -->
+    <string name="channel_evening">Evening plan</string>
+    <string name="channel_evening_desc">A gentle 20:00 question about tomorrow. At most two a night.</string>
+    <string name="channel_morning">Morning brief</string>
+    <string name="channel_morning_desc">Today\'s three, quietly, in the morning.</string>
+    <string name="notif_evening_title">Ready to set up tomorrow?</string>
+    <string name="notif_evening_body">About a minute, whenever you\'re ready tonight.</string>
+    <string name="notif_followup_title">Still want to plan?</string>
+    <string name="notif_followup_body">If tonight\'s not the night, tomorrow morning works too. Your list will wait.</string>
+    <string name="notif_morning_title">Today\'s three are ready</string>
+    <string name="notif_morning_title_1">Today\'s one is ready</string>
+    <string name="notif_morning_title_2">Today\'s two are ready</string>
+    <string name="notif_morning_body">%1$s. Start wherever feels easiest.</string>
+    <string name="notif_plan_now">Plan now</string>
+    <string name="notif_not_tonight">Not tonight</string>
+
+    <!-- Onboarding -->
+    <string name="onboard_kicker">Welcome to Orbit</string>
+    <string name="onboard_title">One space. Your pace.</string>
+    <string name="onboard_body">You have enough on your mind. Orbit keeps your reminders, thoughts, plans and progress in one calm place.</string>
+    <string name="onboard_name_q">What should Orbit call you?</string>
+    <string name="onboard_name_hint">Your first name</string>
+    <string name="onboard_notif_title">A gentle nudge in the evening</string>
+    <string name="onboard_notif_body">Around 20:00 Orbit asks if you\'d like to set up tomorrow. Never more than two a night, nothing between 22:00 and 07:30, and every one has a \"Not tonight\".</string>
+    <string name="onboard_allow">Allow gentle nudges</string>
+    <string name="onboard_skip">Not now</string>
+
+    <!-- Settings -->
+    <string name="settings_kicker">Lv%1$d · %2$s XP lifetime</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_you">You</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_nudges">Nudges</string>
+    <string name="settings_evening">Evening nudge</string>
+    <string name="settings_followup">Follow-up, once</string>
+    <string name="settings_followup_time">Follow-up time</string>
+    <string name="settings_morning">Morning brief</string>
+    <string name="settings_quiet">Quiet hours</string>
+    <string name="settings_quiet_from">Quiet from</string>
+    <string name="settings_quiet_until">Quiet until</string>
+    <string name="settings_day">Your day</string>
+    <string name="settings_day_start">Day starts at</string>
+    <string name="settings_day_start_caption">Late nights before this count as the previous day.</string>
+    <string name="settings_calendar">Calendar</string>
+    <string name="settings_calendar_grant">Show my calendar</string>
+    <string name="settings_calendar_caption">Reads the events already on this phone. Nothing leaves the device.</string>
+    <string name="settings_calendar_none">No calendars on this phone yet.</string>
+    <string name="settings_notion">Notion</string>
+    <string name="settings_notion_token">Integration token</string>
+    <string name="settings_notion_db">Database ID</string>
+    <string name="settings_notion_test">Test connection</string>
+    <string name="settings_notion_caption">Read-only. Open items show up as plan candidates. Stored only on this phone.</string>
+    <string name="settings_notion_ok">Connected · %1$d open items</string>
+    <string name="settings_notion_testing">Checking…</string>
+    <string name="settings_treats">Treats</string>
+    <string name="settings_treat_add">Add a treat</string>
+    <string name="settings_treat_name">Treat</string>
+    <string name="settings_treat_cost">Cost in XP</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_off">Nudges are off for Orbit. Turn them on in system settings if you\'d like them.</string>
+    <string name="settings_notifications_open">Open system settings</string>
+    <string name="settings_debug">Debug</string>
+    <string name="debug_fire_evening">Fire evening nudge now</string>
+    <string name="debug_fire_followup">Fire follow-up</string>
+    <string name="debug_fire_morning">Fire morning brief</string>
+    <string name="debug_next_day">Simulate next day</string>
+    <string name="debug_reset_day">Back to real today</string>
+    <string name="debug_seed">Seed sample data</string>
+    <string name="debug_clear">Clear data</string>
+    <string name="debug_offset">Clock offset: +%1$d days</string>
+    <string name="debug_done">Done.</string>
+    <string name="time_off">Off</string>
+
+    <!-- Widget -->
+    <string name="widget_description">Today\'s ring, planned days and what\'s next.</string>
+    <string name="widget_next">Next: %1$s</string>
+    <string name="widget_next_time">Next: %1$s · %2$s</string>
+    <string name="widget_evening_line">Evening plan, whenever you\'re ready</string>
+    <string name="widget_nothing_next">A quiet day.</string>
 </resources>

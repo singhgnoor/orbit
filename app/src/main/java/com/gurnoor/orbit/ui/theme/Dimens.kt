@@ -1,0 +1,85 @@
+package com.gurnoor.orbit.ui.theme
+
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Spacing scale (spec §4.3). */
+@Immutable
+data class OrbitSpacing(
+    val xxs: Dp = 4.dp,
+    val xs: Dp = 8.dp,
+    val sm: Dp = 12.dp,
+    val md: Dp = 16.dp,
+    val lg: Dp = 20.dp,
+    val xl: Dp = 24.dp,
+    val xxl: Dp = 32.dp,
+    val xxxl: Dp = 40.dp,
+    /** Side padding of every screen. */
+    val screen: Dp = 24.dp,
+    /** Gap between sections. */
+    val section: Dp = 18.dp,
+    /** Gap between stacked cards (task rows, notes). */
+    val stack: Dp = 10.dp,
+)
+
+@Immutable
+data class OrbitShapes(
+    val sm: Shape = RoundedCornerShape(8.dp),
+    val md: Shape = RoundedCornerShape(12.dp),
+    val lg: Shape = RoundedCornerShape(16.dp),
+    val xl: Shape = RoundedCornerShape(20.dp),
+    val pill: Shape = CircleShape,
+    /** The rounded checkbox on task rows. */
+    val check: Shape = RoundedCornerShape(6.dp),
+)
+
+/** Fixed component sizes. Kept here so screens contain no raw dp values. */
+@Immutable
+data class OrbitSizes(
+    val touchTarget: Dp = 48.dp,
+    val hairline: Dp = 1.dp,
+    val selectedBorder: Dp = 1.dp,
+    val todayRing: Dp = 2.dp,
+    val navBarHeight: Dp = 84.dp,
+    val navPillWidth: Dp = 60.dp,
+    val navPillHeight: Dp = 32.dp,
+    val iconSm: Dp = 16.dp,
+    val icon: Dp = 20.dp,
+    val iconMd: Dp = 22.dp,
+    val iconLg: Dp = 24.dp,
+    val iconStroke: Float = 1.75f,
+    val taskRowHeight: Dp = 64.dp,
+    val checkbox: Dp = 22.dp,
+    val checkboxStroke: Dp = 1.5.dp,
+    val button: Dp = 56.dp,
+    val chip: Dp = 32.dp,
+    val chipLarge: Dp = 44.dp,
+    val levelBadge: Dp = 48.dp,
+    val iconTile: Dp = 44.dp,
+    val heroRing: Dp = 108.dp,
+    val heroRingStroke: Dp = 12.dp,
+    val planetDot: Dp = 14.dp,
+    val progressBar: Dp = 8.dp,
+    val stepBar: Dp = 4.dp,
+    val weekDot: Dp = 10.dp,
+    val weekCircle: Dp = 30.dp,
+    val calendarBar: Dp = 3.dp,
+    val fab: Dp = 56.dp,
+    val micButton: Dp = 44.dp,
+    val slotTileHeight: Dp = 88.dp,
+    val revealHero: Dp = 200.dp,
+    val revealOrbit: Dp = 140.dp,
+    val revealCore: Dp = 64.dp,
+    val revealMoon: Dp = 16.dp,
+    val dashedStroke: Dp = 1.5.dp,
+    val widgetRing: Dp = 64.dp,
+    val introMark: Dp = 288.dp,
+    val introRise: Dp = 56.dp,
+    val introTextRise: Dp = 8.dp,
+    val sheetHandleWidth: Dp = 36.dp,
+    val sheetHandleHeight: Dp = 4.dp,
+)

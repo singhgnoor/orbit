@@ -1,0 +1,177 @@
+package com.gurnoor.orbit.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.gurnoor.orbit.domain.DayClock
+import com.gurnoor.orbit.domain.Energy
+import com.gurnoor.orbit.domain.NudgePolicy
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "orbit_settings")
+
+/** Everything the user can change, plus a little bookkeeping (nudge state, intro timing). */
+data class Settings(
+    val name: String = "",
+    val eveningMinutes: Int = 20 * 60,
+    val followUpEnabled: Boolean = true,
+    val followUpMinutes: Int = 21 * 60 + 30,
+    val morningMinutes: Int = 7 * 60 + 30,
+    val quietStartMinutes: Int = 22 * 60,
+    val quietEndMinutes: Int = 7 * 60 + 30,
+    val dayStartMinutes: Int = DayClock.DEFAULT_DAY_START,
+    val lastEnergy: Energy = Energy.STEADY,
+    /** Empty = every visible calendar counts. */
+    val calendarIds: Set<String> = emptySet(),
+    val notionToken: String = "",
+    val notionDatabaseId: String = "",
+    /** One quiet hint shown in Settings when the Notion pull fails. */
+    val notionHint: String = "",
+    val onboardingDone: Boolean = false,
+    val introPlayedAt: Long = 0L,
+    /** Debug only: "Simulate next day" shifts the app clock by whole days. */
+    val debugDayOffset: Int = 0,
+    val freshStartDismissed: LocalDate? = null,
+) {
+    val nudgeConfig: NudgePolicy.Config
+        get() = NudgePolicy.Config(
+            eveningMinutes = eveningMinutes,
+            followUpEnabled = followUpEnabled,
+            followUpMinutes = followUpMinutes,
+            morningMinutes = morningMinutes,
+            quietStartMinutes = quietStartMinutes,
+            quietEndMinutes = quietEndMinutes,
+            dayStartMinutes = dayStartMinutes,
+        )
+    val dayClock: DayClock get() = DayClock(dayStartMinutes)
+}
+
+/** Per-evening bookkeeping for [NudgePolicy], keyed by the plan date it belongs to. */
+data class NudgeLog(
+    val planDate: LocalDate? = null,
+    val eveningCount: Int = 0,
+    val eveningPosted: Boolean = false,
+    val eveningDismissed: Boolean = false,
+    val morningSentFor: LocalDate? = null,
+)
+
+class SettingsStore(private val context: Context) {
+
+    private object K {
+        val name = stringPreferencesKey("name")
+        val evening = intPreferencesKey("evening_minutes")
+        val followUpOn = booleanPreferencesKey("follow_up_enabled")
+        val followUp = intPreferencesKey("follow_up_minutes")
+        val morning = intPreferencesKey("morning_minutes")
+        val quietStart = intPreferencesKey("quiet_start")
+        val quietEnd = intPreferencesKey("quiet_end")
+        val dayStart = intPreferencesKey("day_start")
+        val energy = stringPreferencesKey("last_energy")
+        val calendars = stringSetPreferencesKey("calendar_ids")
+        val notionToken = stringPreferencesKey("notion_token")
+        val notionDb = stringPreferencesKey("notion_db")
+        val notionHint = stringPreferencesKey("notion_hint")
+        val onboarding = booleanPreferencesKey("onboarding_done")
+        val introAt = longPreferencesKey("intro_played_at")
+        val dayOffset = intPreferencesKey("debug_day_offset")
+        val freshDismissed = longPreferencesKey("fresh_start_dismissed")
+        val nPlanDate = longPreferencesKey("nudge_plan_date")
+        val nCount = intPreferencesKey("nudge_evening_count")
+        val nPosted = booleanPreferencesKey("nudge_evening_posted")
+        val nDismissed = booleanPreferencesKey("nudge_evening_dismissed")
+        val nMorning = longPreferencesKey("nudge_morning_sent")
+    }
+
+    val settings: Flow<Settings> = context.dataStore.data.map { p ->
+        Settings(
+            name = p[K.name] ?: "",
+            eveningMinutes = p[K.evening] ?: 20 * 60,
+            followUpEnabled = p[K.followUpOn] ?: true,
+            followUpMinutes = p[K.followUp] ?: (21 * 60 + 30),
+            morningMinutes = p[K.morning] ?: (7 * 60 + 30),
+            quietStartMinutes = p[K.quietStart] ?: (22 * 60),
+            quietEndMinutes = p[K.quietEnd] ?: (7 * 60 + 30),
+            dayStartMinutes = p[K.dayStart] ?: DayClock.DEFAULT_DAY_START,
+            lastEnergy = p[K.energy]?.let { runCatching { Energy.valueOf(it) }.getOrNull() } ?: Energy.STEADY,
+            calendarIds = p[K.calendars] ?: emptySet(),
+            notionToken = p[K.notionToken] ?: "",
+            notionDatabaseId = p[K.notionDb] ?: "",
+            notionHint = p[K.notionHint] ?: "",
+            onboardingDone = p[K.onboarding] ?: false,
+            introPlayedAt = p[K.introAt] ?: 0L,
+            debugDayOffset = p[K.dayOffset] ?: 0,
+            freshStartDismissed = p[K.freshDismissed]?.let(LocalDate::ofEpochDay),
+        )
+    }
+
+    val nudgeLog: Flow<NudgeLog> = context.dataStore.data.map { p ->
+        NudgeLog(
+            planDate = p[K.nPlanDate]?.let(LocalDate::ofEpochDay),
+            eveningCount = p[K.nCount] ?: 0,
+            eveningPosted = p[K.nPosted] ?: false,
+            eveningDismissed = p[K.nDismissed] ?: false,
+            morningSentFor = p[K.nMorning]?.let(LocalDate::ofEpochDay),
+        )
+    }
+
+    suspend fun current(): Settings = settings.first()
+
+    /** The log for [planDate]; a log from an older evening reads as empty. */
+    suspend fun nudgeLogFor(planDate: LocalDate): NudgeLog {
+        val log = nudgeLog.first()
+        return if (log.planDate == planDate) log else NudgeLog(planDate = planDate, morningSentFor = log.morningSentFor)
+    }
+
+    suspend fun recordEveningPosted(planDate: LocalDate, first: Boolean) = context.dataStore.edit { p ->
+        if (p[K.nPlanDate] != planDate.toEpochDay()) {
+            p[K.nPlanDate] = planDate.toEpochDay(); p[K.nCount] = 0; p[K.nPosted] = false; p[K.nDismissed] = false
+        }
+        p[K.nCount] = (p[K.nCount] ?: 0) + 1
+        if (first) p[K.nPosted] = true
+    }
+
+    suspend fun recordEveningDismissed(planDate: LocalDate) = context.dataStore.edit { p ->
+        if (p[K.nPlanDate] == planDate.toEpochDay()) p[K.nDismissed] = true
+    }
+
+    suspend fun recordMorningSent(date: LocalDate) = context.dataStore.edit { it[K.nMorning] = date.toEpochDay() }
+
+    suspend fun update(transform: (Settings) -> Settings) {
+        val old = current()
+        val s = transform(old)
+        context.dataStore.edit { p ->
+            p[K.name] = s.name
+            p[K.evening] = s.eveningMinutes
+            p[K.followUpOn] = s.followUpEnabled
+            p[K.followUp] = s.followUpMinutes
+            p[K.morning] = s.morningMinutes
+            p[K.quietStart] = s.quietStartMinutes
+            p[K.quietEnd] = s.quietEndMinutes
+            p[K.dayStart] = s.dayStartMinutes
+            p[K.energy] = s.lastEnergy.name
+            p[K.calendars] = s.calendarIds
+            p[K.notionToken] = s.notionToken
+            p[K.notionDb] = s.notionDatabaseId
+            p[K.notionHint] = s.notionHint
+            p[K.onboarding] = s.onboardingDone
+            p[K.introAt] = s.introPlayedAt
+            p[K.dayOffset] = s.debugDayOffset
+            val fd = s.freshStartDismissed
+            if (fd == null) p.remove(K.freshDismissed) else p[K.freshDismissed] = fd.toEpochDay()
+        }
+    }
+
+    suspend fun clearNudgeLog() = context.dataStore.edit { p ->
+        p.remove(K.nPlanDate); p.remove(K.nCount); p.remove(K.nPosted); p.remove(K.nDismissed); p.remove(K.nMorning)
+    }
+}

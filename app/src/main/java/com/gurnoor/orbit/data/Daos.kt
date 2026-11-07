@@ -1,0 +1,140 @@
+package com.gurnoor.orbit.data
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+@Dao
+interface TaskDao {
+    @Query("SELECT * FROM tasks WHERE plannedFor = :date ORDER BY CASE WHEN slot IS NULL THEN 99 ELSE slot END, createdAt")
+    fun plannedFor(date: LocalDate): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE plannedFor = :date ORDER BY CASE WHEN slot IS NULL THEN 99 ELSE slot END, createdAt")
+    suspend fun plannedForOnce(date: LocalDate): List<TaskEntity>
+
+    /** Unscheduled open tasks: Plan candidates ("from earlier", Notion, dump → task). */
+    @Query("SELECT * FROM tasks WHERE status = 'OPEN' AND plannedFor IS NULL ORDER BY suggestNext DESC, priority, createdAt DESC")
+    fun unscheduledOpen(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun byId(id: Long): TaskEntity?
+
+    @Query("SELECT * FROM tasks WHERE source = 'NOTION' AND externalId = :externalId LIMIT 1")
+    suspend fun byNotionId(externalId: String): TaskEntity?
+
+    @Insert suspend fun insert(task: TaskEntity): Long
+    @Update suspend fun update(task: TaskEntity)
+    @Delete suspend fun delete(task: TaskEntity)
+
+    /** Rollover: open tasks from earlier days move on quietly. Idempotent. */
+    @Query("UPDATE tasks SET carriedFrom = plannedFor, plannedFor = NULL, slot = NULL WHERE status = 'OPEN' AND plannedFor IS NOT NULL AND plannedFor < :today")
+    suspend fun rollover(today: LocalDate): Int
+
+    /** Clear the Big 3 of a day before re-saving it (planned tasks go back to unscheduled). */
+    @Query("UPDATE tasks SET plannedFor = NULL, slot = NULL WHERE plannedFor = :date AND status = 'OPEN'")
+    suspend fun unplanOpen(date: LocalDate)
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE status = 'DONE' AND completedAt >= :from AND completedAt < :to")
+    fun doneBetween(from: LocalDateTime, to: LocalDateTime): Flow<Int>
+
+    @Query("DELETE FROM tasks") suspend fun clear()
+}
+
+@Dao
+interface DumpDao {
+    @Query("SELECT * FROM dump_items WHERE triagedTo = 'NONE' ORDER BY createdAt DESC")
+    fun inbox(): Flow<List<DumpItemEntity>>
+
+    @Query("SELECT * FROM dump_items WHERE id = :id") suspend fun byId(id: Long): DumpItemEntity?
+    @Insert suspend fun insert(item: DumpItemEntity): Long
+    @Update suspend fun update(item: DumpItemEntity)
+    @Delete suspend fun delete(item: DumpItemEntity)
+    @Query("DELETE FROM dump_items") suspend fun clear()
+}
+
+@Dao
+interface NoteDao {
+    @Query("SELECT * FROM notes ORDER BY pinned DESC, updatedAt DESC")
+    fun all(): Flow<List<NoteEntity>>
+
+    @Query("SELECT * FROM notes WHERE id = :id") suspend fun byId(id: Long): NoteEntity?
+    @Query("SELECT * FROM notes WHERE pinned = 1 AND createdAt <= :before")
+    suspend fun pinnedBefore(before: LocalDateTime): List<NoteEntity>
+    @Insert suspend fun insert(note: NoteEntity): Long
+    @Update suspend fun update(note: NoteEntity)
+    @Delete suspend fun delete(note: NoteEntity)
+    @Query("DELETE FROM notes") suspend fun clear()
+}
+
+@Dao
+interface HabitDao {
+    @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY `order`, id") fun active(): Flow<List<HabitEntity>>
+    @Query("SELECT * FROM habit_checks WHERE date >= :from AND date <= :to") fun checksBetween(from: LocalDate, to: LocalDate): Flow<List<HabitCheckEntity>>
+    @Query("SELECT COUNT(*) FROM habit_checks WHERE date >= :from AND date <= :to") fun checkCountBetween(from: LocalDate, to: LocalDate): Flow<Int>
+    @Insert suspend fun insert(habit: HabitEntity): Long
+    @Update suspend fun update(habit: HabitEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun check(check: HabitCheckEntity): Long
+    @Query("SELECT * FROM rest_days WHERE date >= :from AND date <= :to") fun restDaysBetween(from: LocalDate, to: LocalDate): Flow<List<RestDayEntity>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addRestDay(day: RestDayEntity)
+    @Query("DELETE FROM rest_days WHERE date = :date") suspend fun removeRestDay(date: LocalDate)
+    @Query("DELETE FROM habits") suspend fun clearHabits()
+    @Query("DELETE FROM habit_checks") suspend fun clearChecks()
+    @Query("DELETE FROM rest_days") suspend fun clearRest()
+}
+
+@Dao
+interface PlanDao {
+    @Query("SELECT * FROM day_plans WHERE date = :date") fun plan(date: LocalDate): Flow<DayPlanEntity?>
+    @Query("SELECT * FROM day_plans WHERE date = :date") suspend fun planOnce(date: LocalDate): DayPlanEntity?
+    @Upsert suspend fun upsert(plan: DayPlanEntity)
+    /** Planned days only ever increase: every plan that was set counts, forever. */
+    @Query("SELECT COUNT(*) FROM day_plans WHERE setAt IS NOT NULL") fun plannedDays(): Flow<Int>
+    @Query("SELECT * FROM day_plans WHERE reflection IS NOT NULL AND reflection != '' AND date <= :before")
+    suspend fun reflectionsBefore(before: LocalDate): List<DayPlanEntity>
+    @Query("SELECT COUNT(*) FROM day_plans WHERE setAt IS NOT NULL AND date >= :from AND date <= :to") fun plannedBetween(from: LocalDate, to: LocalDate): Flow<Int>
+    @Query("DELETE FROM day_plans") suspend fun clear()
+}
+
+@Dao
+interface XpDao {
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM xp_events") fun lifetime(): Flow<Int>
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM xp_events") suspend fun lifetimeOnce(): Int
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(event: XpEventEntity): Long
+    @Query("DELETE FROM xp_events WHERE `key` = :key") suspend fun deleteKey(key: String)
+    @Query("SELECT COUNT(*) FROM xp_events WHERE `key` = :key") suspend fun has(key: String): Int
+    @Query("DELETE FROM xp_events") suspend fun clear()
+}
+
+@Dao
+interface TreatDao {
+    @Query("SELECT * FROM treats WHERE archived = 0 ORDER BY cost") fun active(): Flow<List<TreatEntity>>
+    @Query("SELECT * FROM treats WHERE archived = 0") suspend fun activeOnce(): List<TreatEntity>
+    @Query("SELECT * FROM treats WHERE id = :id") suspend fun byId(id: Long): TreatEntity?
+    @Insert suspend fun insert(treat: TreatEntity): Long
+    @Update suspend fun update(treat: TreatEntity)
+    @Query("SELECT COALESCE(SUM(cost), 0) FROM treat_redemptions") fun redeemedTotal(): Flow<Int>
+    @Insert suspend fun redeem(r: TreatRedemptionEntity): Long
+    @Query("SELECT * FROM intentions WHERE weekStart = :weekStart") fun intention(weekStart: LocalDate): Flow<IntentionEntity?>
+    @Upsert suspend fun upsertIntention(i: IntentionEntity)
+    @Query("DELETE FROM treats") suspend fun clearTreats()
+    @Query("DELETE FROM treat_redemptions") suspend fun clearRedemptions()
+    @Query("DELETE FROM intentions") suspend fun clearIntentions()
+}
+
+@Dao
+interface DropDao {
+    @Query("SELECT * FROM drop_events WHERE date = :date") fun drop(date: LocalDate): Flow<DropEventEntity?>
+    @Query("SELECT * FROM drop_events WHERE date = :date") suspend fun dropOnce(date: LocalDate): DropEventEntity?
+    @Query("SELECT * FROM drop_events WHERE kind = 'TREAT_DISCOUNT' AND date >= :from AND date <= :to")
+    fun discountsBetween(from: LocalDate, to: LocalDate): Flow<List<DropEventEntity>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(drop: DropEventEntity): Long
+    @Update suspend fun update(drop: DropEventEntity)
+    @Query("DELETE FROM drop_events") suspend fun clear()
+}
