@@ -156,6 +156,25 @@ fun SettingsScreen(
 
         integrations()
 
+        item(key = "home") {
+            SectionHeader(stringResource(R.string.settings_home))
+            Spacer(Modifier.height(OrbitTheme.spacing.xs))
+            SettingsGroup {
+                SettingsRow(
+                    stringResource(R.string.settings_add_widget),
+                    caption = stringResource(R.string.settings_add_widget_caption),
+                    icon = OrbitIcons.Plus,
+                    onClick = {
+                        // Asks the launcher to pin the widget; the system shows its own confirm dialog.
+                        val awm = android.appwidget.AppWidgetManager.getInstance(context)
+                        if (awm.isRequestPinAppWidgetSupported) {
+                            awm.requestPinAppWidget(android.content.ComponentName(context, com.gurnoor.orbit.widget.OrbitWidgetReceiver::class.java), null, null)
+                        }
+                    },
+                )
+            }
+        }
+
         item(key = "treats") {
             SectionHeader(stringResource(R.string.settings_treats), action = stringResource(R.string.settings_treat_add), onAction = {
                 editingTreat = TreatEntity(name = "", cost = 500)
