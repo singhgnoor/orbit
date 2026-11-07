@@ -21,8 +21,8 @@
 - [x] XP + levels, completion animation + haptic, edit sheet, rollover
 
 ## M3 · Brain dump + Notes
-- [ ] Dump (04): capture, tags, voice, triage
-- [ ] Notes (08): search, filters, pinned/recent, editor with autosave
+- [x] Dump (04): capture, tags, voice, triage
+- [x] Notes (08): search, filters, pinned/recent, editor with autosave
 
 ## M4 · Rhythms & treats
 - [ ] Week strip, habit tiles, check-ins, rest days
