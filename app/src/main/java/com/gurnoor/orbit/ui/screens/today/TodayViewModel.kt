@@ -1,0 +1,118 @@
+package com.gurnoor.orbit.ui.screens.today
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gurnoor.orbit.data.AppContainer
+import com.gurnoor.orbit.data.DayPlanEntity
+import com.gurnoor.orbit.data.DropEventEntity
+import com.gurnoor.orbit.data.DumpItemEntity
+import com.gurnoor.orbit.data.PlanPick
+import com.gurnoor.orbit.data.TaskEntity
+import com.gurnoor.orbit.domain.Energy
+import com.gurnoor.orbit.domain.TaskStatus
+import com.gurnoor.orbit.domain.XpRules
+import com.gurnoor.orbit.notify.NudgeEngine
+import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/** One calendar event, already formatted for the Up next list. */
+data class EventLine(val time: String, val title: String, val meta: String?)
+
+data class TodayUi(
+    val loaded: Boolean = false,
+    val today: LocalDate = LocalDate.now(),
+    val now: LocalDateTime = LocalDateTime.now(),
+    val name: String = "",
+    val lifetimeXp: Int = 0,
+    val plannedDays: Int = 0,
+    val plan: DayPlanEntity? = null,
+    val tasks: List<TaskEntity> = emptyList(),
+    val drop: DropEventEntity? = null,
+    val inbox: List<DumpItemEntity> = emptyList(),
+    val openTasks: List<TaskEntity> = emptyList(),
+    val freshDismissed: Boolean = false,
+    val events: List<EventLine>? = null,
+    /** Planned on the day itself (Pick one thing) rather than the night before. */
+    val pickedToday: Boolean = false,
+) {
+    val planned: Boolean get() = plan?.setAt != null
+    val bigThree: List<TaskEntity> get() = tasks.filter { it.slot != null }
+    val extras: List<TaskEntity> get() = tasks.filter { it.slot == null }
+    val doneCount: Int get() = bigThree.count { it.status == TaskStatus.DONE }
+    val anyDoneToday: Boolean get() = tasks.any { it.status == TaskStatus.DONE }
+    val level: XpRules.LevelProgress get() = XpRules.progress(lifetimeXp)
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>) : ViewModel() {
+
+    /** Bumped on resume so a 04:00 crossing re-keys every query to the new day. */
+    private val day = MutableStateFlow(c.clock.today())
+
+    private val dayData = day.flatMapLatest { d ->
+        combine(c.plans.plan(d), c.tasks.plannedFor(d), c.drops.drop(d)) { plan, tasks, drop -> Triple(plan, tasks, drop) }
+    }
+
+    private val totals = combine(c.xp.lifetime, c.plans.plannedDays, c.settings.settings) { xp, days, s -> Triple(xp, days, s) }
+
+    val ui: StateFlow<TodayUi> = combine(day, dayData, totals, c.dump.inbox, combine(c.tasks.candidates, events) { a, b -> a to b }) { d, data, tot, inbox, extra ->
+        val (plan, tasks, drop) = data
+        val (xp, days, s) = tot
+        TodayUi(
+            loaded = true,
+            today = d,
+            now = c.clock.now(),
+            name = s.name,
+            lifetimeXp = xp,
+            plannedDays = days,
+            plan = plan,
+            tasks = tasks,
+            drop = drop,
+            inbox = inbox,
+            openTasks = extra.first,
+            freshDismissed = s.freshStartDismissed == d,
+            events = extra.second,
+            pickedToday = plan?.setAt?.let { !it.isBefore(c.clock.dayClock().startOf(d)) } == true,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi())
+
+    fun refreshDay() {
+        viewModelScope.launch {
+            c.rollover()
+            day.value = c.clock.today()
+        }
+    }
+
+    private fun changed() = c.scope.launch { OrbitWidgetUpdater.update(c.appContext) }
+
+    fun toggle(task: TaskEntity) = viewModelScope.launch { c.tasks.toggle(task); changed() }
+    fun edit(task: TaskEntity, title: String, note: String) = viewModelScope.launch { c.tasks.edit(task, title, note) }
+    fun moveToTomorrow(task: TaskEntity) = viewModelScope.launch { c.tasks.moveToTomorrow(task); changed() }
+    fun delete(task: TaskEntity) = viewModelScope.launch { c.tasks.delete(task); changed() }
+    fun completeThought(item: DumpItemEntity) = viewModelScope.launch { c.tasks.completeDumpItem(item); changed() }
+
+    /** Quick add to today, outside the Big 3 (never pressures the plan). */
+    fun addToday(title: String) {
+        if (title.isBlank()) return
+        viewModelScope.launch { c.tasks.add(title, plannedFor = day.value); changed() }
+    }
+
+    fun takeAsItComes() = viewModelScope.launch { c.settings.update { it.copy(freshStartDismissed = day.value) } }
+
+    /** "Pick one thing": a one-item plan for today. */
+    fun pickOne(pick: PlanPick) = viewModelScope.launch {
+        c.plans.setPlan(day.value, Energy.LIGHT, listOf(pick))
+        NudgeEngine.reschedule(c.appContext, c)
+        changed()
+    }
+}
