@@ -79,12 +79,16 @@ fun OrbitButton(
     }
 }
 
-/** Small text action (Edit, Open, See all, Sort now). 48dp touch target, powder text. */
+/**
+ * Small text action (Edit, Open, See all, Sort now), powder text. It lays out at the header's
+ * 24dp height; Compose extends touch handling for small pointer targets to the 48dp minimum,
+ * so it stays easy to hit without inflating the header.
+ */
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = OrbitTheme.colors.textPowder) {
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = OrbitTheme.sizes.touchTarget)
+            .defaultMinSize(minHeight = OrbitTheme.spacing.xl, minWidth = OrbitTheme.sizes.touchTarget)
             .clip(OrbitTheme.shapes.sm)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = OrbitTheme.spacing.xxs),

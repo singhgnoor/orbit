@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Evening / morning nudges (asked for during onboarding, Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Re-arm the next nudge after a reboot (alarms don't survive it). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".OrbitApp"
         android:allowBackup="true"
@@ -24,6 +29,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The single inexact nudge alarm fires here. -->
+        <receiver android:name=".notify.NudgeReceiver" android:exported="false" />
+
+        <!-- "Not tonight" button and swipe-to-dismiss on the evening notification. -->
+        <receiver android:name=".notify.NudgeActionReceiver" android:exported="false" />
+
+        <!-- System events that clear or shift alarms: reschedule the next nudge. -->
+        <receiver android:name=".notify.RescheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

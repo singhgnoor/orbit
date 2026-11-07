@@ -82,4 +82,8 @@ data class OrbitSizes(
     val introTextRise: Dp = 8.dp,
     val sheetHandleWidth: Dp = 36.dp,
     val sheetHandleHeight: Dp = 4.dp,
+    val toggleWidth: Dp = 44.dp,
+    val toggleHeight: Dp = 26.dp,
+    val toggleKnob: Dp = 22.dp,
+    val toggleInset: Dp = 2.dp,
 )

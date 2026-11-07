@@ -71,9 +71,9 @@ fun OrbitChip(
     ) {
         if (leading != null) {
             leading()
-            Spacer(Modifier.width(OrbitTheme.spacing.xs))
+            if (text.isNotEmpty()) Spacer(Modifier.width(OrbitTheme.spacing.xs))
         }
-        Text(text, style = if (large) OrbitTheme.type.bodyMd else OrbitTheme.type.label, color = fg, maxLines = 1)
+        if (text.isNotEmpty()) Text(text, style = if (large) OrbitTheme.type.bodyMd else OrbitTheme.type.label, color = fg, maxLines = 1)
     }
 }
 
@@ -115,6 +115,8 @@ fun TaskRow(
     tag: String? = null,
     onClick: (() -> Unit)? = null,
     toggleLabel: String = title,
+    /** Checkbox state; defaults to [done]. Plan candidates are checked without being done. */
+    checked: Boolean = done,
 ) {
     val c = OrbitTheme.colors
     val haptics = LocalHapticFeedback.current
@@ -133,15 +135,15 @@ fun TaskRow(
                 .size(OrbitTheme.sizes.touchTarget + OrbitTheme.spacing.xxs)
                 .clip(CircleShape)
                 .clickable(role = Role.Checkbox) {
-                    if (!done) haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    if (!checked) haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                     onToggle()
                 }
                 .semantics {
                     contentDescription = toggleLabel
-                    stateDescription = if (done) "done" else "not done"
+                    stateDescription = if (checked) "checked" else "not checked"
                 },
             contentAlignment = Alignment.Center,
-        ) { OrbitCheckbox(done) }
+        ) { OrbitCheckbox(checked) }
         Column(Modifier.weight(1f).padding(vertical = OrbitTheme.spacing.sm)) {
             Text(
                 title,

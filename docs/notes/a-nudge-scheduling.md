@@ -10,7 +10,7 @@
 
 Because each fire schedules the next one, the chain is self-healing. Every app start and every settings change also calls `NudgeScheduler.reschedule()`, so editing a time takes effect immediately.
 
-**Inexact windows and quiet hours.** `setWindow` may deliver up to 10 minutes late. `NudgePolicy.windowLength(slot)` shrinks the window so it ends before quiet hours begin (a 21:55 follow-up gets a 5-minute window). The policy also re-checks quiet hours against the *actual* fire time, so a late delivery is dropped rather than shown at 22:03. Quiet hours are the half-open range `[start, end)`, so the 07:30 brief is allowed when quiet hours end at 07:30. A range that crosses midnight is handled.
+**Inexact windows and quiet hours.** `setWindow` may deliver up to 10 minutes late. `NudgePolicy.windowLength(slot)` shrinks the window so it ends before quiet hours begin (a 21:55 follow-up gets a 4-minute window, so the latest delivery is 21:59). The policy also re-checks quiet hours against the *actual* fire time, so a late delivery is dropped rather than shown at 22:03. Quiet hours are the half-open range `[start, end)`, so the 07:30 brief is allowed when quiet hours end at 07:30. A range that crosses midnight is handled.
 
 **Decisions (pure, unit-tested).**
 - Evening: tomorrow is not planned, tomorrow is not skipped ("Not tonight"), and fewer than 2 have been sent this evening.

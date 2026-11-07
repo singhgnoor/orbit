@@ -334,6 +334,7 @@
     <string name="debug_clear">Clear data</string>
     <string name="debug_offset">Clock offset: +%1$d days</string>
     <string name="debug_done">Done.</string>
+    <string name="debug_quiet">Stayed quiet — tomorrow is planned, you chose Not tonight, the first one was swiped away, or two already went out tonight.</string>
     <string name="time_off">Off</string>
 
     <!-- Widget -->
