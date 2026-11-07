@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only what XML needs (window, splash, notification accent, widget). Compose uses OrbitColors. -->
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+    <color name="paper">#FAF7F1</color>
+    <color name="card">#FFFFFF</color>
+    <color name="card_raised">#F2EDE4</color>
+    <color name="umber_900">#1C1A17</color>
+    <color name="umber_600">#6B655C</color>
+    <color name="powder_700">#3E7A77</color>
+    <color name="powder_300">#A8C9C8</color>
+    <color name="racing_500">#F45B0B</color>
 </resources>

@@ -1,0 +1,53 @@
+package com.gurnoor.orbit.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+
+/** Raw palette. Screens never use these directly — they go through [OrbitColors]. */
+internal object Palette {
+    val Paper50 = Color(0xFFFAF7F1)
+    val Paper100 = Color(0xFFF2EDE4)
+    val Paper200 = Color(0xFFE6DFD3)
+    val White = Color(0xFFFFFFFF)
+    val Umber900 = Color(0xFF1C1A17)
+    val Umber600 = Color(0xFF6B655C)
+    val Umber500 = Color(0xFF766F65)
+    val Umber400 = Color(0xFF9C958A)
+    val Powder950 = Color(0xFF16302F)
+    val Powder700 = Color(0xFF3E7A77)
+    val Powder500 = Color(0xFF6FA9A5)
+    val Powder300 = Color(0xFFA8C9C8)
+    val Powder150 = Color(0xFFE3EEED)
+    val Racing700 = Color(0xFFC2410C)
+    val Racing500 = Color(0xFFF45B0B)
+    val Racing100 = Color(0xFFFDE6D8)
+}
+
+/** Semantic colour tokens from Figma "00 · Foundations — Warm paper" (spec §4.1). */
+@Immutable
+data class OrbitColors(
+    val bgBase: Color = Palette.Paper50,
+    val bgCard: Color = Palette.White,
+    val bgCardRaised: Color = Palette.Paper100,
+    val lineHairline: Color = Palette.Paper200,
+    val textPrimary: Color = Palette.Umber900,
+    val textSecondary: Color = Palette.Umber600,
+    val textMuted: Color = Palette.Umber500,
+    val textDone: Color = Palette.Umber400,
+    val textOnPowder: Color = Palette.Powder950,
+    val textOnRacing: Color = Palette.Umber900,
+    val textRacing: Color = Palette.Racing700,
+    val textPowder: Color = Palette.Powder700,
+    val accentPowder: Color = Palette.Powder300,
+    val accentPowderWash: Color = Palette.Powder150,
+    val accentRacing: Color = Palette.Racing500,
+    val accentRacingWash: Color = Palette.Racing100,
+    val accentMist: Color = Palette.Powder500,
+) {
+    /** The ring track on the powder hero: mist at ~35%. */
+    val ringTrack: Color get() = accentMist.copy(alpha = 0.35f)
+    /** Ripple / pressed overlay: a soft umber, never Material purple. */
+    val ripple: Color get() = textPrimary
+    /** Scrim behind sheets. */
+    val scrim: Color get() = textPrimary.copy(alpha = 0.28f)
+}
