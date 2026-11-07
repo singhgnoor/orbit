@@ -30,6 +30,9 @@ fun AppContainer.calendarSummary(forToday: Boolean): Flow<PlanCalendar?> = flowO
 /** Today's upcoming events (null = no calendar access → section hidden). */
 fun AppContainer.todayEvents(): Flow<List<com.gurnoor.orbit.ui.screens.today.EventLine>?> = flowOf(null)
 
+/** Today's remaining events, for the widget. */
+suspend fun AppContainer.todayEventsOnce(): List<com.gurnoor.orbit.ui.screens.today.EventLine> = emptyList()
+
 /** Calendar + Notion sections in Settings (filled in later milestones). */
 fun settingsIntegrations(container: AppContainer): LazyListScope.() -> Unit = {}
 

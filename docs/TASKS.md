@@ -29,7 +29,7 @@
 - [x] Intentions hero, treats + redemption (spendable vs lifetime XP)
 
 ## M5 · Widget
-- [ ] Glance 4×2 widget + 30-min refresh
+- [x] Glance 4×2 widget + 30-min refresh
 
 ## M6 · Calendar
 - [ ] CalendarContract read, calendar picker, sections on 01/02/06

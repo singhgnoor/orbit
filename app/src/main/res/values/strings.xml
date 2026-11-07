@@ -338,6 +338,9 @@
     <string name="time_off">Off</string>
 
     <!-- Widget -->
+    <string name="settings_home">Home screen</string>
+    <string name="settings_add_widget">Add the Orbit widget</string>
+    <string name="settings_add_widget_caption">Today\'s ring and what\'s next, one glance away.</string>
     <string name="widget_description">Today\'s ring, planned days and what\'s next.</string>
     <string name="widget_next">Next: %1$s</string>
     <string name="widget_next_time">Next: %1$s · %2$s</string>

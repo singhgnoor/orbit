@@ -4,16 +4,31 @@ import android.content.Context
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.notify.Notifications
 import com.gurnoor.orbit.notify.NudgeEngine
+import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Work done once per process start, all off the main thread. */
 object AppStartup {
+    @OptIn(FlowPreview::class)
     fun run(context: Context, container: AppContainer) {
         container.scope.launch {
             Notifications.createChannels(context)
             container.rollover()
             // Re-arm the next nudge in case the process was killed or an alarm was missed.
             NudgeEngine.reschedule(context, container)
+            OrbitWidgetUpdater.schedulePeriodic(context)
+        }
+        // While the app is alive, any change to plans, tasks or XP refreshes the widget (debounced).
+        container.scope.launch {
+            val db = container.db
+            combine(db.plans().plannedDays(), db.xp().lifetime(), db.tasks().unscheduledOpen(), db.tasks().plannedFor(container.clock.today())) { a, b, c, d -> listOf(a, b, c.size, d.hashCode()) }
+                .drop(1)
+                .debounce(1_000)
+                .collect { OrbitWidgetUpdater.update(context) }
         }
     }
 }
