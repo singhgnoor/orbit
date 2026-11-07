@@ -50,6 +50,7 @@ class AppContainer(context: Context) {
     val notes by lazy { NoteRepository(db, clock) }
     val habits by lazy { HabitRepository(db, clock, xp) }
     val treats by lazy { TreatRepository(db, clock) }
+    val calendar by lazy { CalendarRepository(appContext, settings) }
 
     init {
         // Keep the clock's cached offset/boundary in sync with Settings.

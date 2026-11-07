@@ -21,6 +21,7 @@ object AppStartup {
             // Re-arm the next nudge in case the process was killed or an alarm was missed.
             NudgeEngine.reschedule(context, container)
             OrbitWidgetUpdater.schedulePeriodic(context)
+            if (container.settings.current().notionToken.isNotBlank()) com.gurnoor.orbit.data.NotionSync.schedule(context)
         }
         // While the app is alive, any change to plans, tasks or XP refreshes the widget (debounced).
         container.scope.launch {

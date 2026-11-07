@@ -63,6 +63,8 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUi(forToday, date, Energy.STEADY, 1, listOf(null, null, null), emptyList(), false))
 
     init {
+        // Fresh Notion candidates when the plan opens (no-op without a token).
+        com.gurnoor.orbit.data.NotionSync.syncNow(c.appContext)
         viewModelScope.launch {
             val existing = c.db.plans().planOnce(date)
             energy.value = existing?.energy ?: c.settings.current().lastEnergy
