@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <!-- Orbit mark · master. 108×108 adaptive-icon grid; everything sits inside the 66-unit safe circle.
+       A powder planet, a thin umber orbit that passes behind it at the top and in front of it at the bottom,
+       and one racing-orange moon. -->
+  <g transform="rotate(-20 54 54)">
+    <path d="M23 54 A31 11 0 0 1 85 54" fill="none" stroke="#1C1A17" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="54" cy="54" r="15" fill="#A8C9C8"/>
+    <path d="M73.09 62.67 A31 11 0 0 1 34.91 62.67" fill="none" stroke="#FAF7F1" stroke-width="4.6"/>
+    <path d="M85 54 A31 11 0 0 1 23 54" fill="none" stroke="#1C1A17" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="79.39" cy="60.31" r="5.6" fill="#FAF7F1"/>
+    <circle cx="79.39" cy="60.31" r="4.2" fill="#F45B0B"/>
+  </g>
+</svg>
