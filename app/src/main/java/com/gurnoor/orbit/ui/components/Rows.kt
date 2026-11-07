@@ -170,10 +170,10 @@ fun TaskRow(
 /** Seven week dots: done = powder, rest/empty = card-raised. */
 @Composable
 fun WeekDots(days: List<Boolean>, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs - OrbitTheme.spacing.xxs / 2)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(OrbitTheme.sizes.weekDotGap)) {
         days.forEach { done ->
             Box(
-                Modifier.size(OrbitTheme.sizes.weekDot + OrbitTheme.spacing.xxs).clip(CircleShape)
+                Modifier.size(OrbitTheme.sizes.weekDot).clip(CircleShape)
                     .background(if (done) OrbitTheme.colors.accentPowder else OrbitTheme.colors.bgCardRaised),
             )
         }

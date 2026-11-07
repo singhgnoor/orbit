@@ -25,8 +25,8 @@
 - [x] Notes (08): search, filters, pinned/recent, editor with autosave
 
 ## M4 · Rhythms & treats
-- [ ] Week strip, habit tiles, check-ins, rest days
-- [ ] Intentions hero, treats + redemption (spendable vs lifetime XP)
+- [x] Week strip, habit tiles, check-ins, rest days
+- [x] Intentions hero, treats + redemption (spendable vs lifetime XP)
 
 ## M5 · Widget
 - [ ] Glance 4×2 widget + 30-min refresh
