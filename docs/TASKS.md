@@ -32,10 +32,10 @@
 - [x] Glance 4×2 widget + 30-min refresh
 
 ## M6 · Calendar
-- [ ] CalendarContract read, calendar picker, sections on 01/02/06
+- [x] CalendarContract read, calendar picker, sections on 01/02/06
 
 ## M7 · Notion
-- [ ] Token + DB id, test connection, 6-hourly pull into Plan candidates
+- [x] Token + DB id, test connection, 6-hourly pull into Plan candidates
 
 ## Final pass
 - [ ] Screenshots vs Figma, drift fixes, tests, README

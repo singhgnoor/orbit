@@ -29,6 +29,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE source = 'NOTION' AND externalId = :externalId LIMIT 1")
     suspend fun byNotionId(externalId: String): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE source = 'NOTION' AND status = 'OPEN' AND plannedFor IS NULL")
+    suspend fun openNotionUnplanned(): List<TaskEntity>
+
     @Insert suspend fun insert(task: TaskEntity): Long
     @Update suspend fun update(task: TaskEntity)
     @Delete suspend fun delete(task: TaskEntity)

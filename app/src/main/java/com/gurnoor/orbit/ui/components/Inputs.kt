@@ -60,6 +60,7 @@ fun OrbitTextField(
     imeAction: ImeAction = ImeAction.Done,
     onDone: (() -> Unit)? = null,
     focusBorder: Boolean = false,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = OrbitTheme.shapes.md
@@ -72,6 +73,7 @@ fun OrbitTextField(
         singleLine = singleLine,
         minLines = minLines,
         cursorBrush = SolidColor(OrbitTheme.colors.textPowder),
+        visualTransformation = visualTransformation,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }, onSend = { onDone?.invoke() }),
         decorationBox = { inner ->
