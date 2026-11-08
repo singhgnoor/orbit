@@ -105,6 +105,8 @@ object Notifications {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openApp(context, DeepLink.TODAY, 16))
+            // Daily log: one more door into the morning sleep log — no new notification.
+            .addAction(0, context.getString(R.string.notif_log_sleep), openApp(context, DeepLink.LOG_MORNING, 17))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
         notify(context, ID_MORNING, n)
