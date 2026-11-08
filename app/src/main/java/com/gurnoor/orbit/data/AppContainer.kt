@@ -20,8 +20,14 @@ import java.time.ZoneId
 class AppClock(private val settings: SettingsStore) {
     @Volatile private var dayOffset: Int = 0
     @Volatile private var dayStartMinutes: Int = DayClock.DEFAULT_DAY_START
+    @Volatile private var timeOfDay: Int? = null
 
-    fun now(): LocalDateTime = LocalDateTime.now().plusDays(dayOffset.toLong())
+    fun now(): LocalDateTime {
+        val real = LocalDateTime.now().plusDays(dayOffset.toLong())
+        val t = timeOfDay ?: return real
+        // Debug only: same calendar date, pretend time of day (seconds keep ticking for the now line).
+        return real.toLocalDate().atTime(t / 60, t % 60, real.second)
+    }
     fun zone(): ZoneId = ZoneId.systemDefault()
     fun instant(): Instant = toInstant(now())
     fun toInstant(t: LocalDateTime): Instant = t.atZone(zone()).toInstant()
@@ -33,6 +39,7 @@ class AppClock(private val settings: SettingsStore) {
     fun apply(s: Settings) {
         dayOffset = s.debugDayOffset
         dayStartMinutes = s.dayStartMinutes
+        timeOfDay = if (com.gurnoor.orbit.BuildConfig.DEBUG) s.debugTimeOfDay else null
     }
 
     suspend fun refresh() = apply(settings.current())
@@ -64,6 +71,7 @@ class AppContainer(context: Context) {
     val fakeCalendar by lazy { FakeCalendar(appContext) }
     /** Calendar addendum: reading a day, writing to the Orbit calendar (DayReader + CalendarWriter). */
     val calendarService by lazy { CalendarService(appContext, settings, db, clock, fakeCalendar) }
+    val contests by lazy { ContestRepository(db, settings) }
 
     init {
         // Keep the clock's cached offset/boundary in sync with Settings.

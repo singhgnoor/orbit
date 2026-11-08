@@ -60,7 +60,7 @@ fun AppContainer.todayEvents(): Flow<List<EventLine>?> =
 
 /** Same, once, for the widget. */
 suspend fun AppContainer.todayEventsOnce(): List<EventLine> =
-    calendar.events(clock.now(), clock.dayClock().endOf(clock.today()), settings.current().calendarIds)
+    calendar.events(clock.now(), clock.dayClock().endOf(clock.today()), calendarService.visibleIds().map { it.toString() }.toSet())
         .filter { !it.allDay && it.end.isAfter(clock.now()) }.map { it.toLine() }
 
 /** Plan screen line: how many events on the plan date and when the first one starts. */

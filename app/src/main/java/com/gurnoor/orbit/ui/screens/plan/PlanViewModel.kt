@@ -12,7 +12,27 @@ import com.gurnoor.orbit.domain.PlanSizing
 import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.notify.NudgeEngine
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import com.gurnoor.orbit.data.Big3Slot
+import com.gurnoor.orbit.data.CalendarState
+import com.gurnoor.orbit.data.DayPlanner
+import com.gurnoor.orbit.data.EventDraft
+import com.gurnoor.orbit.data.PlannedDay
+import com.gurnoor.orbit.domain.ColorKind
+import com.gurnoor.orbit.domain.ColourPicker
+import com.gurnoor.orbit.domain.ContestFeed
+import com.gurnoor.orbit.domain.EventSource
+import com.gurnoor.orbit.domain.Interval
+import com.gurnoor.orbit.domain.OrbitEventKind
+import com.gurnoor.orbit.domain.ReminderRule
+import com.gurnoor.orbit.domain.SlotSuggester
+import com.gurnoor.orbit.domain.TaskSource
+import com.gurnoor.orbit.domain.Triage
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalTime
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -58,6 +78,139 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
             inbox.map { Candidate("d${it.id}", it.text, PlanPick.FromDump(it.id), dump = it) }
     }
 
+    // ---------- Your day (CALENDAR_SPEC 6.4) ----------
+
+    val calendarState: StateFlow<CalendarState?> = c.calendarService.state
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val big3Slots: Flow<List<Big3Slot>> = slots.map { list ->
+        list.mapIndexedNotNull { i, cand -> cand?.let { Big3Slot(i, it.taskIdOrNull(), it.title) } }
+    }
+
+    /** Null = no calendar access (the section hides). */
+    val day: StateFlow<PlannedDay?> = combine(
+        c.calendarService.dayFlow { date },
+        big3Slots,
+        c.contests.cache,
+        c.db.calendar().refs(),
+        combine(c.settings.settings, c.calendarService.state) { s, st -> s to st },
+    ) { view, sl, cache, refs, pair ->
+        val (s, st) = pair
+        view?.let {
+            val zone = c.clock.zone()
+            // Suggestions are write offers: hidden until there's an Orbit calendar to write to.
+            val pd = DayPlanner.plan(
+                view = it,
+                dayStart = c.clock.dayClock().startOf(date).atZone(zone),
+                slots = sl,
+                contests = if (st.canWrite) cache else emptyList(),
+                addedRefs = refs.toSet(),
+                suggestContests = s.suggestContests,
+                divisions = s.contestDivisions,
+                defaultBlockMinutes = s.defaultBlockMinutes,
+                now = c.clock.instant(),
+                zone = zone,
+                showNow = forToday,
+            )
+            if (st.canWrite) pd else pd.copy(big3Suggestions = emptyMap())
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val writeLock = Mutex()
+
+    private fun Candidate.taskIdOrNull(): Long? = task?.id ?: (pick as? PlanPick.Existing)?.taskId
+
+    /** The task id when this pick currently owns an Orbit event. */
+    private fun Candidate.scheduledTaskId(): Long? = taskIdOrNull()?.takeIf { id ->
+        task?.calendarEventId != null || day.value?.view?.timed?.any { it.ledger?.sourceRef == "task:$id" } == true
+    }
+
+    /** Turns the slot's pick into a real task (dump → task, new text → task) so it can own a time. */
+    private suspend fun ensureTask(index: Int): TaskEntity? {
+        val cand = slots.value.getOrNull(index) ?: return null
+        val task = when (val pick = cand.pick) {
+            is PlanPick.Existing -> c.db.tasks().byId(pick.taskId)
+            is PlanPick.FromDump -> c.db.dump().byId(pick.dumpId)?.let { item ->
+                val id = c.db.tasks().insert(TaskEntity(title = item.text, source = TaskSource.DUMP, createdAt = item.createdAt, suggestNext = true))
+                c.db.dump().update(item.copy(triagedTo = Triage.TOMORROW))
+                c.db.tasks().byId(id)
+            }
+            is PlanPick.NewText -> c.db.tasks().byId(c.db.tasks().insert(TaskEntity(title = pick.text, createdAt = c.clock.now(), suggestNext = true)))
+        } ?: return null
+        slots.update { l -> l.toMutableList().also { it[index] = Candidate("t${task.id}", cand.title, PlanPick.Existing(task.id), task = task) } }
+        return task
+    }
+
+    /** Tap "+ Add" or the slot's "Suggested 17:00": a Sage Orbit event, and the task gets its time. */
+    fun acceptSuggestion(index: Int) {
+        val iv = day.value?.big3Suggestions?.get(index) ?: return
+        schedule(index, iv)
+    }
+
+    /** "Give it a time" with an explicit start (time picker). */
+    fun scheduleAt(index: Int, minutes: Int) = viewModelScope.launch {
+        val title = slots.value.getOrNull(index)?.title ?: return@launch
+        val zone = c.clock.zone()
+        val start = c.clock.dayClock().at(date, LocalTime.of(minutes / 60, minutes % 60)).atZone(zone)
+        val len = SlotSuggester.minutesFor(title, c.settings.current().defaultBlockMinutes).toLong()
+        scheduleNow(index, Interval(start, start.plusMinutes(len)))
+    }
+
+    private fun schedule(index: Int, iv: Interval) = viewModelScope.launch { scheduleNow(index, iv) }
+
+    private suspend fun scheduleNow(index: Int, iv: Interval) = writeLock.withLock {
+        val task = ensureTask(index) ?: return@withLock
+        val s = c.settings.current()
+        val draft = EventDraft(
+            title = "${index + 1} · ${task.title}",
+            start = iv.start.toInstant(), end = iv.end.toInstant(),
+            colour = ColourPicker.big3(s.colourMap),
+            reminderMinutes = ReminderRule.minutes(false, false, EventSource.BIG3, s.fallbackReminderMinutes),
+        )
+        val row = c.calendarService.add(draft, OrbitEventKind.BLOCK, EventSource.BIG3, "task:${task.id}") ?: return@withLock
+        c.db.tasks().byId(task.id)?.let { t ->
+            val updated = t.copy(calendarEventId = row.calendarEventId, scheduledStart = row.start, scheduledEnd = row.end)
+            c.db.tasks().update(updated)
+            slots.update { l -> l.map { cand -> if (cand?.taskIdOrNull() == t.id) cand.copy(task = updated) else cand } }
+        }
+    }
+
+    /** "Remove time": deletes its Orbit event; the task stays in its slot. */
+    fun removeTime(index: Int) = viewModelScope.launch {
+        val id = slots.value.getOrNull(index)?.taskIdOrNull() ?: return@launch
+        unschedule(id)
+    }
+
+    private suspend fun unschedule(taskId: Long) = writeLock.withLock {
+        c.calendarService.removeByRef("task:$taskId")
+        c.db.tasks().byId(taskId)?.let { t ->
+            if (t.calendarEventId != null || t.scheduledStart != null) {
+                val updated = t.copy(calendarEventId = null, scheduledStart = null, scheduledEnd = null)
+                c.db.tasks().update(updated)
+                slots.update { l -> l.map { cand -> if (cand?.taskIdOrNull() == t.id) cand.copy(task = updated) else cand } }
+            }
+        }
+    }
+
+    fun addContest(contest: ContestFeed.Contest) = viewModelScope.launch {
+        val s = c.settings.current()
+        c.calendarService.add(
+            EventDraft(
+                contest.name, contest.startAt, contest.endAt,
+                colour = ColourPicker.colourFor(ColorKind.CONTEST, s.colourMap),
+                reminderMinutes = ReminderRule.minutes(false, false, EventSource.CONTEST, s.fallbackReminderMinutes),
+            ),
+            OrbitEventKind.CONTEST, EventSource.CONTEST, contest.ref,
+        )
+    }
+
+    fun dismissContest(contest: ContestFeed.Contest) = viewModelScope.launch { c.contests.dismiss(contest.id) }
+
+    /** Energy shrink also hands back picks; their times go with them. */
+    private fun releaseBeyond(total: Int) {
+        slots.value.forEachIndexed { i, cand -> if (i >= total) cand?.scheduledTaskId()?.let { id -> viewModelScope.launch { unschedule(id) } } }
+    }
+
     val ui: StateFlow<PlanUi> = combine(energy, step, slots, candidates, ready) { e, s, sl, cands, r ->
         PlanUi(forToday, date, e, s, sl, cands, r)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUi(forToday, date, Energy.STEADY, 1, listOf(null, null, null), emptyList(), false))
@@ -65,6 +218,8 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
     init {
         // Fresh Notion candidates when the plan opens (no-op without a token).
         com.gurnoor.orbit.data.NotionSync.syncNow(c.appContext)
+        // Contest suggestions refresh on opening Plan (CALENDAR_SPEC 5.9); failures change nothing.
+        viewModelScope.launch { runCatching { c.contests.refresh() } }
         viewModelScope.launch {
             val existing = c.db.plans().planOnce(date)
             energy.value = existing?.energy ?: c.settings.current().lastEnergy
@@ -84,6 +239,7 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
     fun setEnergy(e: Energy) {
         energy.value = e
         val total = PlanSizing.sizeFor(e).total
+        releaseBeyond(total)
         // Shrinking energy hands extra picks back to the list; nothing is lost.
         slots.update { list -> list.mapIndexed { i, c -> if (i < total) c else null } }
     }
@@ -102,6 +258,8 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         slots.update { list ->
             val idx = list.indexOfFirst { it?.key == candidate.key }
             if (idx >= 0) {
+                // Removing a task from the slots deletes its Orbit event (CALENDAR_SPEC 6.4).
+                list[idx]?.scheduledTaskId()?.let { id -> viewModelScope.launch { unschedule(id) } }
                 list.toMutableList().also { it[idx] = null }
             } else {
                 val free = list.indexOfFirst { it == null }
@@ -111,7 +269,10 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         if (step.value == 1) step.value = 2
     }
 
-    fun clearSlot(index: Int) = slots.update { it.toMutableList().also { l -> l[index] = null } }
+    fun clearSlot(index: Int) {
+        slots.value.getOrNull(index)?.scheduledTaskId()?.let { id -> viewModelScope.launch { unschedule(id) } }
+        slots.update { it.toMutableList().also { l -> l[index] = null } }
+    }
 
     /** "Something else…": goes straight into the next free slot. */
     fun addNew(text: String) {

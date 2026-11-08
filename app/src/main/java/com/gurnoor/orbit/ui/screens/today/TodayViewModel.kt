@@ -14,7 +14,19 @@ import com.gurnoor.orbit.domain.XpRules
 import com.gurnoor.orbit.notify.NudgeEngine
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.gurnoor.orbit.data.CalendarState
+import com.gurnoor.orbit.data.DayPlanner
+import com.gurnoor.orbit.data.EventDraft
+import com.gurnoor.orbit.data.PlannedDay
+import com.gurnoor.orbit.domain.ColorKind
+import com.gurnoor.orbit.domain.ColourPicker
+import com.gurnoor.orbit.domain.ContestFeed
+import com.gurnoor.orbit.domain.EventSource
+import com.gurnoor.orbit.domain.OrbitEventKind
+import com.gurnoor.orbit.domain.ReminderRule
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -101,6 +113,61 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
             dayStartMinutes = s.dayStartMinutes,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi())
+
+    // ---------- Your day · today (CALENDAR_SPEC 6.5) ----------
+
+    /** Ticks on each minute boundary so the now line moves (CM5) without re-querying the provider. */
+    private val minute: Flow<Unit> = flow {
+        while (true) {
+            emit(Unit)
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
+
+    val calendarState: StateFlow<CalendarState?> = c.calendarService.state
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val dayPlan: StateFlow<PlannedDay?> = day.flatMapLatest { d ->
+        combine(
+            c.calendarService.day(d),
+            c.contests.cache,
+            c.db.calendar().refs(),
+            combine(c.settings.settings, c.calendarService.state) { s, st -> s to st },
+            minute,
+        ) { view, cache, refs, pair, _ ->
+            val (s, st) = pair
+            view?.let {
+                val zone = c.clock.zone()
+                DayPlanner.plan(
+                    view = it,
+                    dayStart = c.clock.dayClock().startOf(d).atZone(zone),
+                    slots = emptyList(),
+                    contests = if (st.canWrite) cache else emptyList(),
+                    addedRefs = refs.toSet(),
+                    suggestContests = s.suggestContests,
+                    divisions = s.contestDivisions,
+                    defaultBlockMinutes = s.defaultBlockMinutes,
+                    now = c.clock.instant(),
+                    zone = zone,
+                    showNow = true,
+                )
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun addContest(contest: ContestFeed.Contest) = viewModelScope.launch {
+        val s = c.settings.current()
+        c.calendarService.add(
+            EventDraft(
+                contest.name, contest.startAt, contest.endAt,
+                colour = ColourPicker.colourFor(ColorKind.CONTEST, s.colourMap),
+                reminderMinutes = ReminderRule.minutes(false, false, EventSource.CONTEST, s.fallbackReminderMinutes),
+            ),
+            OrbitEventKind.CONTEST, EventSource.CONTEST, contest.ref,
+        )
+    }
+
+    fun dismissContest(contest: ContestFeed.Contest) = viewModelScope.launch { c.contests.dismiss(contest.id) }
 
     fun refreshDay() {
         viewModelScope.launch {

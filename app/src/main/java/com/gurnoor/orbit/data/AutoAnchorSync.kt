@@ -87,7 +87,7 @@ class AutoAnchorSync(private val c: AppContainer) {
                         AutoRules.screenOff(y, target, interactive, now, dc)?.let { y to it }
                     }
                     HabitKind.AUTO_FOCUS_BLOCK -> if (!c.calendar.hasPermission()) null else today to AutoRules.focusBlock(
-                        c.calendar.events(dc.startOf(today), dc.endOf(today), s.calendarIds)
+                        c.calendar.events(dc.startOf(today), dc.endOf(today), c.calendarService.visibleIds().map { it.toString() }.toSet())
                             .filter { !it.allDay }
                             .map { it.title to Duration.between(it.begin, it.end).toMinutes() },
                     )
@@ -115,6 +115,8 @@ class AutoAnchorSync(private val c: AppContainer) {
 class AutoAnchorWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         runCatching { applicationContext.container.autoSync.run() }
+        // CALENDAR_SPEC 5.9: contests ride on the same hourly, network-constrained worker.
+        runCatching { applicationContext.container.contests.refresh() }
         return Result.success()
     }
 }

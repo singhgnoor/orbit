@@ -63,15 +63,41 @@ import com.gurnoor.orbit.ui.components.TaskRow
 import com.gurnoor.orbit.ui.components.dashedBorder
 import com.gurnoor.orbit.ui.theme.OrbitMotion
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.gurnoor.orbit.data.Big3Slot
+import com.gurnoor.orbit.data.PlannedDay
+import com.gurnoor.orbit.domain.ContestFeed
+import com.gurnoor.orbit.ui.calendar.DayMode
+import com.gurnoor.orbit.ui.calendar.YourDayCard
+import com.gurnoor.orbit.ui.calendar.YourDayHeader
+import com.gurnoor.orbit.ui.calendar.big3SlotLine
+import com.gurnoor.orbit.ui.calendar.openCalendarAt
+import com.gurnoor.orbit.ui.components.OrbitSheet
+import com.gurnoor.orbit.ui.components.ButtonStyle
+import com.gurnoor.orbit.ui.screens.settings.TimeSheet
 import java.time.LocalDate
 
-/** Calendar summary for the plan date, or null when calendar access isn't granted. */
+/** Calendar summary for the plan date, or null when calendar access isn't granted. (Widget/legacy.) */
 data class PlanCalendar(val count: Int, val firstAt: String?)
+
+/** Calendar callbacks for C3 (CALENDAR_SPEC 6.4). */
+data class PlanDayActions(
+    val onAcceptBig3: (Int) -> Unit = {},
+    val onScheduleAt: (Int, Int) -> Unit = { _, _ -> },
+    val onRemoveTime: (Int) -> Unit = {},
+    val onAddContest: (ContestFeed.Contest) -> Unit = {},
+    val onDismissContest: (ContestFeed.Contest) -> Unit = {},
+)
 
 @Composable
 fun PlanScreen(
     ui: PlanUi,
-    calendar: PlanCalendar?,
+    day: PlannedDay?,
     today: LocalDate,
     onEnergy: (Energy) -> Unit,
     onCapture: (String) -> Unit,
@@ -81,8 +107,17 @@ fun PlanScreen(
     onAddNew: (String) -> Unit,
     onSet: () -> Unit,
     onNotTonight: () -> Unit,
+    dayActions: PlanDayActions = PlanDayActions(),
+    canWrite: Boolean = false,
 ) {
     val size = ui.size
+    val ctx = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    var slotMenu by remember { mutableStateOf<Int?>(null) }
+    var timeFor by remember { mutableStateOf<Int?>(null) }
+    var contestMenu by remember { mutableStateOf<ContestFeed.Contest?>(null) }
+    val accept: (Int) -> Unit = { i -> haptics.performHapticFeedback(HapticFeedbackType.Confirm); dayActions.onAcceptBig3(i) }
+    val big3Slots = ui.slots.mapIndexedNotNull { i, cand -> cand?.let { Big3Slot(i, it.task?.id, it.title) } }
     OrbitScreen(
         bottom = {
             OrbitButton(
@@ -148,6 +183,27 @@ fun PlanScreen(
             }
         }
 
+        if (day != null) {
+            item(key = "day-header") {
+                YourDayHeader(DayMode.PLAN, ui.date) {
+                    ctx.openCalendarAt(day.dayStart.toInstant().toEpochMilli() + 5 * 3_600_000L)
+                }
+            }
+            item(key = "day") {
+                val cal = OrbitTheme.colors.calendar
+                YourDayCard(
+                    day = day,
+                    mode = DayMode.PLAN,
+                    slots = big3Slots,
+                    big3Colour = cal.sage,
+                    contestColour = cal.grape,
+                    onAcceptBig3 = accept,
+                    onAddContest = { haptics.performHapticFeedback(HapticFeedbackType.Confirm); dayActions.onAddContest(it) },
+                    onContestMenu = { contestMenu = it },
+                )
+            }
+        }
+
         item(key = "steps") { StepBar(ui.step) }
 
         item(key = "emptyhead") {
@@ -159,13 +215,38 @@ fun PlanScreen(
         item(key = "slots") {
             Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.sm), modifier = Modifier.fillMaxWidth()) {
                 for (i in 0 until size.total) {
-                    SlotTile(
-                        index = i,
-                        candidate = ui.slots.getOrNull(i),
-                        optional = PlanSizing.isOptional(ui.energy, i),
-                        onClear = { onClearSlot(i) },
-                        modifier = Modifier.weight(1f),
-                    )
+                    Box(Modifier.weight(1f)) {
+                        SlotTile(
+                            index = i,
+                            candidate = ui.slots.getOrNull(i),
+                            optional = PlanSizing.isOptional(ui.energy, i),
+                            onClear = { onClearSlot(i) },
+                            timeLine = big3SlotLine(day, i),
+                            onTimeLine = { accept(i) },
+                            onLongPress = if (canWrite && day != null && ui.slots.getOrNull(i) != null) ({ slotMenu = i }) else null,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        DropdownMenu(
+                            expanded = slotMenu == i,
+                            onDismissRequest = { slotMenu = null },
+                            containerColor = OrbitTheme.colors.bgCard,
+                            shape = OrbitTheme.shapes.md,
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.cal_slot_give_time), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },
+                                onClick = {
+                                    slotMenu = null
+                                    if (day?.big3Suggestions?.containsKey(i) == true && day.big3Times[i] == null) accept(i) else timeFor = i
+                                },
+                            )
+                            if (day?.big3Times?.containsKey(i) == true) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.cal_slot_remove_time), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },
+                                    onClick = { slotMenu = null; dayActions.onRemoveTime(i) },
+                                )
+                            }
+                        }
+                    }
                 }
                 // Keep tiles the same width as a three-slot row, so Light/Full don't stretch oddly.
                 if (size.total < 3) Spacer(Modifier.weight((3 - size.total).toFloat()))
@@ -213,24 +294,27 @@ fun PlanScreen(
 
         item(key = "new") { NewCandidateField(onAddNew) }
 
-        if (calendar != null) {
-            item(key = "calendar") {
-                OrbitCard(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(OrbitIcons.Calendar, null, tint = OrbitTheme.colors.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.icon))
-                        Spacer(Modifier.width(OrbitTheme.spacing.sm))
-                        Text(
-                            when {
-                                calendar.count == 0 || calendar.firstAt == null -> stringResource(R.string.plan_calendar_line_none)
-                                ui.forToday -> stringResource(R.string.plan_calendar_today, calendar.count, calendar.firstAt)
-                                calendar.count == 1 -> stringResource(R.string.plan_calendar_line_one, calendar.firstAt)
-                                else -> stringResource(R.string.plan_calendar_line, calendar.count, calendar.firstAt)
-                            },
-                            style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary,
-                        )
-                    }
-                }
-            }
+    }
+
+    timeFor?.let { i ->
+        val initial = day?.big3Times?.get(i)?.start?.let { it.hour * 60 + it.minute }
+            ?: day?.big3Suggestions?.get(i)?.start?.let { it.hour * 60 + it.minute } ?: (17 * 60)
+        TimeSheet(stringResource(R.string.cal_pick_time), initial, onDismiss = { timeFor = null }, onSave = { m ->
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            dayActions.onScheduleAt(i, m)
+            timeFor = null
+        }, stepMinutes = 15)
+    }
+    contestMenu?.let { contest ->
+        OrbitSheet(onDismiss = { contestMenu = null }) {
+            Text(contest.name, style = OrbitTheme.type.titleSm, color = OrbitTheme.colors.textPrimary)
+            Spacer(Modifier.height(OrbitTheme.spacing.lg))
+            OrbitButton(
+                stringResource(R.string.cal_contest_not_this),
+                onClick = { dayActions.onDismissContest(contest); contestMenu = null },
+                modifier = Modifier.fillMaxWidth(), style = ButtonStyle.Secondary,
+            )
+            CalmLink(stringResource(R.string.cal_sheet_not_now), { contestMenu = null }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -306,8 +390,18 @@ private fun EmptyHeadCard(onCapture: (String) -> Unit, onFinish: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SlotTile(index: Int, candidate: Candidate?, optional: Boolean, onClear: () -> Unit, modifier: Modifier) {
+private fun SlotTile(
+    index: Int,
+    candidate: Candidate?,
+    optional: Boolean,
+    onClear: () -> Unit,
+    modifier: Modifier,
+    timeLine: Pair<String, Boolean>? = null,
+    onTimeLine: () -> Unit = {},
+    onLongPress: (() -> Unit)? = null,
+) {
     val c = OrbitTheme.colors
     val shape = OrbitTheme.shapes.lg
     val filled = candidate != null
@@ -316,7 +410,7 @@ private fun SlotTile(index: Int, candidate: Candidate?, optional: Boolean, onCle
     m = if (filled) {
         m.background(c.accentPowderWash)
             .border(OrbitTheme.sizes.selectedBorder, c.accentPowder, shape)
-            .clickable(role = Role.Button, onClick = onClear)
+            .combinedClickable(role = Role.Button, onClick = onClear, onLongClick = onLongPress)
             .semantics { contentDescription = "Slot ${index + 1}: $label. Tap to remove." }
     } else {
         m.dashedBorder(c.textMuted.copy(alpha = 0.6f), OrbitTheme.sizes.selectedBorder, OrbitTheme.spacing.md, OrbitTheme.spacing.xxs, OrbitTheme.spacing.xxs)
@@ -330,6 +424,17 @@ private fun SlotTile(index: Int, candidate: Candidate?, optional: Boolean, onCle
             color = if (filled) c.textPrimary else c.textSecondary,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
+        if (filled && timeLine != null) {
+            Spacer(Modifier.height(OrbitTheme.spacing.xxs))
+            val (text, real) = timeLine
+            Text(
+                text,
+                style = if (real) OrbitTheme.type.mono11 else OrbitTheme.type.label11,
+                color = c.textPowder,
+                maxLines = 2,
+                modifier = if (real) Modifier else Modifier.clip(OrbitTheme.shapes.xs).clickable(role = Role.Button, onClick = onTimeLine),
+            )
+        }
     }
 }
 
@@ -359,7 +464,7 @@ private fun PlanPreview() = OrbitTheme {
     val c3 = Candidate("t3", "Order ESP32 + HX711", PlanPick.Existing(3), task = t(3, "Order ESP32 + HX711", 3, null).copy(source = TaskSource.DUMP))
     PlanScreen(
         ui = PlanUi(false, now.toLocalDate().plusDays(1), Energy.STEADY, 2, listOf(c1.copy(title = "Rime.ai deck"), c2.copy(title = "SA portal bug"), null), listOf(c1, c2, c3), true),
-        calendar = PlanCalendar(3, "09:00"),
+        day = null,
         today = now.toLocalDate(),
         onEnergy = {}, onCapture = {}, onFinishEmptyHead = {}, onToggle = {}, onClearSlot = {}, onAddNew = {}, onSet = {}, onNotTonight = {},
     )

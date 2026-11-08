@@ -133,6 +133,7 @@ object SeedData {
             db.notes().insert(note("Sunday, 1 Nov", "Heavy week ahead. Keep evenings light. One thing a day is enough.", NoteTag.JOURNAL, false, false, 7))
         }
         c.settings.update { it.copy(name = it.name.ifBlank { "Gurnoor" }, onboardingDone = true, freshStartDismissed = null) }
+        CalendarSeed.seed(c)
     }
 
     suspend fun clear(c: AppContainer) {
@@ -144,6 +145,7 @@ object SeedData {
             db.treats().clearIntentions(); db.drops().clear()
             db.log().clearMoods(); db.log().clearSleep()
         }
+        CalendarSeed.clear(c)
         c.settings.clearNudgeLog()
         c.settings.update { it.copy(freshStartDismissed = null) }
     }

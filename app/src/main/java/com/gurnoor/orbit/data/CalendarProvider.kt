@@ -52,6 +52,7 @@ data class ProviderEvent(
     val colorKey: String?,
     val displayColor: Int,
     val location: String?,
+    val recurring: Boolean = false,
 ) {
     /** All-day rows are UTC-midnight bounds; read them as dates. [start, end). */
     val allDayDates: Pair<LocalDate, LocalDate>
@@ -138,7 +139,7 @@ class CalendarProvider(private val context: Context) {
                 arrayOf(
                     Instances.EVENT_ID, Instances.CALENDAR_ID, Instances.TITLE, Instances.BEGIN, Instances.END,
                     Instances.ALL_DAY, Instances.EVENT_COLOR_KEY, Instances.DISPLAY_COLOR, Instances.EVENT_LOCATION,
-                    Instances.STATUS, Instances.SELF_ATTENDEE_STATUS,
+                    Instances.STATUS, Instances.SELF_ATTENDEE_STATUS, Instances.RRULE,
                 ),
                 null, null, "${Instances.BEGIN} ASC",
             )?.use { c ->
@@ -156,6 +157,7 @@ class CalendarProvider(private val context: Context) {
                         colorKey = c.getString(6)?.ifBlank { null },
                         displayColor = c.getInt(7),
                         location = c.getString(8)?.trim()?.ifBlank { null },
+                        recurring = !c.getString(11).isNullOrBlank(),
                     )
                 }
             }

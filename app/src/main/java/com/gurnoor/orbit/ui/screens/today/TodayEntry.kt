@@ -46,6 +46,8 @@ fun TodayEntry(
 ) {
     val vm: TodayViewModel = viewModel { TodayViewModel(container, container.todayEvents()) }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val day by vm.dayPlan.collectAsStateWithLifecycle()
+    var contestMenu by remember { mutableStateOf<com.gurnoor.orbit.domain.ContestFeed.Contest?>(null) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
 
@@ -66,8 +68,24 @@ fun TodayEntry(
             onSeeDump = onDump,
             onAdd = vm::addToday,
             onCloseDay = onCloseDay,
+            onAddContest = { vm.addContest(it) },
+            onContestMenu = { contestMenu = it },
         ),
+        day = day,
     )
+
+    contestMenu?.let { contest ->
+        OrbitSheet(onDismiss = { contestMenu = null }) {
+            Text(contest.name, style = OrbitTheme.type.titleSm, color = OrbitTheme.colors.textPrimary)
+            Spacer(Modifier.height(OrbitTheme.spacing.lg))
+            OrbitButton(
+                stringResource(R.string.cal_contest_not_this),
+                { vm.dismissContest(contest); contestMenu = null },
+                Modifier.fillMaxWidth(), style = ButtonStyle.Secondary,
+            )
+            CalmLink(stringResource(R.string.cal_sheet_not_now), { contestMenu = null }, Modifier.fillMaxWidth())
+        }
+    }
 
     editing?.let { task ->
         EditTaskSheet(
