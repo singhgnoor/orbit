@@ -128,6 +128,13 @@ com.gurnoor.orbit
 | — | Components | `2:19` |
 | — | Foundations (token source of truth) | `16:426` |
 | — | Rationale + manifesto | `5:426` |
+| L1 | Close the day (evening, full scroll) — page "Orbit — Daily log" (`30:469`) | `33:472` |
+| L2 | Good morning, sleep (full scroll) | `34:554` |
+| L3 | Day sealed (moment) | `35:603` |
+| L4 | Choose your anchors (full scroll) | `35:742` |
+| — | Daily log spec board: principles, motion M1–M8, sleep score, auto-fill | `36:717` |
+| — | Daily log components (icon set + Anchor tile) | `31:469` |
+| — | Anchor tile component set (State=Empty/Done) | `31:555` |
 
 **All text in the frames is sample data.** Real data replaces it at runtime. The sample content is still the reference for debug seed data (section 7.3).
 
@@ -158,6 +165,11 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 | accent/racing | `#F45B0B` | the one CTA, ring progress, moon dot |
 | accent/racing-wash | `#FDE6D8` | (rare) |
 | accent/mist | `#6FA9A5` | ring track on hero (use at ~35% alpha) |
+| mood/happy | `#3E7A77` | daily log mood (see DAILY_LOG_SPEC §3) |
+| mood/calm | `#A8C9C8` | daily log mood |
+| mood/okay | `#E6DFD3` | daily log mood |
+| mood/sad | `#9C958A` | daily log mood (quiet umber, never red) |
+| mood/drained | `#6B655C` | daily log mood (quiet umber, never red) |
 
 **Colour discipline:**
 - About **90% paper and umber, under 8% powder, around 2% orange**.
@@ -194,7 +206,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 
 ### 4.4 Components (build once, reuse everywhere)
 
-- **OrbitNavBar:** four tabs, Today / Plan / Habits / Dump. White background, 84dp tall. The active tab gets an accent/powder-wash pill behind its icon, with a text/primary label. Inactive tabs are text/muted. Icons are 1.75 stroke line icons (Lucide-style: home, calendar-check, flame, pen).
+- **OrbitNavBar:** four tabs, Today / Plan / Log / Dump. White background, 84dp tall. The active tab gets an accent/powder-wash pill behind its icon, with a text/primary label. Inactive tabs are text/muted. Icons are 1.75 stroke line icons (Lucide-style: home, calendar-check, flame, pen).
 - **SectionHeader:** a Label/caps title in text/secondary, plus an optional text/powder action on the right.
 - **TaskRow:** a white card, radius xl, 64dp, containing:
   - a 22dp rounded checkbox (unchecked: 1.5dp text/muted stroke; checked: text/powder fill with a white check);
@@ -286,7 +298,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 - Note card: a white card with the quote in Title/sm serif and "You wrote this · Sunday, 1 Nov" underneath.
 - The orange **Back to today** button and the caption "What can show up here? XP, a treat, a note, or just this moment."
 
-### 03 · Rhythms & treats (`5:123`) — nav tab "Habits"
+### 03 · Rhythms & treats (`5:123`) — now the "Week" view inside the Log tab (DAILY_LOG_SPEC §6.1)
 - **Header:** "WEEK 45 · 19 CHECK-INS · 1 REST DAY" (positive counts only, never "x/y") and "Your rhythms". A **Rest day** outline chip (moon icon) marks today as a rest day, which covers all habits.
 - **Week strip:** a white card with seven 30dp circles. Done days are accent/powder. A rest day is card-raised with a 1.5dp dashed hairline stroke. Today gets a 2dp text/powder ring. Future days are card-raised.
 - **Habit grid:** two columns of HabitTiles. Tap a tile to check in today (+15 XP); long-press to edit. The stat is "N this month", never a streak.
@@ -539,7 +551,7 @@ Release builds start empty.
   - cold start to first frame stays fast (no work on the main thread at startup);
   - Room queries are exposed as Flows;
   - no jank in list scroll.
-- **Network:** no network calls except Notion. No analytics, no crash SDKs.
+- **Network:** no network calls except Notion **and the Codeforces public API**. No analytics, no crash SDKs.
 
 ## 10. Never do
 - Dark theme, dynamic colour, purple or any off-palette colour.
