@@ -21,6 +21,8 @@ import com.gurnoor.orbit.domain.LogMode
 import com.gurnoor.orbit.domain.XpRules
 import com.gurnoor.orbit.ui.components.LocalNavScope
 import com.gurnoor.orbit.ui.components.LogMotion
+import com.gurnoor.orbit.ui.screens.log.AnchorsScreen
+import com.gurnoor.orbit.ui.screens.log.AnchorsViewModel
 import com.gurnoor.orbit.ui.screens.log.EveningLog
 import com.gurnoor.orbit.ui.screens.log.LogActions
 import com.gurnoor.orbit.ui.screens.log.LogViewModel
@@ -40,6 +42,13 @@ fun NavGraphBuilder.logScreens(nav: NavHostController, container: AppContainer) 
         CompositionLocalProvider(LocalNavScope provides this) {
             LogEntry(nav, container, initial)
         }
+    }
+    composable<AnchorsRoute> {
+        val vm: AnchorsViewModel = viewModel { AnchorsViewModel(container) }
+        val ui by vm.ui.collectAsStateWithLifecycle()
+        // Permissions may change in system settings while we're away.
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshPermissions(); onPauseOrDispose { } }
+        AnchorsScreen(vm, ui)
     }
     composable<SealedRoute>(
         // The star flies first; the rest of the moment fades in after it lands (M5).
@@ -103,7 +112,7 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
             onToggleAnchor = mvm::toggle,
             onMode = onMode,
             onWeek = { week = true },
-            onEditAnchors = { },
+            onEditAnchors = { nav.navigate(AnchorsRoute) },
         )
         return
     }
@@ -122,7 +131,7 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
             onNote = vm::setNote,
             onSeal = { vm.seal { nav.navigate(SealedRoute(monthOnly = false, celebrate = true)) } },
             onUnseal = vm::unseal,
-            onEditAnchors = { /* L4 arrives in LM4 */ },
+            onEditAnchors = { nav.navigate(AnchorsRoute) },
             onMonth = { nav.navigate(SealedRoute(monthOnly = true)) },
             shouldShimmer = vm::shouldShimmer,
         ),

@@ -70,6 +70,8 @@ class LogViewModel(private val c: AppContainer, initialMode: LogMode?) : ViewMod
 
     init {
         if (initialMode != null) LogSession.manualMode = initialMode
+        // Auto anchors refresh whenever Log opens (and hourly in the background).
+        viewModelScope.launch { runCatching { c.autoSync.run() } }
     }
 
     private val anchorData = combine(c.habits.habits, c.habits.rows(today, today)) { hs, rows -> hs to rows }

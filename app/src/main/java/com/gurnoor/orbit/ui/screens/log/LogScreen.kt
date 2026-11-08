@@ -217,6 +217,7 @@ private fun tileState(an: AnchorUi): AnchorTileState {
             HabitKind.AUTO_STEPS -> stringResource(R.string.log_auto_health)
             HabitKind.AUTO_NO_PHONE_MORNING, HabitKind.AUTO_SCREEN_OFF -> stringResource(R.string.log_auto_screen)
             HabitKind.AUTO_FOCUS_BLOCK -> stringResource(R.string.log_auto_calendar)
+            HabitKind.AUTO_MOOD_NOTE -> stringResource(R.string.log_auto_mood)
             HabitKind.MANUAL -> stringResource(R.string.log_done)
         }
         an.day.done -> an.manualAt?.let { stringResource(R.string.log_done_at, Format.time(it)) } ?: stringResource(R.string.log_done)

@@ -56,6 +56,8 @@ interface DumpDao {
     fun inbox(): Flow<List<DumpItemEntity>>
 
     @Query("SELECT * FROM dump_items WHERE id = :id") suspend fun byId(id: Long): DumpItemEntity?
+    @Query("SELECT COUNT(*) FROM dump_items WHERE triagedTo = 'NONE'") suspend fun untriagedCount(): Int
+    @Query("SELECT COUNT(*) FROM dump_items WHERE createdAt >= :from AND createdAt < :to") suspend fun createdBetween(from: LocalDateTime, to: LocalDateTime): Int
     @Insert suspend fun insert(item: DumpItemEntity): Long
     @Update suspend fun update(item: DumpItemEntity)
     @Delete suspend fun delete(item: DumpItemEntity)

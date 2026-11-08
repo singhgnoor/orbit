@@ -84,7 +84,7 @@ import kotlinx.serialization.Serializable
 private fun NavDestination?.tab(): NavTab? = when {
     this == null -> null
     hasRoute<TodayRoute>() -> NavTab.Today
-    hasRoute<LogRoute>() -> NavTab.Habits
+    hasRoute<LogRoute>() || hasRoute<AnchorsRoute>() -> NavTab.Habits
     hasRoute<DumpRoute>() || hasRoute<NotesRoute>() -> NavTab.Dump
     else -> null
 }
