@@ -382,6 +382,9 @@
     <string name="log_done_at">Done · %1$s</string>
     <string name="log_done">Done</string>
     <string name="log_count_of">%1$d of %2$d %3$s</string>
+    <!-- Past the target: just the count ("6 problems"), never "6 of 3". -->
+    <string name="log_count_over">%1$d %2$s</string>
+    <string name="log_cf_add_handle">Tap · or add your handle in Edit</string>
     <string name="log_auto_codeforces">Auto · from Codeforces</string>
     <string name="log_auto_plan_at">Auto · set at %1$s</string>
     <string name="log_auto_dump">Auto · inbox cleared</string>
@@ -496,6 +499,7 @@
     <string name="anchors_tag_auto_calendar">Auto · calendar</string>
     <string name="anchors_tag_auto_mood">Auto · from mood</string>
     <string name="anchors_tag_waiting">Tap · until allowed</string>
+    <string name="anchors_tag_cf_handle">Tap · add your handle</string>
     <string name="anchors_mood">Mood + what shaped it</string>
     <string name="anchors_mood_detail">Evening · one tap, chips optional</string>
     <string name="anchors_sleep">Sleep</string>
@@ -508,7 +512,7 @@
     <string name="anchors_group_people">People</string>
     <string name="anchors_footer">"Auto" anchors fill themselves in — you only confirm. The fewer taps, the more it sticks.</string>
     <string name="anchors_add_cd">Add %1$s</string>
-    <string name="anchors_added_cd">%1$s is active</string>
+    <string name="anchors_added_cd">%1$s is active. Tap to remove</string>
     <string name="anchors_archive">Archive</string>
     <string name="anchors_drag_cd">Drag to reorder %1$s</string>
     <string name="anchors_move_up">Move up</string>

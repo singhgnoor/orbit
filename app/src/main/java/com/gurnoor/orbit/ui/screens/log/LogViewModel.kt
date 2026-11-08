@@ -51,6 +51,8 @@ data class LogUi(
     val month: Map<LocalDate, SkyDay> = emptyMap(),
     val reasons: List<String> = emptyList(),
     val loggedThisMonth: Int = 0,
+    /** No Codeforces handle yet: the tile works as a tap and hints where to add one. */
+    val cfHandleMissing: Boolean = false,
 ) {
     val sealed: Boolean get() = mood?.sealedAt != null
     val doneCount: Int get() = anchors.count { it.day.done }
@@ -101,6 +103,7 @@ class LogViewModel(private val c: AppContainer, initialMode: LogMode?) : ViewMod
             month = month,
             reasons = settings.moodReasons,
             loggedThisMonth = month.values.count { it.logged },
+            cfHandleMissing = settings.codeforcesHandle.isBlank(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LogUi())
 

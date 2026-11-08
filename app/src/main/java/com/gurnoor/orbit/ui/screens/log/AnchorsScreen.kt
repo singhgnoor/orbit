@@ -142,7 +142,7 @@ fun AnchorsScreen(vm: AnchorsViewModel, ui: AnchorsUi) {
                         ideas.chunked(2).forEach { pair ->
                             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.sm)) {
                                 pair.forEach { idea ->
-                                    IdeaTile(idea, idea.template.name.lowercase() in activeNames, onAdd = { onAdd(idea) }, modifier = Modifier.weight(1f).fillMaxHeight())
+                                    IdeaTile(idea, idea.template.name.lowercase() in activeNames, onAdd = { onAdd(idea) }, onRemove = { vm.remove(idea) }, modifier = Modifier.weight(1f).fillMaxHeight())
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
@@ -212,6 +212,7 @@ private fun tagFor(h: HabitEntity, ui: AnchorsUi): Pair<String, Boolean> {
         Needs.HEALTH -> ui.hasHealth
         Needs.CALENDAR -> ui.hasCalendar
     } && !(h.kind == HabitKind.AUTO_CODEFORCES && ui.handle.isBlank())
+    if (h.kind == HabitKind.AUTO_CODEFORCES && ui.handle.isBlank()) return stringResource(R.string.anchors_tag_cf_handle) to false
     if (h.kind.isAuto && !allowed) return stringResource(R.string.anchors_tag_waiting) to false
     return when (h.kind) {
         HabitKind.MANUAL -> stringResource(R.string.anchors_tag_tap) to false
@@ -345,7 +346,7 @@ private fun AlwaysRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 }
 
 @Composable
-private fun IdeaTile(idea: AnchorIdea, active: Boolean, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+private fun IdeaTile(idea: AnchorIdea, active: Boolean, onAdd: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     val c = OrbitTheme.colors
     val h = idea.template
     val source = when (h.kind) {
@@ -368,7 +369,7 @@ private fun IdeaTile(idea: AnchorIdea, active: Boolean, onAdd: () -> Unit, modif
                 Modifier
                     .size(OrbitTheme.sizes.touchTarget)
                     .clip(CircleShape)
-                    .combinedClickableCompat(onClick = { if (!active) onAdd() }, role = Role.Button)
+                    .combinedClickableCompat(onClick = { if (active) onRemove() else onAdd() }, role = Role.Button)
                     .semantics { contentDescription = addCd },
                 contentAlignment = Alignment.Center,
             ) {

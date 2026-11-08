@@ -83,6 +83,7 @@ interface HabitDao {
     @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY `order`, id") fun active(): Flow<List<HabitEntity>>
     @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY `order`, id") suspend fun activeOnce(): List<HabitEntity>
     @Query("SELECT * FROM habits") fun all(): Flow<List<HabitEntity>>
+    @Query("SELECT * FROM habits WHERE archived = 1 ORDER BY id DESC") suspend fun archivedOnce(): List<HabitEntity>
     @Query("SELECT * FROM habits WHERE id = :id") suspend fun byId(id: Long): HabitEntity?
     @Query("SELECT * FROM habit_checks WHERE date >= :from AND date <= :to") fun checksBetween(from: LocalDate, to: LocalDate): Flow<List<HabitCheckEntity>>
     @Query("SELECT * FROM habit_checks WHERE habitId = :habitId AND date = :date") suspend fun checksFor(habitId: Long, date: LocalDate): List<HabitCheckEntity>
