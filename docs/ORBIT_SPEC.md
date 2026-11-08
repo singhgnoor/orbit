@@ -135,6 +135,13 @@ com.gurnoor.orbit
 | — | Daily log spec board: principles, motion M1–M8, sleep score, auto-fill | `36:717` |
 | — | Daily log components (icon set + Anchor tile) | `31:469` |
 | — | Anchor tile component set (State=Empty/Done) | `31:555` |
+| — | Calendar spec board: principles, parser examples, colour key, flow — page "Orbit — Calendar" (`42:476`) | `49:659` |
+| C1 | Dump → "Add to your calendar?" sheet | `42:477` |
+| C2 | Edit before adding | `47:602` |
+| C3 | Plan tomorrow — "Your day" (full scroll) | `42:525` |
+| C4 | Today — "Your day" (full scroll) | `42:579` |
+| C5 | Settings → Calendar (full scroll) | `48:638` |
+| C6 | Set up my week, next semester (full scroll) | `48:778` |
 
 **All text in the frames is sample data.** Real data replaces it at runtime. The sample content is still the reference for debug seed data (section 7.3).
 
@@ -170,6 +177,13 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 | mood/okay | `#E6DFD3` | daily log mood |
 | mood/sad | `#9C958A` | daily log mood (quiet umber, never red) |
 | mood/drained | `#6B655C` | daily log mood (quiet umber, never red) |
+| cal/lavender | `#7986CB` | Google event colour "1" — **bars and dots only** (CALENDAR_SPEC §3) |
+| cal/sage | `#33B679` | Google event colour "2" — bars and dots only |
+| cal/grape | `#8E24AA` | Google event colour "3" — bars and dots only |
+| cal/banana | `#F6BF26` | Google event colour "5" — bars and dots only |
+| cal/peacock | `#039BE5` | Google event colour "7" — bars and dots only |
+| cal/graphite | `#616161` | Google event colour "8" — bars and dots only |
+| cal/blueberry | `#3F51B5` | Google event colour "9" — bars and dots only |
 
 **Colour discipline:**
 - About **90% paper and umber, under 8% powder, around 2% orange**.
@@ -177,6 +191,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 - **At most one orange element per screen.** It marks the next kind step, never a warning.
 - **Cards are white on paper with no borders.** A border means **selected** (1dp accent/powder) and nothing else.
 - Icons are always text/secondary, text/muted, text/powder or text/on-powder. Never any other colour.
+- **`cal/*` tokens are for 3dp bars and 8–14dp dots only, never fills.** Tomato (red) is never offered; events from other apps keep their own colour bar.
 
 ### 4.2 Type
 
@@ -245,7 +260,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
   - Once opened: hidden for the rest of the day.
 - **"Today's three · planned last night"** with an Edit action, then TaskRows. Tapping the checkbox completes the task; tapping the row opens a small edit sheet (title, note, move to tomorrow).
 - Under the list, the line *"Running behind? Move anything to tomorrow — nothing is lost."* (Caption, secondary).
-- **"Up next · calendar":** up to two upcoming events (mono time, a 3dp powder bar, title, meta). Hide this section if calendar access isn't granted.
+- **"Your day"** (replaces "Up next · calendar"; see CALENDAR_SPEC 6.5): "YOUR DAY · TODAY" + a timeline card with the now line. Hide this section if calendar access isn't granted.
 - **If no plan exists for today** (day boundary 04:00), show screen 06 instead.
 
 ### 06 · Today — fresh start (`25:357`)
@@ -268,7 +283,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
   - Step 1, empty head, is an inline capture field shown first ("Anything on your mind before you choose?"). It can be skipped with one tap.
 - **Big 3 slots:** three tiles. Filled slots are powder-wash with a 1dp powder border and show a Fraunces number plus the title. Empty slots have a dashed hairline border and read "Optional" or "Pick one". Unused slots beyond the energy size are hidden.
 - **"From Notion + your dump · N items":** candidate TaskRows made of unfinished tasks from earlier days (no "overdue" wording), untriaged dump items, and Notion items once that's connected. Tapping a candidate fills the next free slot; the selection shows only in the slots (rows show a checked box, no border).
-- **Calendar line:** "Tomorrow: N calendar events, first at 09:00. Orbit suggests free slots — you decide."
+- **"Your day"** (replaces the old calendar caption line; see CALENDAR_SPEC 6.4): "YOUR DAY · <WEEKDAY D MON>" + a timeline card with busy blocks, free gaps and dashed suggestions.
 - **Sticky bottom:**
   - The orange **Set tomorrow** button with a "+50 XP" mono chip and an arrow.
   - Below it, the link "Not tonight — tomorrow morning works too" (Label, secondary). It cancels tonight's follow-up and closes the screen. No guilt.
@@ -533,8 +548,8 @@ Release builds start empty.
 
 ---
 
-## 8. Integrations (later milestones; read-only)
-- **Calendar:** read events through `CalendarContract` with `READ_CALENDAR`. This needs no OAuth: the Google Calendar events already synced to the phone are enough. Let me pick which calendars count in Settings.
+## 8. Integrations
+- **Calendar:** read **and write** through `CalendarContract` with `READ_CALENDAR` + `WRITE_CALENDAR`. This needs no OAuth: the Google Calendar events already synced to the phone are enough. Let me pick which calendars count in Settings. Orbit writes **only to the Orbit calendar, and only on a tap I made** (CALENDAR_SPEC).
 - **Notion:** internal integration token + database ID entered in Settings and stored in DataStore, never in the repo. A WorkManager job pulls open items (title, due date, priority if present) every 6 hours and on opening Plan. They show up as Plan candidates with source NOTION. Read-only for now. If the token is missing or invalid, fail quietly with a single Settings hint, never an error dialog.
 
 ---
@@ -551,7 +566,7 @@ Release builds start empty.
   - cold start to first frame stays fast (no work on the main thread at startup);
   - Room queries are exposed as Flows;
   - no jank in list scroll.
-- **Network:** no network calls except Notion **and the Codeforces public API**. No analytics, no crash SDKs.
+- **Network:** no network calls except Notion and the Codeforces public API (`user.status`, `contest.list`). No analytics, no crash SDKs.
 
 ## 10. Never do
 - Dark theme, dynamic colour, purple or any off-palette colour.
