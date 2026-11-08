@@ -8,7 +8,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import com.gurnoor.orbit.domain.XpRules
+import com.gurnoor.orbit.ui.components.DrawerDestination
+import com.gurnoor.orbit.ui.components.LocalOpenDrawer
+import com.gurnoor.orbit.ui.components.OrbitDrawerContent
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -84,6 +95,29 @@ internal fun NavHostController.goTab(route: Any) {
     }
 }
 
+/**
+ * Jump to a place without piling up history: everything sits directly on top of Today, so one
+ * Back always returns home. Used by the side menu, the Plan tab and notification deep links.
+ */
+internal fun NavHostController.goTop(route: Any) {
+    if (route == TodayRoute) { goTab(TodayRoute); return }
+    navigate(route) {
+        popUpTo<TodayRoute> { inclusive = false }
+        launchSingleTop = true
+    }
+}
+
+private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
+    this == null -> null
+    hasRoute<TodayRoute>() -> DrawerDestination.Today
+    hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() -> DrawerDestination.Plan
+    hasRoute<RhythmsRoute>() -> DrawerDestination.Habits
+    hasRoute<DumpRoute>() -> DrawerDestination.Dump
+    hasRoute<NotesRoute>() || hasRoute<NoteEditorRoute>() -> DrawerDestination.Notes
+    hasRoute<SettingsRoute>() -> DrawerDestination.Settings
+    else -> null
+}
+
 @Composable
 fun OrbitRoot(
     container: AppContainer,
@@ -99,7 +133,7 @@ fun OrbitRoot(
     LaunchedEffect(deepLink, onboarded) {
         if (deepLink == null || !onboarded) return@LaunchedEffect
         when (deepLink) {
-            DeepLink.PLAN -> nav.navigate(PlanRoute()) { launchSingleTop = true }
+            DeepLink.PLAN -> nav.goTop(PlanRoute())
             DeepLink.TODAY -> nav.goTab(TodayRoute)
         }
         onDeepLinkHandled()
@@ -112,6 +146,40 @@ fun OrbitRoot(
         NavItem(NavTab.Dump, stringResource(R.string.nav_dump), OrbitIcons.Pen),
     )
 
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val name by container.settings.settings.map { it.name }.collectAsState(initial = "")
+    val xp by container.xp.lifetime.collectAsState(initial = 0)
+    // System back closes the menu first.
+    BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        // Opens from the menu button only (swiping from the edge is Android's back gesture); swipe closes it.
+        gesturesEnabled = drawerState.isOpen,
+        scrimColor = com.gurnoor.orbit.ui.theme.OrbitTheme.colors.scrim,
+        drawerContent = {
+            OrbitDrawerContent(
+                selected = entry?.destination.drawerDestination(),
+                name = name,
+                levelLine = stringResource(R.string.drawer_level, XpRules.level(xp), Format.number(xp)),
+                onSelect = { d ->
+                    scope.launch { drawerState.close() }
+                    nav.goTop(
+                        when (d) {
+                            DrawerDestination.Today -> TodayRoute
+                            DrawerDestination.Plan -> PlanRoute()
+                            DrawerDestination.Habits -> RhythmsRoute
+                            DrawerDestination.Dump -> DumpRoute
+                            DrawerDestination.Notes -> NotesRoute
+                            DrawerDestination.Settings -> SettingsRoute
+                        },
+                    )
+                },
+            )
+        },
+    ) {
+    CompositionLocalProvider(LocalOpenDrawer provides if (onboarded) ({ scope.launch { drawerState.open() } }) else null) {
     Column(Modifier.fillMaxSize().background(com.gurnoor.orbit.ui.theme.OrbitTheme.colors.bgBase)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             NavHost(
@@ -202,11 +270,13 @@ fun OrbitRoot(
             OrbitNavBar(items, tab, onSelect = { t ->
                 when (t) {
                     NavTab.Today -> nav.goTab(TodayRoute)
-                    NavTab.Plan -> nav.navigate(PlanRoute()) { launchSingleTop = true }
+                    NavTab.Plan -> nav.goTop(PlanRoute())
                     NavTab.Habits -> nav.goTab(RhythmsRoute)
                     NavTab.Dump -> nav.goTab(DumpRoute)
                 }
             })
         }
+    }
+    }
     }
 }

@@ -87,6 +87,13 @@ object OrbitIcons {
             "M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
         )
     }
+    val Menu by lazy { icon("menu", "M4 6h16", "M4 12h16", "M4 18h10") }
+    val Sliders by lazy {
+        icon(
+            "settings-2", "M20 7h-9", "M14 17H5",
+            "M14 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M4 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+        )
+    }
     val Search by lazy { icon("search", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0", "M21 21l-4.3-4.3") }
     val Plus by lazy { icon("plus", "M5 12h14", "M12 5v14", stroke = 2f) }
     val Trophy by lazy {

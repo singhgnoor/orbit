@@ -44,6 +44,8 @@ private fun style(family: FontFamily, weight: FontWeight, size: Float, lineHeigh
 data class OrbitTypography(
     val displayXl: TextStyle = style(Fraunces, FontWeight.Light, 72f, 1.10f, -0.01f),
     val wordmark: TextStyle = style(Fraunces, FontWeight.Light, 44f, 1.10f, -0.01f),
+    /** The smaller wordmark at the top of the side menu. */
+    val drawerWordmark: TextStyle = style(Fraunces, FontWeight.Light, 32f, 1.10f, -0.01f),
     val titleLg: TextStyle = style(Fraunces, FontWeight.Normal, 26f, 1.20f, -0.005f),
     val titleMd: TextStyle = style(Fraunces, FontWeight.Normal, 22f, 1.20f),
     val titleSm: TextStyle = style(Fraunces, FontWeight.Normal, 17f, 1.25f),

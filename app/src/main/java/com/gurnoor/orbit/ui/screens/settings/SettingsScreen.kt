@@ -73,11 +73,6 @@ fun SettingsScreen(
     var name by rememberSaveable(s.name) { mutableStateOf(s.name) }
 
     OrbitScreen {
-        item(key = "back") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextAction(stringResource(R.string.action_back), onBack, color = OrbitTheme.colors.textSecondary)
-            }
-        }
         item(key = "title") {
             ScreenTitle(
                 stringResource(R.string.settings_kicker, XpRules.level(ui.lifetimeXp), Format.number(ui.lifetimeXp)),
