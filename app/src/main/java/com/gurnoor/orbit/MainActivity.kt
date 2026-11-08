@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Where the app should open, from a notification or the widget. */
-enum class DeepLink { TODAY, PLAN }
+enum class DeepLink { TODAY, PLAN, LOG, LOG_MORNING, LOG_EVENING }
 
 /** Loads what the first screen needs while the system splash is still up. */
 class StartViewModel(private val container: AppContainer) : ViewModel() {
@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
         )
 
         deepLink = parseDeepLink(intent)
+        debugSeed(intent)
         val launchedAt = SystemClock.uptimeMillis()
         // Hold the splash only until the start state is ready, never past 800 ms.
         splash.setKeepOnScreenCondition { !startVm.ready.value && SystemClock.uptimeMillis() - launchedAt < 800 }
@@ -129,7 +130,21 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        debugSeed(intent)
         parseDeepLink(intent)?.let { deepLink = it }
+    }
+
+    /** Debug only: `am start ... --ez orbit_seed true` recreates the Figma sample data. */
+    private fun debugSeed(intent: Intent?) {
+        if (!BuildConfig.DEBUG) return
+        if (intent?.getBooleanExtra("orbit_seed", false) == true) {
+            intent.removeExtra("orbit_seed")
+            container.scope.launch { com.gurnoor.orbit.data.SeedData.seed(container) }
+        }
+        if (intent?.getBooleanExtra("orbit_clear", false) == true) {
+            intent.removeExtra("orbit_clear")
+            container.scope.launch { com.gurnoor.orbit.data.SeedData.clear(container); container.habits.ensureDefaults() }
+        }
     }
 
     override fun onResume() {
@@ -155,6 +170,9 @@ class MainActivity : ComponentActivity() {
             when (intent?.getStringExtra(EXTRA_ROUTE)) {
                 "plan" -> DeepLink.PLAN
                 "today" -> DeepLink.TODAY
+                "log" -> DeepLink.LOG
+                "log_morning" -> DeepLink.LOG_MORNING
+                "log_evening" -> DeepLink.LOG_EVENING
                 else -> null
             }
 

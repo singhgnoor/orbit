@@ -43,6 +43,12 @@ data class OrbitColors(
     val accentRacing: Color = Palette.Racing500,
     val accentRacingWash: Color = Palette.Racing100,
     val accentMist: Color = Palette.Powder500,
+    // Daily log moods (DAILY_LOG_SPEC §3). Low moods are quiet umber, never red.
+    val moodHappy: Color = Palette.Powder700,
+    val moodCalm: Color = Palette.Powder300,
+    val moodOkay: Color = Palette.Paper200,
+    val moodSad: Color = Palette.Umber400,
+    val moodDrained: Color = Palette.Umber600,
 ) {
     /** The ring track on the powder hero: mist at ~35%. */
     val ringTrack: Color get() = accentMist.copy(alpha = 0.35f)

@@ -20,7 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.gurnoor.orbit.domain.XpRules
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import com.gurnoor.orbit.ui.components.DrawerDestination
+import com.gurnoor.orbit.ui.components.LocalAnimationsOn
+import com.gurnoor.orbit.ui.components.LocalSharedScope
+import com.gurnoor.orbit.ui.components.rememberAnimationsOn
 import com.gurnoor.orbit.ui.components.LocalOpenDrawer
 import com.gurnoor.orbit.ui.components.OrbitDrawerContent
 import kotlinx.coroutines.flow.map
@@ -67,7 +72,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class PlanRoute(val forToday: Boolean = false)
 @Serializable object WindDownRoute
 @Serializable object RevealRoute
-@Serializable object RhythmsRoute
+@Serializable data class LogRoute(val mode: String? = null)
+@Serializable data class SealedRoute(val monthOnly: Boolean = false, val celebrate: Boolean = false)
+@Serializable object AnchorsRoute
 @Serializable object DumpRoute
 @Serializable object NotesRoute
 @Serializable data class NoteEditorRoute(val id: Long = 0)
@@ -77,7 +84,7 @@ import kotlinx.serialization.Serializable
 private fun NavDestination?.tab(): NavTab? = when {
     this == null -> null
     hasRoute<TodayRoute>() -> NavTab.Today
-    hasRoute<RhythmsRoute>() -> NavTab.Habits
+    hasRoute<LogRoute>() -> NavTab.Habits
     hasRoute<DumpRoute>() || hasRoute<NotesRoute>() -> NavTab.Dump
     else -> null
 }
@@ -115,14 +122,14 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     this == null -> null
     hasRoute<TodayRoute>() -> DrawerDestination.Today
     hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() -> DrawerDestination.Plan
-    hasRoute<RhythmsRoute>() -> DrawerDestination.Habits
+    hasRoute<LogRoute>() || hasRoute<SealedRoute>() || hasRoute<AnchorsRoute>() -> DrawerDestination.Habits
     hasRoute<DumpRoute>() -> DrawerDestination.Dump
     hasRoute<NotesRoute>() || hasRoute<NoteEditorRoute>() -> DrawerDestination.Notes
     hasRoute<SettingsRoute>() -> DrawerDestination.Settings
     else -> null
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun OrbitRoot(
     container: AppContainer,
@@ -140,6 +147,9 @@ fun OrbitRoot(
         when (deepLink) {
             DeepLink.PLAN -> nav.goTop(PlanRoute())
             DeepLink.TODAY -> nav.goTab(TodayRoute)
+            DeepLink.LOG -> nav.goTop(LogRoute())
+            DeepLink.LOG_MORNING -> nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.MORNING.name))
+            DeepLink.LOG_EVENING -> nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name))
         }
         onDeepLinkHandled()
     }
@@ -151,6 +161,7 @@ fun OrbitRoot(
         NavItem(NavTab.Dump, stringResource(R.string.nav_dump), OrbitIcons.Pen),
     )
 
+    val animationsOn = rememberAnimationsOn()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val name by container.settings.settings.map { it.name }.collectAsState(initial = "")
@@ -174,7 +185,7 @@ fun OrbitRoot(
                         when (d) {
                             DrawerDestination.Today -> TodayRoute
                             DrawerDestination.Plan -> PlanRoute()
-                            DrawerDestination.Habits -> RhythmsRoute
+                            DrawerDestination.Habits -> LogRoute()
                             DrawerDestination.Dump -> DumpRoute
                             DrawerDestination.Notes -> NotesRoute
                             DrawerDestination.Settings -> SettingsRoute
@@ -190,6 +201,8 @@ fun OrbitRoot(
     val imeOpen = WindowInsets.isImeVisible
     Column(Modifier.fillMaxSize().background(com.gurnoor.orbit.ui.theme.OrbitTheme.colors.bgBase).imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedScope provides this, LocalAnimationsOn provides animationsOn) {
             NavHost(
                 navController = nav,
                 startDestination = if (onboardingDone) TodayRoute else OnboardingRoute,
@@ -215,6 +228,7 @@ fun OrbitRoot(
                         onPlan = { forToday -> nav.navigate(PlanRoute(forToday)) },
                         onReveal = { nav.navigate(RevealRoute) },
                         onDump = { nav.goTab(DumpRoute) },
+                        onCloseDay = { nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name)) },
                     )
                 }
                 composable<PlanRoute> { back ->
@@ -247,6 +261,7 @@ fun OrbitRoot(
                     WindDownScreen(
                         ui = ui,
                         onSave = vm::save,
+                        onCloseDay = { nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name)) },
                         onDone = { nav.goTab(TodayRoute) },
                         onChange = { nav.navigate(PlanRoute()) { popUpTo<WindDownRoute> { inclusive = true } } },
                     )
@@ -272,6 +287,9 @@ fun OrbitRoot(
                     )
                 }
                 extraScreens(nav, container)
+                logScreens(nav, container)
+            }
+            }
             }
         }
         // Tucked away while typing so the field keeps the room.
@@ -280,7 +298,7 @@ fun OrbitRoot(
                 when (t) {
                     NavTab.Today -> nav.goTab(TodayRoute)
                     NavTab.Plan -> nav.goTop(PlanRoute())
-                    NavTab.Habits -> nav.goTab(RhythmsRoute)
+                    NavTab.Habits -> nav.goTab(LogRoute())
                     NavTab.Dump -> nav.goTab(DumpRoute)
                 }
             })

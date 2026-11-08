@@ -28,6 +28,8 @@ object Format {
     /** "Sunday, 1 Nov" */
     fun longDate(d: LocalDate): String = d.format(longDate)
     fun dayName(d: LocalDate): String = d.format(dayName)
+    fun weekday(d: LocalDate): String = d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)
+    fun monthName(d: LocalDate): String = d.month.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)
     fun weekdayLetter(d: LocalDate): String = d.format(shortDay).take(1)
 
     fun number(n: Int): String = NumberFormat.getIntegerInstance(Locale.UK).format(n)

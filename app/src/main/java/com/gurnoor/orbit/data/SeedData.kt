@@ -20,12 +20,12 @@ import com.gurnoor.orbit.domain.TaskStatus
 object SeedData {
 
     suspend fun seed(c: AppContainer) {
-        clear(c)
         c.clock.refresh()
         val db = c.db
         val now = c.clock.now()
         val today = c.clock.today()
         db.withTransaction {
+            clear(c)
             // 22 past planned days + today's plan = 23 planned days.
             for (i in 1..22) {
                 val d = today.minusDays(i.toLong() + (if (i > 15) 2 else 0))
