@@ -1,0 +1,348 @@
+package com.gurnoor.orbit.data
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.CalendarContract
+import androidx.core.content.ContextCompat
+import com.gurnoor.orbit.domain.EventSource
+import com.gurnoor.orbit.domain.OrbitEventKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/** Calendar permission state, re-checked on every resume. */
+data class CalendarAccess(val read: Boolean, val write: Boolean)
+
+/** Everything a screen needs to know before offering a write (CALENDAR_SPEC 6.1). */
+data class CalendarState(
+    val access: CalendarAccess,
+    /** The Orbit calendar, when picked and still there and writable. */
+    val orbitCalendar: CalendarSource?,
+    val fake: Boolean,
+) {
+    val canRead: Boolean get() = fake || access.read
+    /** Write offers appear only with permission AND an Orbit calendar. */
+    val canWrite: Boolean get() = fake || (access.write && orbitCalendar != null)
+}
+
+/** One event on a DayClock day, with its ledger row when Orbit wrote it. */
+data class DayEvent(
+    val event: ProviderEvent,
+    val start: ZonedDateTime,
+    val end: ZonedDateTime,
+    val ledger: OrbitEventEntity?,
+) {
+    val isBig3: Boolean get() = ledger?.source == EventSource.BIG3
+}
+
+data class DayView(val date: LocalDate, val timed: List<DayEvent>, val allDay: List<DayEvent>)
+
+/** Reads a DayClock day (CALENDAR_SPEC 5.7). */
+interface DayReader {
+    fun day(date: LocalDate): Flow<DayView?>
+    suspend fun dayOnce(date: LocalDate): DayView?
+}
+
+/** Writes only to the Orbit calendar, only from a tap (CALENDAR_SPEC 5.6). */
+interface CalendarWriter {
+    /** Inserts, or updates in place when [sourceRef] already has an event. Null = nothing written. */
+    suspend fun add(draft: EventDraft, kind: OrbitEventKind, source: EventSource, sourceRef: String?): OrbitEventEntity?
+    /** False when the event is gone in Google; the ledger row is then dropped quietly. */
+    suspend fun update(ledgerId: Long, draft: EventDraft): Boolean
+    /** Undo: deletes the event and its ledger row. */
+    suspend fun remove(ledgerId: Long): Boolean
+}
+
+/** The provider or the debug fake: same operations, so screens never know which one they use. */
+interface CalendarBackend {
+    fun calendars(): List<CalendarSource>
+    fun instances(from: Instant, to: Instant, calendarIds: Set<Long>): List<ProviderEvent>
+    fun insert(calendar: CalendarSource, draft: EventDraft): Long?
+    fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft): Boolean
+    fun delete(calendar: CalendarSource?, eventId: Long): Boolean
+    fun eventTimes(eventId: Long): EventTimes?
+}
+
+private class ProviderBackend(val p: CalendarProvider) : CalendarBackend {
+    override fun calendars() = p.calendars()
+    override fun instances(from: Instant, to: Instant, calendarIds: Set<Long>) = p.instances(from, to, calendarIds)
+    override fun insert(calendar: CalendarSource, draft: EventDraft) = p.insert(calendar, draft)
+    override fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft) = p.update(calendar, eventId, draft)
+    override fun delete(calendar: CalendarSource?, eventId: Long) = p.delete(calendar, eventId)
+    override fun eventTimes(eventId: Long) = p.eventTimes(eventId)
+}
+
+/**
+ * Orchestrates reading and writing (docs/notes/g-calendar-writes.md, i-reading-a-day.md):
+ * - one write lock + the ledger's sourceRef → double taps make one event, edits update in place;
+ * - reconcile drops ledger rows for events deleted in Google and follows moved ones;
+ * - the debug fake calendar swaps in behind the same interfaces.
+ */
+@OptIn(FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class CalendarService(
+    private val context: Context,
+    private val settings: SettingsStore,
+    private val db: OrbitDatabase,
+    private val clock: AppClock,
+    val fakeCalendar: FakeCalendar,
+) : DayReader, CalendarWriter {
+
+    val provider = CalendarProvider(context)
+    private val real = ProviderBackend(provider)
+    private val writeLock = Mutex()
+    private val reconcileLock = Mutex()
+    @Volatile private var lastReconcile = 0L
+
+    private val _access = MutableStateFlow(readAccess())
+    val access: StateFlow<CalendarAccess> = _access
+
+    /** Resume, our own writes, time-zone changes. */
+    private val pokes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    private fun readAccess() = CalendarAccess(provider.canRead(), provider.canWrite())
+
+    fun refreshAccess() {
+        _access.value = readAccess()
+        pokes.tryEmit(Unit)
+    }
+
+    private suspend fun backend(): CalendarBackend = if (settings.current().useFakeCalendar) fakeCalendar else real
+
+    /** Provider changes (debounced 500 ms) + pokes + time-zone changes. Starts with one emission. */
+    private val changes: Flow<Unit> = merge(
+        callbackFlow {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) { trySend(Unit) }
+            }
+            val ok = runCatching { context.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer) }.isSuccess
+            awaitClose { if (ok) context.contentResolver.unregisterContentObserver(observer) }
+        }.debounce(500),
+        callbackFlow {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, i: Intent?) { trySend(Unit) }
+            }
+            val filter = IntentFilter().apply { addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_TIME_CHANGED) }
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            awaitClose { runCatching { context.unregisterReceiver(receiver) } }
+        },
+        pokes,
+        fakeCalendar.changes,
+    ).onStart { emit(Unit) }.conflate()
+
+    // ---------- calendars ----------
+
+    suspend fun calendars(): List<CalendarSource> = withContext(Dispatchers.IO) { backend().calendars() }
+
+    /** The Orbit calendar: the picked one if still writable, else an exact "Orbit" on a Google account (saved once). */
+    suspend fun orbitCalendar(): CalendarSource? = withContext(Dispatchers.IO) {
+        val s = settings.current()
+        val cals = backend().calendars()
+        if (s.useFakeCalendar) return@withContext cals.firstOrNull { it.id == FakeCalendar.ORBIT_ID }
+        s.orbitCalendarId?.let { id -> cals.firstOrNull { it.id == id && it.writable }?.let { return@withContext it } }
+        if (s.orbitCalendarId != null) return@withContext null
+        val auto = cals.firstOrNull { it.isGoogle && it.writable && it.name.trim() == ORBIT_NAME } ?: return@withContext null
+        settings.update { it.copy(orbitCalendarId = auto.id, orbitCalendarNoticeShown = false) }
+        auto
+    }
+
+    /** Effective "Show on your day" set, always including the Orbit calendar. */
+    suspend fun visibleIds(cals: List<CalendarSource>? = null): Set<Long> = withContext(Dispatchers.IO) {
+        val s = settings.current()
+        val all = cals ?: backend().calendars()
+        val chosen = s.visibleCalendarIds
+            ?: s.calendarIds.mapNotNull { it.toLongOrNull() }.toSet().takeIf { it.isNotEmpty() }
+            ?: all.filter { it.defaultVisible }.map { it.id }.toSet()
+        val orbit = if (s.useFakeCalendar) FakeCalendar.ORBIT_ID else s.orbitCalendarId
+        (chosen + listOfNotNull(orbit)).filter { id -> all.any { it.id == id } }.toSet()
+    }
+
+    val state: Flow<CalendarState> = combine(access, settings.settings.map { Triple(it.useFakeCalendar, it.orbitCalendarId, it.visibleCalendarIds) }.distinctUntilChanged(), changes) { a, sv, _ -> a to sv.first }
+        .mapLatest { (a, fake) -> CalendarState(a, if (fake || a.read) orbitCalendar() else null, fake) }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
+    // ---------- reading ----------
+
+    override fun day(date: LocalDate): Flow<DayView?> = dayFlow { date }
+
+    /** A day picked fresh on every refresh (e.g. "tomorrow", which moves at 04:00). */
+    fun dayFlow(date: () -> LocalDate): Flow<DayView?> =
+        combine(access, settings.settings.map { listOf(it.useFakeCalendar, it.visibleCalendarIds, it.orbitCalendarId, it.calendarIds) }.distinctUntilChanged(), changes) { a, _, _ -> a }
+            .mapLatest { a ->
+                val fake = settings.current().useFakeCalendar
+                if (!fake && !a.read) null else {
+                    reconcileThrottled()
+                    read(date())
+                }
+            }
+            .flowOn(Dispatchers.IO)
+
+    override suspend fun dayOnce(date: LocalDate): DayView? = withContext(Dispatchers.IO) {
+        if (!settings.current().useFakeCalendar && !provider.canRead()) null else read(date)
+    }
+
+    private suspend fun read(date: LocalDate): DayView {
+        val b = backend()
+        val zone = clock.zone()
+        val dc = clock.dayClock()
+        val from = dc.startOf(date).atZone(zone)
+        val to = dc.endOf(date).atZone(zone)
+        val cals = b.calendars()
+        val ids = visibleIds(cals)
+        val rows = b.instances(from.toInstant(), to.toInstant(), ids)
+        val ledger = db.calendar().eventsOnce().associateBy { it.calendarEventId }
+        val timed = ArrayList<DayEvent>()
+        val allDay = ArrayList<DayEvent>()
+        for (e in rows) {
+            if (e.allDay) {
+                // UTC dates; keep the row only if it covers this logical date (note i).
+                val (s, en) = e.allDayDates
+                if (!date.isBefore(s) && date.isBefore(en.coerceAtLeast(s.plusDays(1)))) {
+                    allDay += DayEvent(e, s.atStartOfDay(zone), en.atStartOfDay(zone), ledger[e.eventId])
+                }
+            } else {
+                if (!e.end.isAfter(from.toInstant()) || !e.begin.isBefore(to.toInstant())) continue
+                timed += DayEvent(e, e.begin.atZone(zone), e.end.atZone(zone), ledger[e.eventId])
+            }
+        }
+        return DayView(date, timed.sortedBy { it.start.toInstant() }, allDay)
+    }
+
+    // ---------- writing ----------
+
+    override suspend fun add(draft: EventDraft, kind: OrbitEventKind, source: EventSource, sourceRef: String?): OrbitEventEntity? =
+        withContext(Dispatchers.IO) {
+            writeLock.withLock {
+                val cal = orbitCalendar() ?: return@withLock null
+                val b = backend()
+                val dao = db.calendar()
+                val existing = sourceRef?.let { dao.eventByRef(it) }
+                if (existing != null) {
+                    if (b.update(cal, existing.calendarEventId, draft)) {
+                        val row = existing.copy(title = draft.title, start = draft.start, end = draft.end, allDay = draft.allDay, kind = kind, colorKey = draft.colour?.key)
+                        dao.updateEvent(row)
+                        pokes.tryEmit(Unit)
+                        return@withLock row
+                    }
+                    dao.deleteEvent(existing.id)
+                }
+                val id = b.insert(cal, draft) ?: return@withLock null
+                val row = OrbitEventEntity(
+                    calendarEventId = id, calendarId = cal.id, title = draft.title, start = draft.start, end = draft.end,
+                    allDay = draft.allDay, kind = kind, colorKey = draft.colour?.key, source = source, sourceRef = sourceRef,
+                    createdAt = Instant.now(),
+                )
+                val saved = row.copy(id = dao.insertEvent(row))
+                pokes.tryEmit(Unit)
+                saved
+            }
+        }
+
+    override suspend fun update(ledgerId: Long, draft: EventDraft): Boolean = withContext(Dispatchers.IO) {
+        writeLock.withLock {
+            val dao = db.calendar()
+            val row = dao.event(ledgerId) ?: return@withLock false
+            val cal = calendarFor(row)
+            if (cal == null || !backend().update(cal, row.calendarEventId, draft)) {
+                forget(row)
+                return@withLock false
+            }
+            dao.updateEvent(row.copy(title = draft.title, start = draft.start, end = draft.end, allDay = draft.allDay, colorKey = draft.colour?.key))
+            pokes.tryEmit(Unit)
+            true
+        }
+    }
+
+    override suspend fun remove(ledgerId: Long): Boolean = withContext(Dispatchers.IO) {
+        writeLock.withLock {
+            val row = db.calendar().event(ledgerId) ?: return@withLock false
+            backend().delete(calendarFor(row), row.calendarEventId)
+            db.calendar().deleteEvent(row.id)
+            pokes.tryEmit(Unit)
+            true
+        }
+    }
+
+    suspend fun removeByRef(ref: String): Boolean = db.calendar().eventByRef(ref)?.let { remove(it.id) } ?: false
+
+    private suspend fun calendarFor(row: OrbitEventEntity): CalendarSource? = backend().calendars().firstOrNull { it.id == row.calendarId }
+
+    // ---------- reconcile ----------
+
+    private suspend fun reconcileThrottled() {
+        val now = System.currentTimeMillis()
+        if (now - lastReconcile < 2_000) return
+        lastReconcile = now
+        reconcile()
+    }
+
+    /** Events deleted in Google lose their ledger row (never recreated); moved ones are followed. */
+    suspend fun reconcile() = withContext(Dispatchers.IO) {
+        reconcileLock.withLock {
+            val fake = settings.current().useFakeCalendar
+            if (!fake && !provider.canRead()) return@withLock
+            val b = backend()
+            val horizon = Instant.now().minusSeconds(2 * 86_400)
+            for (row in db.calendar().eventsOnce()) {
+                if (row.source != EventSource.TIMETABLE && row.end < horizon) continue
+                // Rows from the other backend (fake vs real) are left alone.
+                if (FakeCalendar.isFakeId(row.calendarEventId) != fake) continue
+                val t = b.eventTimes(row.calendarEventId)
+                if (t == null) {
+                    forget(row)
+                } else if (row.source != EventSource.TIMETABLE && (t.begin != row.start || t.end != row.end)) {
+                    db.calendar().updateEvent(row.copy(start = t.begin, end = t.end))
+                    if (row.source == EventSource.BIG3) db.tasks().byCalendarEventId(row.calendarEventId)?.let { task ->
+                        db.tasks().update(task.copy(scheduledStart = t.begin, scheduledEnd = t.end))
+                    }
+                }
+            }
+        }
+    }
+
+    /** Drop the ledger row and unlink whatever pointed at it. Quietly. */
+    private suspend fun forget(row: OrbitEventEntity) {
+        db.calendar().deleteEvent(row.id)
+        db.tasks().byCalendarEventId(row.calendarEventId)?.let {
+            db.tasks().update(it.copy(calendarEventId = null, scheduledStart = null, scheduledEnd = null))
+        }
+        db.dump().byCalendarEventId(row.calendarEventId)?.let { db.dump().update(it.copy(calendarEventId = null)) }
+    }
+
+    fun zone(): ZoneId = clock.zone()
+
+    companion object {
+        const val ORBIT_NAME = "Orbit"
+    }
+}
+
+/** Convenience: no fake/permission plumbing needed by callers that just want "is there a write target". */
+fun CalendarState?.writable(): Boolean = this?.canWrite == true

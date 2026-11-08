@@ -284,11 +284,16 @@ fun OrbitRoot(
                         onSeed = { vm.seed(done) },
                         onClear = { vm.clear(done) },
                         integrations = settingsIntegrations(container),
+                        debugExtra = { com.gurnoor.orbit.ui.calendar.CalendarDebug(container) },
                     )
                 }
                 extraScreens(nav, container)
                 logScreens(nav, container)
             }
+            com.gurnoor.orbit.ui.calendar.CalendarGate(
+                container,
+                active = entry?.destination?.let { it.hasRoute<TodayRoute>() || it.hasRoute<PlanRoute>() } == true,
+            )
             }
             }
         }

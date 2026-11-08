@@ -157,6 +157,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Calendar access can be granted or revoked in system settings while we're away.
         container.calendar.refreshPermission()
+        container.calendarService.refreshAccess()
         // Crossing 04:00 while the app sits in the background: quietly roll over on return.
         container.scope.launch { container.rollover() }
     }

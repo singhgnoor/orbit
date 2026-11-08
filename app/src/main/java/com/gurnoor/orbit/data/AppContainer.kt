@@ -61,6 +61,9 @@ class AppContainer(context: Context) {
     val habits by lazy { HabitRepository(db, clock, xp) }
     val treats by lazy { TreatRepository(db, clock) }
     val calendar by lazy { CalendarRepository(appContext, settings) }
+    val fakeCalendar by lazy { FakeCalendar(appContext) }
+    /** Calendar addendum: reading a day, writing to the Orbit calendar (DayReader + CalendarWriter). */
+    val calendarService by lazy { CalendarService(appContext, settings, db, clock, fakeCalendar) }
 
     init {
         // Keep the clock's cached offset/boundary in sync with Settings.

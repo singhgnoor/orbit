@@ -28,6 +28,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun byId(id: Long): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE calendarEventId = :eventId LIMIT 1")
+    suspend fun byCalendarEventId(eventId: Long): TaskEntity?
+
     @Query("SELECT * FROM tasks WHERE source = 'NOTION' AND externalId = :externalId LIMIT 1")
     suspend fun byNotionId(externalId: String): TaskEntity?
 
@@ -62,6 +65,7 @@ interface DumpDao {
     fun inboxWithCalendar(): Flow<List<DumpItemEntity>>
 
     @Query("SELECT * FROM dump_items WHERE id = :id") suspend fun byId(id: Long): DumpItemEntity?
+    @Query("SELECT * FROM dump_items WHERE calendarEventId = :eventId LIMIT 1") suspend fun byCalendarEventId(eventId: Long): DumpItemEntity?
     @Query("SELECT COUNT(*) FROM dump_items WHERE triagedTo = 'NONE'") suspend fun untriagedCount(): Int
     @Query("SELECT COUNT(*) FROM dump_items WHERE createdAt >= :from AND createdAt < :to") suspend fun createdBetween(from: LocalDateTime, to: LocalDateTime): Int
     @Insert suspend fun insert(item: DumpItemEntity): Long

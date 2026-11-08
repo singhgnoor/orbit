@@ -63,4 +63,13 @@ data class OrbitTypography(
     val ringCount: TextStyle = style(Fraunces, FontWeight.Normal, 26f, 1.20f),
     /** Slot numbers in the plan tiles and the wind-down list. */
     val slotNumber: TextStyle = style(Fraunces, FontWeight.Normal, 22f, 1.20f),
+    // Calendar addendum.
+    /** Timeline hour labels and event start times. */
+    val mono11: TextStyle = style(GeistMono, FontWeight.Medium, 11f, 1.29f),
+    /** "+ Add" pills, chips on the timeline, Big 3 "Suggested 17:00". */
+    val label11: TextStyle = style(InstrumentSans, FontWeight.SemiBold, 11f, 1.29f),
+    /** Course codes inside C6's mini week grid. */
+    val label9: TextStyle = style(InstrumentSans, FontWeight.SemiBold, 9f, 1.2f),
+    /** The mono date/time line on the event preview card. */
+    val monoMd: TextStyle = style(GeistMono, FontWeight.Medium, 15f, 1.3f),
 )

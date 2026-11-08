@@ -37,6 +37,11 @@ data class OrbitShapes(
     val check: Shape = RoundedCornerShape(6.dp),
     /** Side menu: rounded only on the edge that faces the content. */
     val drawer: Shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
+    /** CalendarSheet: white, top radius 28. */
+    val sheet: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    /** GentleNote card. */
+    val note: Shape = RoundedCornerShape(14.dp),
+    val xs: Shape = RoundedCornerShape(4.dp),
 )
 
 /** Fixed component sizes. Kept here so screens contain no raw dp values. */
@@ -121,4 +126,29 @@ data class OrbitSizes(
     val weekBar: Dp = 14.dp,
     val miniTile: Dp = 92.dp,
     val xpFloat: Dp = 18.dp,
+    // Calendar addendum (CALENDAR_SPEC §3).
+    val timelineAxis: Dp = 44.dp,
+    val timelineItemX: Dp = 48.dp,
+    val timelineHourPlan: Dp = 32.dp,
+    val timelineHourToday: Dp = 26.dp,
+    val timelineMinItem: Dp = 22.dp,
+    val timelineTwoLine: Dp = 40.dp,
+    val timelineInset: Dp = 1.dp,
+    val timelineGap: Dp = 2.dp,
+    val nowLine: Dp = 1.5.dp,
+    val nowDot: Dp = 8.dp,
+    val colourDot: Dp = 8.dp,
+    val colourDotLg: Dp = 10.dp,
+    val previewBar: Dp = 4.dp,
+    val swatch: Dp = 24.dp,
+    val swatchFrame: Dp = 36.dp,
+    val swatchRing: Dp = 2.dp,
+    val swatchRingGap: Dp = 3.dp,
+    val dashOn: Dp = 4.dp,
+    val dashOff: Dp = 3.dp,
+    val switchKnob: Dp = 20.dp,
+    val legendSwatch: Dp = 14.dp,
+    val editButtonWidth: Dp = 120.dp,
+    val weekGridHeight: Dp = 180.dp,
+    val weekMiniBar: Dp = 2.dp,
 )

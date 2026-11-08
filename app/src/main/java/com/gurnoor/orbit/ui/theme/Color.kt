@@ -23,6 +23,33 @@ internal object Palette {
     val Racing100 = Color(0xFFFDE6D8)
 }
 
+/**
+ * cal- tokens: the modern Google event palette so Orbit agrees with the Google Calendar app.
+ * The first seven are offered; the rest only show other apps' events (the user's data).
+ */
+@Immutable
+data class CalendarColors(
+    val lavender: Color = Color(0xFF7986CB),
+    val sage: Color = Color(0xFF33B679),
+    val grape: Color = Color(0xFF8E24AA),
+    val banana: Color = Color(0xFFF6BF26),
+    val peacock: Color = Color(0xFF039BE5),
+    val graphite: Color = Color(0xFF616161),
+    val blueberry: Color = Color(0xFF3F51B5),
+    // Never offered; display only.
+    val flamingo: Color = Color(0xFFE67C73),
+    val tangerine: Color = Color(0xFFF4511E),
+    val basil: Color = Color(0xFF0B8043),
+    val tomato: Color = Color(0xFFD50000),
+) {
+    /** By Google colour key ("1".."11"); null for unknown keys. */
+    fun forKey(key: String?): Color? = when (key) {
+        "1" -> lavender; "2" -> sage; "3" -> grape; "4" -> flamingo; "5" -> banana; "6" -> tangerine
+        "7" -> peacock; "8" -> graphite; "9" -> blueberry; "10" -> basil; "11" -> tomato
+        else -> null
+    }
+}
+
 /** Semantic colour tokens from Figma "00 · Foundations — Warm paper" (spec §4.1). */
 @Immutable
 data class OrbitColors(
@@ -49,6 +76,8 @@ data class OrbitColors(
     val moodOkay: Color = Palette.Paper200,
     val moodSad: Color = Palette.Umber400,
     val moodDrained: Color = Palette.Umber600,
+    /** Google event colours (CALENDAR_SPEC §3). Only for 3dp bars and 8–14dp dots, never fills. */
+    val calendar: CalendarColors = CalendarColors(),
 ) {
     /** The ring track on the powder hero: mist at ~35%. */
     val ringTrack: Color get() = accentMist.copy(alpha = 0.35f)

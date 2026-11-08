@@ -526,7 +526,7 @@
     <string name="explain_health_title">Read steps and sleep from Health Connect?</string>
     <string name="explain_health_body">Orbit reads your step count and last night\'s sleep session — read-only, never shared. Your Walk anchor then fills itself in.</string>
     <string name="explain_calendar_title">Spot focus blocks in your calendar?</string>
-    <string name="explain_calendar_body">Orbit looks for a 90-minute event called "Focus" or "Deep work" today. It reads your calendar, never writes to it.</string>
+    <string name="explain_calendar_body">Orbit looks for a 90-minute event called "Focus" or "Deep work" today. It only reads your calendar for this.</string>
     <string name="explain_allow">Open settings</string>
     <string name="explain_allow_health">Continue</string>
     <string name="explain_later">Not now — I\'ll tap it myself</string>
