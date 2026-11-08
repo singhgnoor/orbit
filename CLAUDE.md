@@ -12,5 +12,8 @@ Warm paper only (no dark mode, no dynamic color). ~90% paper/umber, <8% powder, 
 ## Commands
 ./gradlew assembleDebug · adb install -r app/build/outputs/apk/debug/app-debug.apk · ./gradlew testDebugUnitTest · adb exec-out screencap -p > screenshots/x.png
 
+## The real app is in daily use
+`com.gurnoor.orbit` on the phone holds real data. Never test in it: no seeding, clearing, test settings, uninstall or `pm clear`. All on-device checks go to Orbit dev: `./gradlew assembleDev` · `adb install -r app/build/outputs/apk/dev/app-dev.apk` (`com.gurnoor.orbit.dev`, separate data). Update the real app only when asked, via `install -r`.
+
 ## Workflow
 After each screen: build → install → screenshot → compare with the Figma frame → fix drift. Domain logic (DayClock, PlanSizing, NudgePolicy, XpRules, DropPicker) is pure Kotlin with unit tests. Commit per milestone. Never commit screenshots (screenshots/ is gitignored); ask the user first if one seems worth adding.

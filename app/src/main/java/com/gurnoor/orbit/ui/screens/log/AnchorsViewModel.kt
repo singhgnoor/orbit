@@ -92,7 +92,12 @@ class AnchorsViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun add(idea: AnchorIdea) = viewModelScope.launch {
-        c.habits.save(idea.template.copy(id = 0, order = ui.value.active.size, archived = false, activeInLog = true))
+        c.habits.addOrRestore(idea.template, order = ui.value.active.size)
+    }
+
+    /** Tapping a checked idea removes it again (archived like a swipe, history kept). */
+    fun remove(idea: AnchorIdea) = viewModelScope.launch {
+        ui.value.active.firstOrNull { it.name.equals(idea.template.name, ignoreCase = true) }?.let { c.habits.archive(it) }
     }
 
     fun archive(h: HabitEntity) = viewModelScope.launch { c.habits.archive(h) }

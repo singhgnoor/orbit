@@ -129,7 +129,7 @@ fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit) {
                             Box(Modifier.weight(1f).fillMaxHeight()) {
                                 val counted = an.habit.target > 1
                                 AnchorTile(
-                                    s = tileState(an),
+                                    s = tileState(an, ui.cfHandleMissing),
                                     onTap = {
                                         if (counted) stepper = if (stepper == an.habit.id) null else an.habit.id
                                         else a.onTap(an)
@@ -205,10 +205,14 @@ fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit) {
 }
 
 @Composable
-private fun tileState(an: AnchorUi): AnchorTileState {
+private fun tileState(an: AnchorUi, cfHandleMissing: Boolean): AnchorTileState {
     val h = an.habit
     val counted = h.target > 1
-    val detail = if (counted) stringResource(R.string.log_count_of, an.day.effective, h.target, h.unit ?: "") else h.scheduleCaption
+    val detail = when {
+        !counted -> h.scheduleCaption
+        an.day.effective > h.target -> stringResource(R.string.log_count_over, an.day.effective, h.unit ?: "")
+        else -> stringResource(R.string.log_count_of, an.day.effective, h.target, h.unit ?: "")
+    }
     val status = when {
         an.day.autoDone -> when (h.kind) {
             HabitKind.AUTO_CODEFORCES -> stringResource(R.string.log_auto_codeforces)
@@ -221,6 +225,7 @@ private fun tileState(an: AnchorUi): AnchorTileState {
             HabitKind.MANUAL -> stringResource(R.string.log_done)
         }
         an.day.done -> an.manualAt?.let { stringResource(R.string.log_done_at, Format.time(it)) } ?: stringResource(R.string.log_done)
+        h.kind == HabitKind.AUTO_CODEFORCES && cfHandleMissing -> stringResource(R.string.log_cf_add_handle)
         else -> stringResource(R.string.log_tap_when_done)
     }
     return AnchorTileState(h.name, detail, status, h.icon, an.day.done, an.day.autoDone, h.target, an.day.effective)
