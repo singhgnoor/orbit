@@ -65,6 +65,7 @@ fun SettingsScreen(
     onSeed: () -> Unit,
     onClear: () -> Unit,
     integrations: LazyListScope.() -> Unit = {},
+    debugExtra: @Composable () -> Unit = {},
 ) {
     val s = ui.settings
     val context = LocalContext.current
@@ -211,6 +212,7 @@ fun SettingsScreen(
                     GroupDivider()
                     SettingsRow(stringResource(R.string.debug_clear), onClick = onClear, icon = OrbitIcons.Trash)
                 }
+                debugExtra()
                 if (message != null) {
                     Spacer(Modifier.height(OrbitTheme.spacing.sm))
                     Text(message, style = OrbitTheme.type.caption, color = OrbitTheme.colors.textPowder)

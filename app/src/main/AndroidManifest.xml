@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Read-only: events already synced to the phone (Up next, plan line). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Calendar addendum: writes only to the Orbit calendar, only on a tap. -->
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- Only for the optional Notion pull. No analytics, nothing else. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Hold-to-talk checks for a connection: online uses Google's server recognition, offline the on-device one. -->

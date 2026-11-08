@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Calendar addendum (docs/CALENDAR_SPEC.md). A clash is a note, never a warning. -->
+<resources>
+    <!-- 6.1 Permission explainer -->
+    <string name="cal_explain_kicker">YOUR DAY</string>
+    <string name="cal_explain_title">See your day while you plan</string>
+    <string name="cal_explain_body">Orbit can show your day while you plan, and add things you choose to your calendar. It only writes to your Orbit calendar.</string>
+    <string name="cal_explain_point_read">Busy blocks and free gaps, right inside Plan and Today.</string>
+    <string name="cal_explain_point_write">Nothing is added unless you tap Add — and Undo really undoes.</string>
+    <string name="cal_explain_point_quiet">No new Orbit notifications. Your calendar app gives the one reminder.</string>
+    <string name="cal_explain_allow">Allow</string>
+    <string name="cal_explain_later">Not now</string>
+
+    <!-- Your day (C3 / C4) -->
+    <string name="cal_your_day_tomorrow">YOUR DAY · %1$s</string>
+    <string name="cal_your_day_today">YOUR DAY · TODAY</string>
+    <string name="cal_open_calendar">Calendar</string>
+    <string name="cal_summary_wide_open">A wide-open day.</string>
+    <string name="cal_summary_one">Just one thing on — %1$s at %2$s.</string>
+    <string name="cal_summary_between">About %1$s free between classes</string>
+    <string name="cal_meta_plan">%1$d events · first at %2$s · last ends %3$s</string>
+    <string name="cal_meta_plan_one">1 event · at %1$s · ends %2$s</string>
+    <string name="cal_meta_plan_none">Nothing on the calendar yet.</string>
+    <string name="cal_today_next">Next: %1$s at %2$s</string>
+    <string name="cal_today_nothing_next">Nothing else on today.</string>
+    <string name="cal_today_meta">%1$d things on today · %2$s free before it</string>
+    <string name="cal_today_meta_now">%1$d things on today · it\'s on now</string>
+    <string name="cal_today_meta_done">%1$d things on today · the rest of the day is yours</string>
+    <string name="cal_free_gap">%1$s free</string>
+    <string name="cal_free_gap_evening">%1$s free — nothing asked of it</string>
+    <string name="cal_now">now</string>
+    <string name="cal_add">+ Add</string>
+    <string name="cal_legend">Dashed = a suggestion. Nothing goes on your calendar until you tap.</string>
+    <string name="cal_meta_big3">Big 3 · via Orbit</string>
+    <string name="cal_meta_suggested">Suggested · %1$s</string>
+    <string name="cal_meta_weekly">weekly</string>
+    <string name="cal_more">+%1$d</string>
+    <string name="cal_contest_not_this">Not this one</string>
+    <string name="cal_contest_added">Added to Orbit calendar</string>
+    <string name="cal_dur_h">%1$d h</string>
+    <string name="cal_dur_m">%1$d m</string>
+    <string name="cal_dur_hm">%1$d h %2$d m</string>
+    <string name="cal_dur_short_h">%1$dh</string>
+    <string name="cal_dur_short_m">%1$dm</string>
+    <string name="cal_dur_short_hm">%1$dh %2$dm</string>
+    <string name="cal_timeline_cd">Your day timeline. %1$s</string>
+    <string name="cal_item_cd">%1$s, %2$s to %3$s</string>
+    <string name="cal_suggestion_cd">Suggestion: %1$s, %2$s to %3$s. Tap to add to your calendar.</string>
+
+    <!-- Big 3 slot times (C3) -->
+    <string name="cal_slot_time">%1$s · %2$s</string>
+    <string name="cal_slot_suggested">Suggested %1$s</string>
+    <string name="cal_slot_give_time">Give it a time</string>
+    <string name="cal_slot_remove_time">Remove time</string>
+    <string name="cal_slot_no_fit">Give it a time?</string>
+    <string name="cal_big3_title">%1$d · %2$s</string>
+
+    <!-- C1 · Add to your calendar? -->
+    <string name="cal_sheet_kicker">FROM YOUR DUMP</string>
+    <string name="cal_sheet_title">Add to your calendar?</string>
+    <string name="cal_sheet_title_task">Make it a task?</string>
+    <string name="cal_sheet_saved">It\'s saved in your dump either way.</string>
+    <string name="cal_sheet_same_slot">%1$s is at %2$s too — looks like the same slot.</string>
+    <string name="cal_sheet_edit">Edit</string>
+    <string name="cal_sheet_add">Add to calendar</string>
+    <string name="cal_sheet_task_due">Task due %1$s</string>
+    <string name="cal_sheet_not_now">Not now</string>
+    <string name="cal_preview_caption">%1$s · %2$s · reminder %3$d min before</string>
+    <string name="cal_preview_caption_quiet">%1$s · %2$s · no reminder</string>
+    <string name="cal_preview_caption_task">A task, due %1$s · no calendar block</string>
+    <string name="cal_orbit_calendar">Orbit calendar</string>
+    <string name="cal_all_day">All day</string>
+    <string name="cal_preview_all_day">%1$s · all day</string>
+    <string name="cal_kind_block">Time block</string>
+    <string name="cal_kind_marker">Marker</string>
+    <string name="cal_kind_task">Task with a due date</string>
+    <string name="cal_snack_added">Added to Orbit calendar</string>
+    <string name="cal_snack_task">Made it a task</string>
+    <string name="cal_snack_undo">Undo</string>
+    <string name="cal_on_calendar">On calendar · %1$s</string>
+    <string name="cal_icon_cd">Calendar</string>
+
+    <!-- C2 · Edit before adding -->
+    <string name="cal_edit_kicker">FROM YOUR DUMP · EDIT</string>
+    <string name="cal_edit_title">Shape it, then add</string>
+    <string name="cal_edit_name_hint">What is it?</string>
+    <string name="cal_edit_kind">KIND</string>
+    <string name="cal_edit_when">WHEN</string>
+    <string name="cal_edit_start">START</string>
+    <string name="cal_edit_length">LENGTH</string>
+    <string name="cal_edit_colour">COLOUR</string>
+    <string name="cal_today">Today</string>
+    <string name="cal_tomorrow">Tomorrow</string>
+    <string name="cal_pick_day">Pick a day</string>
+    <string name="cal_edit_add_range">Add to calendar · %1$s–%2$s</string>
+    <string name="cal_edit_add_all_day">Add to calendar · all day</string>
+    <string name="cal_edit_make_task">Make it a task</string>
+    <string name="cal_edit_keep">Keep it as a thought</string>
+    <string name="cal_note_clash">Your %1$s block is %2$s–%3$s.</string>
+    <string name="cal_note_free">%1$s–%2$s is free. Keeping both is fine too.</string>
+    <string name="cal_note_keep_both">Keeping both is fine too.</string>
+    <string name="cal_note_use">Use %1$s</string>
+    <string name="cal_colour_caption">%1$s — %2$s. Orbit picks it from the words; change it anytime.</string>
+    <string name="cal_pick_time">Start time</string>
+    <string name="cal_pick_date">Pick a day</string>
+    <string name="cal_done">Done</string>
+
+    <!-- Colour names and reasons -->
+    <string name="cal_colour_lavender">Lavender</string>
+    <string name="cal_colour_sage">Sage</string>
+    <string name="cal_colour_grape">Grape</string>
+    <string name="cal_colour_banana">Banana</string>
+    <string name="cal_colour_peacock">Peacock</string>
+    <string name="cal_colour_graphite">Graphite</string>
+    <string name="cal_colour_blueberry">Blueberry</string>
+    <string name="cal_reason_focus">deep work</string>
+    <string name="cal_reason_exam">it reads like an exam</string>
+    <string name="cal_reason_contest">a contest</string>
+    <string name="cal_reason_class">a class</string>
+    <string name="cal_reason_people">time with people</string>
+    <string name="cal_reason_personal">personal</string>
+    <string name="cal_reason_deadline">a deadline</string>
+    <string name="cal_reason_picked">your pick</string>
+
+    <!-- C5 · Settings → Calendar -->
+    <string name="cal_settings_kicker">SETTINGS</string>
+    <string name="cal_settings_title">Calendar</string>
+    <string name="cal_settings_row">Calendar</string>
+    <string name="cal_settings_row_caption">Your day, the Orbit calendar, colours and contests</string>
+    <string name="cal_settings_off">Calendar is off. Turn it on →</string>
+    <string name="cal_settings_writes_to">ORBIT WRITES TO</string>
+    <string name="cal_settings_change">Change</string>
+    <string name="cal_settings_pick">Pick</string>
+    <string name="cal_settings_writes_caption">New events go only here, with one reminder (%1$d min before; 30 for exams). Undo removes them; edits update the same event.</string>
+    <string name="cal_settings_no_orbit">Create a calendar called Orbit in Google Calendar on the web, then pick it here.</string>
+    <string name="cal_settings_no_orbit_title">No Orbit calendar yet</string>
+    <string name="cal_settings_auto_picked">Found your calendar called Orbit — new events go there.</string>
+    <string name="cal_settings_google">Google · %1$s</string>
+    <string name="cal_settings_show">SHOW ON YOUR DAY</string>
+    <string name="cal_settings_orbit_caption">What you add from Orbit</string>
+    <string name="cal_settings_colours">EVENT COLOURS</string>
+    <string name="cal_settings_reset">Reset</string>
+    <string name="cal_settings_colours_caption">Orbit picks the colour from your words. Red is never used.</string>
+    <string name="cal_settings_kind_focus">Deep work · focus · study</string>
+    <string name="cal_settings_kind_exam">Quiz · test · exam</string>
+    <string name="cal_settings_kind_contest">Contest</string>
+    <string name="cal_settings_kind_class">Class</string>
+    <string name="cal_settings_kind_people">Meeting · people</string>
+    <string name="cal_settings_kind_personal">Personal · anything else</string>
+    <string name="cal_settings_kind_deadline">Deadline marker</string>
+    <string name="cal_settings_contests">CONTESTS</string>
+    <string name="cal_settings_suggest_cf">Suggest Codeforces rounds</string>
+    <string name="cal_settings_suggest_cf_caption">In Plan and Today, for the next 48 hours. Never added on their own.</string>
+    <string name="cal_div1">Div. 1</string>
+    <string name="cal_div2">Div. 2</string>
+    <string name="cal_div3">Div. 3</string>
+    <string name="cal_div4">Div. 4</string>
+    <string name="cal_edu">Educational</string>
+    <string name="cal_settings_timetable">TIMETABLE</string>
+    <string name="cal_settings_setup_week">Set up my week</string>
+    <string name="cal_settings_setup_caption">For next semester · classes repeat weekly</string>
+    <string name="cal_settings_timetable_row">%1$s · %2$d classes</string>
+    <string name="cal_settings_timetable_edit">Edit</string>
+    <string name="cal_settings_remove_all">Remove all</string>
+    <string name="cal_remove_all_title">Remove the whole timetable?</string>
+    <string name="cal_remove_all_body">Its %1$d weekly classes leave your Orbit calendar. Nothing else changes.</string>
+    <string name="cal_remove_all_yes">Remove all</string>
+    <string name="cal_remove_all_keep">Keep it</string>
+    <string name="cal_snack_removed">Timetable removed</string>
+    <string name="cal_pick_calendar_title">Where should Orbit write?</string>
+    <string name="cal_pick_calendar_body">Only Google calendars you can edit are listed. Orbit never writes anywhere else.</string>
+    <string name="cal_pick_calendar_none">No editable Google calendar here yet.</string>
+    <string name="cal_colour_sheet_title">Colour for %1$s</string>
+
+    <!-- C6 · Set up my week -->
+    <string name="cal_week_kicker">TIMETABLE · NEXT SEMESTER</string>
+    <string name="cal_week_title">Set up my week</string>
+    <string name="cal_week_starts">STARTS</string>
+    <string name="cal_week_ends">ENDS</string>
+    <string name="cal_week_hero_kicker">YOUR WEEK</string>
+    <string name="cal_week_hero_title">%1$d classes · about %2$s</string>
+    <string name="cal_week_hero_body">Everything else in the week stays yours.</string>
+    <string name="cal_week_courses">COURSES · %1$d</string>
+    <string name="cal_week_add_course">Add course</string>
+    <string name="cal_week_add_slot">+ slot</string>
+    <string name="cal_week_primary">Add %1$d weekly classes</string>
+    <string name="cal_week_primary_save">Save changes</string>
+    <string name="cal_week_caption">Goes to your Orbit calendar in Blueberry, weekly until %1$s. You can remove the whole timetable together.</string>
+    <string name="cal_week_course_code">Code (e.g. CS301)</string>
+    <string name="cal_week_course_name">Name</string>
+    <string name="cal_week_course_room">Room (optional)</string>
+    <string name="cal_week_course_title">A course</string>
+    <string name="cal_week_course_save">Save course</string>
+    <string name="cal_week_course_delete">Delete course</string>
+    <string name="cal_week_slot_title">A weekly slot</string>
+    <string name="cal_week_slot_save">Save slot</string>
+    <string name="cal_week_slot_delete">Delete slot</string>
+    <string name="cal_week_slot_lab">%1$s %2$s · %3$s</string>
+    <string name="cal_week_slot">%1$s %2$s</string>
+    <string name="cal_week_snack">Timetable added</string>
+    <string name="cal_week_empty">Add your first course — its slots fill the week above.</string>
+    <string name="cal_week_label">%1$s – %2$s</string>
+    <string name="cal_back_cd">Back</string>
+
+    <!-- Debug -->
+    <string name="debug_fake_calendar">Use fake calendar</string>
+    <string name="debug_fake_calendar_caption">Plan, Today and the dump use a pretend calendar. Your real one is untouched.</string>
+    <string name="debug_cal_test_add">Add a test event to the Orbit calendar</string>
+    <string name="debug_cal_test_undo">Undo the test event</string>
+    <string name="debug_cal_test_added">Test event %1$d added (Grape, in 1 h). Reminder rows right now: %2$s</string>
+    <string name="debug_cal_test_none">No Orbit calendar to write to.</string>
+    <string name="debug_cal_test_undone">Test event removed.</string>
+    <string name="debug_cal_reminders">Reminder rows for %1$d after sync: %2$s</string>
+    <string name="debug_cal_check_reminders">Check the test event\'s reminders</string>
+</resources>

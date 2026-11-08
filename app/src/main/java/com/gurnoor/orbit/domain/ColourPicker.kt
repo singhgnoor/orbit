@@ -1,5 +1,21 @@
 package com.gurnoor.orbit.domain
 
+/**
+ * The reminder Orbit writes with an event (CALENDAR_SPEC 5.6). Verified on the device
+ * (2026-11-09, docs/notes/g-calendar-writes.md): Google does NOT apply the calendar's default
+ * notification to events written from the phone, so Orbit writes one Reminders row itself.
+ * Calm choices: no reminder for all-day markers or weekly timetable classes.
+ */
+object ReminderRule {
+    const val EXAM_MINUTES = 30
+
+    fun minutes(allDay: Boolean, isExam: Boolean, source: EventSource, fallbackMinutes: Int): Int? = when {
+        allDay || source == EventSource.TIMETABLE -> null
+        isExam -> EXAM_MINUTES
+        else -> fallbackMinutes
+    }
+}
+
 /** Words → colour (CALENDAR_SPEC 5.3). Red (Tomato) is never offered. */
 object ColourPicker {
 
