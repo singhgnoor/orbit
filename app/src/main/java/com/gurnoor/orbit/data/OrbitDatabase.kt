@@ -12,8 +12,9 @@ import androidx.room.TypeConverters
         HabitCheckEntity::class, RestDayEntity::class, DayPlanEntity::class, XpEventEntity::class,
         TreatEntity::class, TreatRedemptionEntity::class, IntentionEntity::class, DropEventEntity::class,
         MoodEntryEntity::class, SleepEntryEntity::class,
+        OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -27,6 +28,7 @@ abstract class OrbitDatabase : RoomDatabase() {
     abstract fun treats(): TreatDao
     abstract fun drops(): DropDao
     abstract fun log(): LogDao
+    abstract fun calendar(): CalendarDao
 
     companion object {
         fun build(context: Context): OrbitDatabase =

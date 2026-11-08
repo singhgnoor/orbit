@@ -58,5 +58,43 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(M1_2)
+    /**
+     * 2 → 3, the calendar addendum (CALENDAR_SPEC §4). Purely additive: new nullable columns on
+     * tasks and dump_items, plus five new tables. Nothing existing is rewritten.
+     */
+    val M2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `calendarEventId` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `scheduledStart` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `scheduledEnd` INTEGER")
+            db.execSQL("ALTER TABLE `dump_items` ADD COLUMN `calendarEventId` INTEGER")
+            db.execSQL("ALTER TABLE `dump_items` ADD COLUMN `parsedJson` TEXT")
+            db.execSQL("ALTER TABLE `dump_items` ADD COLUMN `calendarOfferDismissedAt` INTEGER")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `orbit_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `calendarEventId` INTEGER NOT NULL, " +
+                    "`calendarId` INTEGER NOT NULL, `title` TEXT NOT NULL, `start` INTEGER NOT NULL, `end` INTEGER NOT NULL, `allDay` INTEGER NOT NULL, " +
+                    "`kind` TEXT NOT NULL, `colorKey` TEXT, `source` TEXT NOT NULL, `sourceRef` TEXT, `createdAt` INTEGER NOT NULL)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_orbit_events_calendarEventId` ON `orbit_events` (`calendarEventId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_orbit_events_sourceRef` ON `orbit_events` (`sourceRef`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_orbit_events_start` ON `orbit_events` (`start`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `contest_cache` (`contestId` INTEGER NOT NULL, `name` TEXT NOT NULL, `startAt` INTEGER NOT NULL, " +
+                    "`durationSec` INTEGER NOT NULL, `divisions` TEXT NOT NULL, `dismissedAt` INTEGER, `fetchedAt` INTEGER NOT NULL, PRIMARY KEY(`contestId`))",
+            )
+            db.execSQL("CREATE TABLE IF NOT EXISTS `semesters` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `startDate` INTEGER NOT NULL, `endDate` INTEGER NOT NULL)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `courses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `semesterId` INTEGER NOT NULL, " +
+                    "`code` TEXT NOT NULL, `name` TEXT NOT NULL, `room` TEXT)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_courses_semesterId` ON `courses` (`semesterId`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `course_slots` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `courseId` INTEGER NOT NULL, " +
+                    "`dayOfWeek` INTEGER NOT NULL, `start` INTEGER NOT NULL, `durationMin` INTEGER NOT NULL)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_course_slots_courseId` ON `course_slots` (`courseId`)")
+        }
+    }
+
+    val ALL = arrayOf(M1_2, M2_3)
 }

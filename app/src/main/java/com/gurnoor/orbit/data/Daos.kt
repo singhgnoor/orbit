@@ -8,6 +8,8 @@ import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import com.gurnoor.orbit.domain.EventSource
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -54,6 +56,10 @@ interface TaskDao {
 interface DumpDao {
     @Query("SELECT * FROM dump_items WHERE triagedTo = 'NONE' ORDER BY createdAt DESC")
     fun inbox(): Flow<List<DumpItemEntity>>
+
+    /** The Dump screen's inbox: untriaged thoughts plus ones that went on the calendar (shown with their meta). */
+    @Query("SELECT * FROM dump_items WHERE triagedTo IN ('NONE', 'CALENDAR') ORDER BY createdAt DESC")
+    fun inboxWithCalendar(): Flow<List<DumpItemEntity>>
 
     @Query("SELECT * FROM dump_items WHERE id = :id") suspend fun byId(id: Long): DumpItemEntity?
     @Query("SELECT COUNT(*) FROM dump_items WHERE triagedTo = 'NONE'") suspend fun untriagedCount(): Int
@@ -169,4 +175,54 @@ interface DropDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(drop: DropEventEntity): Long
     @Update suspend fun update(drop: DropEventEntity)
     @Query("DELETE FROM drop_events") suspend fun clear()
+}
+
+@Dao
+interface CalendarDao {
+    // Ledger.
+    @Insert suspend fun insertEvent(e: OrbitEventEntity): Long
+    @Update suspend fun updateEvent(e: OrbitEventEntity)
+    @Query("DELETE FROM orbit_events WHERE id = :id") suspend fun deleteEvent(id: Long)
+    @Query("SELECT * FROM orbit_events WHERE id = :id") suspend fun event(id: Long): OrbitEventEntity?
+    @Query("SELECT * FROM orbit_events WHERE sourceRef = :ref LIMIT 1") suspend fun eventByRef(ref: String): OrbitEventEntity?
+    @Query("SELECT * FROM orbit_events WHERE calendarEventId = :eventId LIMIT 1") suspend fun eventByCalendarId(eventId: Long): OrbitEventEntity?
+    @Query("SELECT * FROM orbit_events") fun events(): Flow<List<OrbitEventEntity>>
+    @Query("SELECT * FROM orbit_events") suspend fun eventsOnce(): List<OrbitEventEntity>
+    @Query("SELECT * FROM orbit_events WHERE `end` > :from AND start < :to") suspend fun eventsBetween(from: Instant, to: Instant): List<OrbitEventEntity>
+    @Query("SELECT * FROM orbit_events WHERE source = :source") suspend fun eventsBySource(source: EventSource): List<OrbitEventEntity>
+    @Query("SELECT sourceRef FROM orbit_events WHERE sourceRef IS NOT NULL") fun refs(): Flow<List<String>>
+    @Query("DELETE FROM orbit_events") suspend fun clearEvents()
+
+    // Contests.
+    @Query("SELECT * FROM contest_cache ORDER BY startAt") fun contests(): Flow<List<ContestCacheEntity>>
+    @Query("SELECT * FROM contest_cache WHERE contestId = :id") suspend fun contest(id: Long): ContestCacheEntity?
+    @Upsert suspend fun upsertContests(c: List<ContestCacheEntity>)
+    @Query("UPDATE contest_cache SET dismissedAt = :at WHERE contestId = :id") suspend fun dismissContest(id: Long, at: Instant)
+    @Query("DELETE FROM contest_cache WHERE startAt < :before") suspend fun pruneContests(before: Instant)
+    @Query("DELETE FROM contest_cache") suspend fun clearContests()
+
+    // Timetable.
+    @Query("SELECT * FROM semesters ORDER BY startDate DESC LIMIT 1") fun latestSemester(): Flow<SemesterEntity?>
+    @Query("SELECT * FROM semesters ORDER BY startDate DESC LIMIT 1") suspend fun latestSemesterOnce(): SemesterEntity?
+    @Query("SELECT * FROM semesters WHERE id = :id") suspend fun semester(id: Long): SemesterEntity?
+    @Insert suspend fun insertSemester(s: SemesterEntity): Long
+    @Update suspend fun updateSemester(s: SemesterEntity)
+    @Query("DELETE FROM semesters WHERE id = :id") suspend fun deleteSemester(id: Long)
+    @Query("SELECT * FROM courses WHERE semesterId = :semesterId ORDER BY id") fun courses(semesterId: Long): Flow<List<CourseEntity>>
+    @Query("SELECT * FROM courses WHERE semesterId = :semesterId ORDER BY id") suspend fun coursesOnce(semesterId: Long): List<CourseEntity>
+    @Insert suspend fun insertCourse(c: CourseEntity): Long
+    @Update suspend fun updateCourse(c: CourseEntity)
+    @Query("DELETE FROM courses WHERE id = :id") suspend fun deleteCourse(id: Long)
+    @Query("SELECT s.* FROM course_slots s JOIN courses c ON c.id = s.courseId WHERE c.semesterId = :semesterId ORDER BY s.dayOfWeek, s.start")
+    fun slots(semesterId: Long): Flow<List<CourseSlotEntity>>
+    @Query("SELECT s.* FROM course_slots s JOIN courses c ON c.id = s.courseId WHERE c.semesterId = :semesterId ORDER BY s.dayOfWeek, s.start")
+    suspend fun slotsOnce(semesterId: Long): List<CourseSlotEntity>
+    @Query("SELECT * FROM course_slots WHERE id = :id") suspend fun slot(id: Long): CourseSlotEntity?
+    @Insert suspend fun insertSlot(s: CourseSlotEntity): Long
+    @Update suspend fun updateSlot(s: CourseSlotEntity)
+    @Query("DELETE FROM course_slots WHERE id = :id") suspend fun deleteSlot(id: Long)
+    @Query("DELETE FROM course_slots WHERE courseId = :courseId") suspend fun deleteSlotsOf(courseId: Long)
+    @Query("DELETE FROM semesters") suspend fun clearSemesters()
+    @Query("DELETE FROM courses") suspend fun clearCourses()
+    @Query("DELETE FROM course_slots") suspend fun clearSlots()
 }

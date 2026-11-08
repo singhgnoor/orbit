@@ -19,6 +19,8 @@ android {
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    // Instrumented tests target Orbit dev (com.gurnoor.orbit.dev), never the real app.
+    testBuildType = "dev"
 
     buildTypes {
         // A side-by-side copy for seeded screenshots and experiments; never touches the real app's data.

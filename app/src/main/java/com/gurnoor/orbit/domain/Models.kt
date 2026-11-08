@@ -12,7 +12,8 @@ enum class TaskStatus { OPEN, DONE }
 
 enum class DumpTag { TODO, IDEA, WORRY, NONE }
 
-enum class Triage { NONE, TOMORROW, TASK, NOTE }
+/** CALENDAR = it went on the calendar: off Plan candidates, still shown in the dump inbox with its meta. */
+enum class Triage { NONE, TOMORROW, TASK, NOTE, CALENDAR }
 
 enum class NoteTag { IDEA, PROJECT, JOURNAL, NONE }
 

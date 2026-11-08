@@ -10,7 +10,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.gurnoor.orbit.domain.ColorKind
 import com.gurnoor.orbit.domain.DayClock
+import com.gurnoor.orbit.domain.Division
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.LogModes
 import com.gurnoor.orbit.domain.SleepScore
@@ -58,9 +60,27 @@ data class Settings(
     val moodReasons: List<String> = DEFAULT_REASONS,
     /** The day the score count-up last played (M7 runs on the first open each day only). */
     val scoreRevealedFor: LocalDate? = null,
+    // Calendar addendum (CALENDAR_SPEC §4).
+    /** The only calendar Orbit ever writes to. Null = none picked; write offers stay hidden. */
+    val orbitCalendarId: Long? = null,
+    /** Null = not chosen yet: every synced calendar except holidays/birthdays (or the legacy [calendarIds]). */
+    val visibleCalendarIds: Set<Long>? = null,
+    /** ColorKind → Google colour key; missing kinds use ColourPicker.DEFAULTS. */
+    val colourMap: Map<ColorKind, String> = emptyMap(),
+    val suggestContests: Boolean = true,
+    val contestDivisions: Set<Division> = DEFAULT_DIVISIONS,
+    val defaultBlockMinutes: Int = 60,
+    val fallbackReminderMinutes: Int = 10,
+    /** The one-screen calendar explainer (read + write) was answered. */
+    val calendarFeatureExplained: Boolean = false,
+    /** "We picked your Orbit calendar" was shown once in Settings. */
+    val orbitCalendarNoticeShown: Boolean = false,
+    /** Debug only: Plan/Today/dump read and write a fake in-memory calendar. */
+    val useFakeCalendar: Boolean = false,
 ) {
     companion object {
         val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
+        val DEFAULT_DIVISIONS = setOf(Division.DIV2, Division.DIV3, Division.EDU)
     }
 
     val nudgeConfig: NudgePolicy.Config
@@ -120,6 +140,16 @@ class SettingsStore(private val context: Context) {
         val calendarExplained = booleanPreferencesKey("calendar_explained")
         val reasons = stringPreferencesKey("mood_reasons")
         val scoreRevealed = longPreferencesKey("score_revealed_for")
+        val orbitCalendar = longPreferencesKey("orbit_calendar_id")
+        val visibleCalendars = stringSetPreferencesKey("visible_calendar_ids")
+        val colourMap = stringPreferencesKey("colour_map")
+        val suggestContests = booleanPreferencesKey("suggest_contests")
+        val divisions = stringSetPreferencesKey("contest_divisions")
+        val blockMinutes = intPreferencesKey("default_block_minutes")
+        val reminderMinutes = intPreferencesKey("fallback_reminder_minutes")
+        val calFeatureExplained = booleanPreferencesKey("calendar_feature_explained")
+        val orbitCalNotice = booleanPreferencesKey("orbit_calendar_notice_shown")
+        val fakeCalendar = booleanPreferencesKey("use_fake_calendar")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -151,8 +181,23 @@ class SettingsStore(private val context: Context) {
             calendarExplained = p[K.calendarExplained] ?: false,
             moodReasons = p[K.reasons]?.split("|")?.filter { it.isNotBlank() } ?: Settings.DEFAULT_REASONS,
             scoreRevealedFor = p[K.scoreRevealed]?.let(LocalDate::ofEpochDay),
+            orbitCalendarId = p[K.orbitCalendar],
+            visibleCalendarIds = p[K.visibleCalendars]?.mapNotNull { it.toLongOrNull() }?.toSet(),
+            colourMap = decodeColourMap(p[K.colourMap]),
+            suggestContests = p[K.suggestContests] ?: true,
+            contestDivisions = p[K.divisions]?.mapNotNull { runCatching { Division.valueOf(it) }.getOrNull() }?.toSet() ?: Settings.DEFAULT_DIVISIONS,
+            defaultBlockMinutes = p[K.blockMinutes] ?: 60,
+            fallbackReminderMinutes = p[K.reminderMinutes] ?: 10,
+            calendarFeatureExplained = p[K.calFeatureExplained] ?: false,
+            orbitCalendarNoticeShown = p[K.orbitCalNotice] ?: false,
+            useFakeCalendar = p[K.fakeCalendar] ?: false,
         )
     }
+
+    private fun decodeColourMap(v: String?): Map<ColorKind, String> = v?.split(",")?.mapNotNull { pair ->
+        val (k, c) = pair.split("=").takeIf { it.size == 2 } ?: return@mapNotNull null
+        runCatching { ColorKind.valueOf(k) }.getOrNull()?.let { it to c }
+    }?.toMap() ?: emptyMap()
 
     val nudgeLog: Flow<NudgeLog> = context.dataStore.data.map { p ->
         NudgeLog(
@@ -219,6 +264,18 @@ class SettingsStore(private val context: Context) {
             p[K.reasons] = s.moodReasons.joinToString("|") { it.replace("|", "").replace(",", "").trim() }
             val sr = s.scoreRevealedFor
             if (sr == null) p.remove(K.scoreRevealed) else p[K.scoreRevealed] = sr.toEpochDay()
+            val oc = s.orbitCalendarId
+            if (oc == null) p.remove(K.orbitCalendar) else p[K.orbitCalendar] = oc
+            val vis = s.visibleCalendarIds
+            if (vis == null) p.remove(K.visibleCalendars) else p[K.visibleCalendars] = vis.map { it.toString() }.toSet()
+            p[K.colourMap] = s.colourMap.entries.joinToString(",") { "${it.key.name}=${it.value}" }
+            p[K.suggestContests] = s.suggestContests
+            p[K.divisions] = s.contestDivisions.map { it.name }.toSet()
+            p[K.blockMinutes] = s.defaultBlockMinutes
+            p[K.reminderMinutes] = s.fallbackReminderMinutes
+            p[K.calFeatureExplained] = s.calendarFeatureExplained
+            p[K.orbitCalNotice] = s.orbitCalendarNoticeShown
+            p[K.fakeCalendar] = s.useFakeCalendar
         }
     }
 
