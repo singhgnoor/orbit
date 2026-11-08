@@ -35,6 +35,8 @@ data class OrbitShapes(
     val pill: Shape = CircleShape,
     /** The rounded checkbox on task rows. */
     val check: Shape = RoundedCornerShape(6.dp),
+    /** Side menu: rounded only on the edge that faces the content. */
+    val drawer: Shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
 )
 
 /** Fixed component sizes. Kept here so screens contain no raw dp values. */
@@ -87,4 +89,8 @@ data class OrbitSizes(
     val toggleHeight: Dp = 26.dp,
     val toggleKnob: Dp = 22.dp,
     val toggleInset: Dp = 2.dp,
+    val drawerWidth: Dp = 304.dp,
+    val drawerMark: Dp = 56.dp,
+    /** Laid out at 40dp; Compose still extends its touch area to the 48dp minimum. */
+    val menuButton: Dp = 40.dp,
 )

@@ -71,6 +71,7 @@ class RevealViewModel(private val c: AppContainer) : ViewModel() {
 fun RevealScreen(ui: RevealUi, onBack: () -> Unit) {
     val drop = ui.drop
     OrbitScreen(
+        showMenu = false,
         bottom = {
             OrbitButton(stringResource(R.string.reveal_back), onBack, Modifier.fillMaxWidth())
             Spacer(Modifier.height(OrbitTheme.spacing.sm))

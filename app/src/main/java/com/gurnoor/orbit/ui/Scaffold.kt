@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import com.gurnoor.orbit.ui.components.LocalOpenDrawer
+import com.gurnoor.orbit.ui.components.MenuButton
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 
 /**
@@ -36,9 +38,12 @@ fun OrbitScreen(
     state: LazyListState = rememberLazyListState(),
     bottom: (@Composable ColumnScope.() -> Unit)? = null,
     overlay: (@Composable () -> Unit)? = null,
+    /** Show the side-menu button above the title (hidden on moments like the reveal). */
+    showMenu: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
     val spacing = OrbitTheme.spacing
+    val openDrawer = LocalOpenDrawer.current
     Box(modifier.fillMaxSize().background(OrbitTheme.colors.bgBase)) {
         Column(Modifier.fillMaxSize().then(if (bottom != null) Modifier.imePadding() else Modifier)) {
             LazyColumn(
@@ -47,7 +52,13 @@ fun OrbitScreen(
                 contentPadding = PaddingValues(start = spacing.screen, end = spacing.screen, bottom = spacing.xl),
                 verticalArrangement = Arrangement.spacedBy(spacing.section),
             ) {
-                item(key = "status-space") { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).padding(bottom = spacing.xs)) }
+                item(key = "status-space") {
+                    Column {
+                        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).padding(bottom = spacing.xs))
+                        // Same spot on every screen, so the way around the app is always one tap away.
+                        if (showMenu && openDrawer != null) MenuButton(openDrawer)
+                    }
+                }
                 content()
             }
             if (bottom != null) {

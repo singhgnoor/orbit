@@ -9,6 +9,16 @@
     <string name="nav_habits">Habits</string>
     <string name="nav_dump">Dump</string>
 
+    <!-- Side menu -->
+    <string name="drawer_today">Today</string>
+    <string name="drawer_plan">Plan tomorrow</string>
+    <string name="drawer_habits">Rhythms &amp; treats</string>
+    <string name="drawer_dump">Brain dump</string>
+    <string name="drawer_notes">Kept notes</string>
+    <string name="drawer_settings">Settings</string>
+    <string name="drawer_level">Lv%1$d · %2$s XP</string>
+    <string name="cd_open_menu">Open menu</string>
+
     <!-- Common -->
     <string name="dot_sep">" · "</string>
     <string name="action_edit">Edit</string>
