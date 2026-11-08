@@ -15,7 +15,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.gurnoor.orbit.domain.DialMath
+import com.gurnoor.orbit.ui.components.DialLabels
+import com.gurnoor.orbit.ui.components.SleepDial
 import com.gurnoor.orbit.data.DefaultAnchors
 import com.gurnoor.orbit.data.MoodEntryEntity
 import com.gurnoor.orbit.domain.AnchorStatus
@@ -78,6 +84,44 @@ class LogUiTest {
         rule.waitForIdle()
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Deep work"))
         rule.onNodeWithText("Deep work").assertIsDisplayed()
+    }
+
+    private fun dial(onChange: (DialMath.Night) -> Unit = {}) {
+        rule.setContent {
+            OrbitTheme {
+                var n by remember { mutableStateOf(DialMath.Night(today.atTime(1, 10), today.atTime(8, 5))) }
+                SleepDial(
+                    night = n, targetStart = 30, targetEnd = 480,
+                    labels = DialLabels("asleep", "${n.minutes / 60}h ${"%02d".format(n.minutes % 60)}m", "+5 min", "−5 min", "Bed", "Wake", "dial"),
+                    onChange = { n = it; onChange(it) }, onDragEnd = {},
+                )
+            }
+        }
+    }
+
+    @Test fun draggingTheWakeHandleChangesDuration() {
+        var last: DialMath.Night? = null
+        dial { last = it }
+        rule.onNodeWithTag("dial-duration").assertTextEquals("6h 55m")
+        // Drag the wake handle (≈08:05, lower right) up toward 3 o'clock (06:00): a shorter night.
+        rule.onNodeWithTag("handle-wake").performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(30f, -60f))
+            moveBy(androidx.compose.ui.geometry.Offset(20f, -80f))
+            up()
+        }
+        rule.waitForIdle()
+        val n = checkNotNull(last) { "drag did not move the handle" }
+        org.junit.Assert.assertTrue(n.minutes < 415)
+        rule.onNodeWithTag("dial-duration").assertTextEquals("${n.minutes / 60}h ${"%02d".format(n.minutes % 60)}m")
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun plusFiveSemanticActionWorks() {
+        dial()
+        rule.onNodeWithTag("handle-wake").performCustomAccessibilityActionWithLabel("+5 min")
+        rule.waitForIdle()
+        rule.onNodeWithTag("dial-duration").assertTextEquals("7h 00m")
     }
 
     @Test fun sealedShowsTheStar() {

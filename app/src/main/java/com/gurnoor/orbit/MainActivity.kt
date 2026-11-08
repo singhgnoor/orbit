@@ -141,6 +141,12 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra("orbit_seed")
             container.scope.launch { com.gurnoor.orbit.data.SeedData.seed(container) }
         }
+        intent?.getStringExtra("orbit_fire")?.let { kind ->
+            intent.removeExtra("orbit_fire")
+            container.scope.launch {
+                runCatching { com.gurnoor.orbit.notify.NudgeEngine.fire(applicationContext, container, com.gurnoor.orbit.domain.NudgeKind.valueOf(kind), debug = true) }
+            }
+        }
         if (intent?.getBooleanExtra("orbit_clear", false) == true) {
             intent.removeExtra("orbit_clear")
             container.scope.launch { com.gurnoor.orbit.data.SeedData.clear(container); container.habits.ensureDefaults() }

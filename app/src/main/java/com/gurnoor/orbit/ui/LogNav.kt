@@ -24,6 +24,8 @@ import com.gurnoor.orbit.ui.components.LogMotion
 import com.gurnoor.orbit.ui.screens.log.EveningLog
 import com.gurnoor.orbit.ui.screens.log.LogActions
 import com.gurnoor.orbit.ui.screens.log.LogViewModel
+import com.gurnoor.orbit.ui.screens.log.MorningLog
+import com.gurnoor.orbit.ui.screens.log.MorningViewModel
 import com.gurnoor.orbit.ui.screens.log.SealedScreen
 import com.gurnoor.orbit.ui.screens.log.modeChips
 import com.gurnoor.orbit.ui.screens.rhythms.RhythmsActions
@@ -88,6 +90,20 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
                 onRedeem = { rvm.redeem(it) },
             ),
             afterHeader = { modeChips(ui.mode, true, onMode, onWeek = {}) },
+        )
+        return
+    }
+    if (ui.loaded && ui.mode == LogMode.MORNING) {
+        val mvm: MorningViewModel = viewModel { MorningViewModel(container) }
+        val mui by mvm.ui.collectAsStateWithLifecycle()
+        MorningLog(
+            ui = mui,
+            onConfirm = mvm::confirm,
+            onRevealed = mvm::markRevealed,
+            onToggleAnchor = mvm::toggle,
+            onMode = onMode,
+            onWeek = { week = true },
+            onEditAnchors = { },
         )
         return
     }
