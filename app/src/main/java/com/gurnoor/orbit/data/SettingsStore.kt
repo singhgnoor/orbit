@@ -77,6 +77,8 @@ data class Settings(
     val orbitCalendarNoticeShown: Boolean = false,
     /** Debug only: Plan/Today/dump read and write a fake in-memory calendar. */
     val useFakeCalendar: Boolean = false,
+    /** Debug only: pretend the time of day is this (minutes), for seeded screenshots (CALENDAR_SPEC §8). */
+    val debugTimeOfDay: Int? = null,
 ) {
     companion object {
         val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
@@ -150,6 +152,7 @@ class SettingsStore(private val context: Context) {
         val calFeatureExplained = booleanPreferencesKey("calendar_feature_explained")
         val orbitCalNotice = booleanPreferencesKey("orbit_calendar_notice_shown")
         val fakeCalendar = booleanPreferencesKey("use_fake_calendar")
+        val debugTime = intPreferencesKey("debug_time_of_day")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -191,6 +194,7 @@ class SettingsStore(private val context: Context) {
             calendarFeatureExplained = p[K.calFeatureExplained] ?: false,
             orbitCalendarNoticeShown = p[K.orbitCalNotice] ?: false,
             useFakeCalendar = p[K.fakeCalendar] ?: false,
+            debugTimeOfDay = p[K.debugTime],
         )
     }
 
@@ -276,6 +280,8 @@ class SettingsStore(private val context: Context) {
             p[K.calFeatureExplained] = s.calendarFeatureExplained
             p[K.orbitCalNotice] = s.orbitCalendarNoticeShown
             p[K.fakeCalendar] = s.useFakeCalendar
+            val dt = s.debugTimeOfDay
+            if (dt == null) p.remove(K.debugTime) else p[K.debugTime] = dt
         }
     }
 

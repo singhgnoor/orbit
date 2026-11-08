@@ -29,6 +29,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
         val allDay: Boolean = false,
         val colorKey: String? = null,
         val rrule: String? = null,
+        val location: String? = null,
     )
 
     @Serializable
@@ -60,7 +61,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
             for ((b, en) in occurrences) if (en > f && b < t) out += ProviderEvent(
                 eventId = e.id, calendarId = e.calendarId, title = e.title,
                 begin = Instant.ofEpochMilli(b), end = Instant.ofEpochMilli(en), allDay = e.allDay,
-                colorKey = e.colorKey, displayColor = CALENDARS.first { it.id == e.calendarId }.color, location = null,
+                colorKey = e.colorKey, displayColor = CALENDARS.first { it.id == e.calendarId }.color, location = e.location, recurring = e.rrule != null,
             )
         }
         return out.sortedBy { it.begin }
@@ -139,7 +140,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
             CalendarSource(HOLIDAYS_ID, "Holidays in India", "you@gmail.com", "com.google", 0xFF0B8043.toInt(), 200, true),
         )
 
-        fun event(calendarId: Long, title: String, begin: Instant, end: Instant, colour: CalColour?, allDay: Boolean = false, rrule: String? = null) =
-            Event(0, calendarId, title, begin.toEpochMilli(), end.toEpochMilli(), allDay, colour?.key, rrule)
+        fun event(calendarId: Long, title: String, begin: Instant, end: Instant, colour: CalColour?, allDay: Boolean = false, rrule: String? = null, location: String? = null) =
+            Event(0, calendarId, title, begin.toEpochMilli(), end.toEpochMilli(), allDay, colour?.key, rrule, location)
     }
 }

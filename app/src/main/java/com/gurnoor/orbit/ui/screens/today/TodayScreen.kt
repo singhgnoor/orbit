@@ -62,6 +62,14 @@ import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.TaskRow
 import com.gurnoor.orbit.ui.components.TextAction
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.gurnoor.orbit.data.PlannedDay
+import com.gurnoor.orbit.domain.ContestFeed
+import com.gurnoor.orbit.ui.calendar.DayMode
+import com.gurnoor.orbit.ui.calendar.YourDayCard
+import com.gurnoor.orbit.ui.calendar.YourDayHeader
+import com.gurnoor.orbit.ui.calendar.openCalendarAt
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -77,14 +85,16 @@ data class TodayActions(
     val onSeeDump: () -> Unit = {},
     val onAdd: (String) -> Unit = {},
     val onCloseDay: () -> Unit = {},
+    val onAddContest: (ContestFeed.Contest) -> Unit = {},
+    val onContestMenu: (ContestFeed.Contest) -> Unit = {},
 )
 
 @Composable
-fun TodayScreen(ui: TodayUi, a: TodayActions) {
+fun TodayScreen(ui: TodayUi, a: TodayActions, day: PlannedDay? = null) {
     OrbitScreen {
         item(key = "header") { Header(ui, a.onSettings) }
         if (!ui.loaded) return@OrbitScreen
-        if (ui.planned) planned(ui, a) else fresh(ui, a)
+        if (ui.planned) planned(ui, a, day) else fresh(ui, a, day)
         if (ui.showCloseDay) {
             item(key = "close-day") {
                 Text(
@@ -124,7 +134,7 @@ private fun Header(ui: TodayUi, onSettings: () -> Unit) {
 
 // ---------- 01 · planned ----------
 
-private fun LazyListScope.planned(ui: TodayUi, a: TodayActions) {
+private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?) {
     item(key = "hero") { OrbitHero(ui) }
     item(key = "drop") {
         // Once opened it's gone for the day.
@@ -167,19 +177,28 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions) {
     item(key = "behind") {
         Text(stringResource(R.string.running_behind), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
     }
-    ui.events?.let { events -> if (events.isNotEmpty()) calendar(events) }
+    day?.let { yourDay(it, a) }
 }
 
-private fun LazyListScope.calendar(events: List<EventLine>, fresh: Boolean = false) {
-    item(key = "cal-header") {
-        SectionHeader(
-            stringResource(if (fresh) R.string.section_already_calendar else R.string.section_up_next),
-        )
+/** "Your day · today" (CALENDAR_SPEC 6.5): replaces Up next. Hidden without calendar access. */
+private fun LazyListScope.yourDay(day: PlannedDay, a: TodayActions) {
+    item(key = "day-header") {
+        val ctx = LocalContext.current
+        YourDayHeader(DayMode.TODAY, day.view.date) { ctx.openCalendarAt(System.currentTimeMillis()) }
     }
-    item(key = "cal") {
-        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.sm)) {
-            events.take(2).forEachIndexed { i, e -> CalendarLine(e.time, e.title, e.meta, faded = i > 0) }
-        }
+    item(key = "day") {
+        val cal = OrbitTheme.colors.calendar
+        val haptics = LocalHapticFeedback.current
+        YourDayCard(
+            day = day,
+            mode = DayMode.TODAY,
+            slots = emptyList(),
+            big3Colour = cal.sage,
+            contestColour = cal.grape,
+            onAcceptBig3 = {},
+            onAddContest = { haptics.performHapticFeedback(HapticFeedbackType.Confirm); a.onAddContest(it) },
+            onContestMenu = a.onContestMenu,
+        )
     }
 }
 
@@ -276,7 +295,7 @@ private fun QuickAdd(onAdd: (String) -> Unit) {
 
 // ---------- 06 · fresh start ----------
 
-private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions) {
+private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions, day: PlannedDay?) {
     if (!ui.freshDismissed) {
         item(key = "fresh-hero") {
             HeroCard(Modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(OrbitTheme.spacing.xl)) {
@@ -311,7 +330,7 @@ private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions) {
         }
         item(key = "add") { QuickAdd(a.onAdd) }
     }
-    ui.events?.let { if (it.isNotEmpty()) calendar(it, fresh = true) }
+    day?.let { yourDay(it, a) }
     if (ui.inbox.isNotEmpty()) {
         item(key = "head-header") {
             SectionHeader(

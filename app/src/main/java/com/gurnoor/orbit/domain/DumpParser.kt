@@ -329,5 +329,6 @@ object DumpParser {
     private val EXAM_WORDS = Regex("$I\\b(quiz(?:zes)?|tests?|exams?|midsems?|endsems?|viva)\\b")
     private val CONTEST_WORDS = Regex("$I\\b(contests?|round|codeforces)\\b")
     private val CLASS_WORDS = Regex("$I\\b(class(?:es)?|lectures?|labs?)\\b")
-    private val PEOPLE_WORDS = Regex("$I\\b(call|meet|meeting)\\s+(?:with\\s+)?[a-z]")
+    /** A meeting, or a call with someone ("call mom"). "call home" reads as personal (spec board). */
+    private val PEOPLE_WORDS = Regex("$I\\b(?:meet|meeting)\\b|\\bcall\\s+(?:with\\s+)?(?!home\\b|back\\b)[a-z]")
 }

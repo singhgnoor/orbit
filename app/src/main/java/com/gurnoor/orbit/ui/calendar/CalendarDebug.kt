@@ -55,6 +55,17 @@ fun CalendarDebug(container: AppContainer) {
             },
         )
         GroupDivider()
+        val t = settings?.debugTimeOfDay
+        SettingsRow(
+            stringResource(R.string.debug_time_of_day),
+            if (t == null) stringResource(R.string.debug_time_real) else "%02d:%02d".format(t / 60, t % 60),
+            onClick = {
+                // Cycles: real → 07:42 (Today, C4) → 20:04 (Plan, C3) → 16:18 (Dump, C1/C2) → real.
+                val next = when (t) { null -> 7 * 60 + 42; 7 * 60 + 42 -> 20 * 60 + 4; 20 * 60 + 4 -> 16 * 60 + 18; else -> null }
+                scope.launch { container.settings.update { it.copy(debugTimeOfDay = next) }; container.clock.refresh() }
+            },
+        )
+        GroupDivider()
         SettingsRow(stringResource(R.string.debug_cal_test_add), icon = OrbitIcons.Calendar, onClick = {
             scope.launch {
                 val start = Instant.now().plus(Duration.ofHours(1)).truncatedTo(ChronoUnit.MINUTES)

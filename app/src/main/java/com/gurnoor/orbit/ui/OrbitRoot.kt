@@ -235,10 +235,11 @@ fun OrbitRoot(
                     val forToday = back.toRoute<PlanRoute>().forToday
                     val vm: PlanViewModel = viewModel(key = "plan-$forToday") { PlanViewModel(container, forToday) }
                     val ui by vm.ui.collectAsStateWithLifecycle()
-                    val calendar by remember { container.calendarSummary(forToday) }.collectAsState(initial = null)
+                    val day by vm.day.collectAsStateWithLifecycle()
+                    val calState by vm.calendarState.collectAsStateWithLifecycle()
                     PlanScreen(
                         ui = ui,
-                        calendar = calendar,
+                        day = day,
                         today = container.clock.today(),
                         onEnergy = vm::setEnergy,
                         onCapture = vm::captureThought,
@@ -253,6 +254,14 @@ fun OrbitRoot(
                             }
                         },
                         onNotTonight = { vm.notTonight { if (!nav.popBackStack()) nav.goTab(TodayRoute) } },
+                        dayActions = com.gurnoor.orbit.ui.screens.plan.PlanDayActions(
+                            onAcceptBig3 = vm::acceptSuggestion,
+                            onScheduleAt = { i, m -> vm.scheduleAt(i, m) },
+                            onRemoveTime = { vm.removeTime(it) },
+                            onAddContest = { vm.addContest(it) },
+                            onDismissContest = { vm.dismissContest(it) },
+                        ),
+                        canWrite = calState?.canWrite == true,
                     )
                 }
                 composable<WindDownRoute> {
