@@ -4,7 +4,12 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
+import com.gurnoor.orbit.domain.CheckSource
 import com.gurnoor.orbit.domain.DropKind
+import com.gurnoor.orbit.domain.HabitKind
+import com.gurnoor.orbit.domain.Moment
+import com.gurnoor.orbit.domain.Mood
+import com.gurnoor.orbit.domain.SleepSource
 import com.gurnoor.orbit.domain.DumpTag
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.Feeling
@@ -12,6 +17,7 @@ import com.gurnoor.orbit.domain.NoteTag
 import com.gurnoor.orbit.domain.TaskSource
 import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.domain.Triage
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -70,10 +76,53 @@ data class HabitEntity(
     val daysMask: Int? = null,
     val order: Int = 0,
     val archived: Boolean = false,
+    // Daily log (DAILY_LOG_SPEC §4): anchors are habits.
+    val kind: HabitKind = HabitKind.MANUAL,
+    /** Done when the day's effective value reaches this (Codeforces: 3 problems). */
+    val target: Int = 1,
+    val unit: String? = null,
+    val moment: Moment = Moment.ANY,
+    /** Key from the log icon set (OrbitIcons.logIcon). */
+    val icon: String = "spark",
+    val activeInLog: Boolean = true,
 )
 
-@Entity(tableName = "habit_checks", primaryKeys = ["habitId", "date"])
-data class HabitCheckEntity(val habitId: Long, val date: LocalDate)
+/**
+ * One row per source per day (docs/notes/f-anchor-merge.md): manual and auto never overwrite
+ * each other. effective = overrideAuto ? manual : max(manual, auto).
+ */
+@Entity(tableName = "habit_checks", primaryKeys = ["habitId", "date", "source"], indices = [Index("date")])
+data class HabitCheckEntity(
+    val habitId: Long,
+    val date: LocalDate,
+    val source: CheckSource = CheckSource.MANUAL,
+    val value: Int = 1,
+    val at: Instant? = null,
+    /** Manual row only: "Undo for today" — auto is ignored for this anchor today. */
+    val overrideAuto: Boolean = false,
+)
+
+@Entity(tableName = "mood_entries")
+data class MoodEntryEntity(
+    @PrimaryKey val date: LocalDate,
+    val mood: Mood? = null,
+    val reasons: Set<String> = emptySet(),
+    val note: String? = null,
+    val loggedAt: Instant,
+    val sealedAt: Instant? = null,
+)
+
+/** Keyed by the wake date via DayClock. Times are instants (see docs/notes/d-sleep-guessing.md). */
+@Entity(tableName = "sleep_entries")
+data class SleepEntryEntity(
+    @PrimaryKey val date: LocalDate,
+    val bedAt: Instant,
+    val wakeAt: Instant,
+    val source: SleepSource,
+    val confirmedAt: Instant? = null,
+    /** No real signal: prefilled from the last confirmed night or 00:30 → 07:30. */
+    val isFallback: Boolean = false,
+)
 
 @Entity(tableName = "rest_days")
 data class RestDayEntity(@PrimaryKey val date: LocalDate)
@@ -140,4 +189,9 @@ class Converters {
     @TypeConverter fun longToDate(v: Long?): LocalDate? = v?.let(LocalDate::ofEpochDay)
     @TypeConverter fun dateTimeToLong(d: LocalDateTime?): Long? = d?.toEpochSecond(ZoneOffset.UTC)
     @TypeConverter fun longToDateTime(v: Long?): LocalDateTime? = v?.let { LocalDateTime.ofEpochSecond(it, 0, ZoneOffset.UTC) }
+    @TypeConverter fun instantToLong(i: Instant?): Long? = i?.toEpochMilli()
+    @TypeConverter fun longToInstant(v: Long?): Instant? = v?.let(Instant::ofEpochMilli)
+    /** Mood reasons: comma-joined (chip labels never contain commas; they are stripped on rename). */
+    @TypeConverter fun setToString(s: Set<String>?): String? = s?.joinToString(",")
+    @TypeConverter fun stringToSet(v: String?): Set<String> = v?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
 }
