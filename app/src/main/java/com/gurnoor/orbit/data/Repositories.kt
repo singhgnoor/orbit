@@ -208,7 +208,7 @@ class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock)
                         updatedAt = now,
                     ),
                 )
-                Triage.NONE -> Unit
+                Triage.NONE, Triage.CALENDAR -> Unit
             }
             db.dump().update(item.copy(triagedTo = to))
         }

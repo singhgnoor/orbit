@@ -6,6 +6,8 @@ import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import com.gurnoor.orbit.domain.CheckSource
 import com.gurnoor.orbit.domain.DropKind
+import com.gurnoor.orbit.domain.EventSource
+import com.gurnoor.orbit.domain.OrbitEventKind
 import com.gurnoor.orbit.domain.HabitKind
 import com.gurnoor.orbit.domain.Moment
 import com.gurnoor.orbit.domain.Mood
@@ -20,6 +22,7 @@ import com.gurnoor.orbit.domain.Triage
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 
 @Entity(tableName = "tasks", indices = [Index("plannedFor"), Index("status"), Index("externalId")])
@@ -44,6 +47,10 @@ data class TaskEntity(
     val context: String? = null,
     /** Sent here with "→ Tomorrow": shown first among tomorrow's candidates. */
     val suggestNext: Boolean = false,
+    // Calendar addendum (CALENDAR_SPEC §4): a Big 3 item with a time.
+    val calendarEventId: Long? = null,
+    val scheduledStart: Instant? = null,
+    val scheduledEnd: Instant? = null,
 )
 
 @Entity(tableName = "dump_items")
@@ -53,6 +60,12 @@ data class DumpItemEntity(
     val tag: DumpTag = DumpTag.NONE,
     val createdAt: LocalDateTime,
     val triagedTo: Triage = Triage.NONE,
+    // Calendar addendum (CALENDAR_SPEC §4).
+    val calendarEventId: Long? = null,
+    /** The cached ParsedDump (see docs/notes/h-dump-parser.md). */
+    val parsedJson: String? = null,
+    /** "Not now" on the calendar offer: never offered again for this item. */
+    val calendarOfferDismissedAt: Instant? = null,
 )
 
 @Entity(tableName = "notes")
@@ -183,12 +196,71 @@ data class DropEventEntity(
     val openedAt: LocalDateTime? = null,
 )
 
+/**
+ * Orbit's own ledger of every calendar event it wrote (CALENDAR_SPEC §4, docs/notes/g-calendar-writes.md).
+ * Drives undo, in-place updates and dedupe. [sourceRef]: "dump:<id>", "task:<id>", "cf:<id>", "slot:<id>".
+ */
+@Entity(tableName = "orbit_events", indices = [Index("calendarEventId"), Index("sourceRef"), Index("start")])
+data class OrbitEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val calendarEventId: Long,
+    val calendarId: Long,
+    val title: String,
+    val start: Instant,
+    val end: Instant,
+    val allDay: Boolean = false,
+    val kind: OrbitEventKind,
+    val colorKey: String? = null,
+    val source: EventSource,
+    val sourceRef: String? = null,
+    val createdAt: Instant,
+)
+
+@Entity(tableName = "contest_cache")
+data class ContestCacheEntity(
+    @PrimaryKey val contestId: Long,
+    val name: String,
+    val startAt: Instant,
+    val durationSec: Int,
+    val divisions: Set<String> = emptySet(),
+    val dismissedAt: Instant? = null,
+    val fetchedAt: Instant,
+)
+
+@Entity(tableName = "semesters")
+data class SemesterEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+)
+
+@Entity(tableName = "courses", indices = [Index("semesterId")])
+data class CourseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val semesterId: Long,
+    val code: String,
+    val name: String = "",
+    val room: String? = null,
+)
+
+/** [dayOfWeek] is ISO (1 = Monday … 7 = Sunday). */
+@Entity(tableName = "course_slots", indices = [Index("courseId")])
+data class CourseSlotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val courseId: Long,
+    val dayOfWeek: Int,
+    val start: LocalTime,
+    val durationMin: Int,
+)
+
 /** Room stores dates as epoch-day and local date-times as seconds (local, no zone). */
 class Converters {
     @TypeConverter fun dateToLong(d: LocalDate?): Long? = d?.toEpochDay()
     @TypeConverter fun longToDate(v: Long?): LocalDate? = v?.let(LocalDate::ofEpochDay)
     @TypeConverter fun dateTimeToLong(d: LocalDateTime?): Long? = d?.toEpochSecond(ZoneOffset.UTC)
     @TypeConverter fun longToDateTime(v: Long?): LocalDateTime? = v?.let { LocalDateTime.ofEpochSecond(it, 0, ZoneOffset.UTC) }
+    @TypeConverter fun timeToInt(t: LocalTime?): Int? = t?.toSecondOfDay()
+    @TypeConverter fun intToTime(v: Int?): LocalTime? = v?.let { LocalTime.ofSecondOfDay(it.toLong()) }
     @TypeConverter fun instantToLong(i: Instant?): Long? = i?.toEpochMilli()
     @TypeConverter fun longToInstant(v: Long?): Instant? = v?.let(Instant::ofEpochMilli)
     /** Mood reasons: comma-joined (chip labels never contain commas; they are stripped on rename). */
