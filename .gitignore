@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Device/Figma screenshots stay local. Ask before committing any.
+screenshots/

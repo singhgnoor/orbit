@@ -12,4 +12,4 @@ Warm paper only (no dark mode, no dynamic color). ~90% paper/umber, <8% powder, 
 ./gradlew assembleDebug · adb install -r app/build/outputs/apk/debug/app-debug.apk · ./gradlew testDebugUnitTest · adb exec-out screencap -p > screenshots/x.png
 
 ## Workflow
-After each screen: build → install → screenshot → compare with the Figma frame → fix drift. Domain logic (DayClock, PlanSizing, NudgePolicy, XpRules, DropPicker) is pure Kotlin with unit tests. Commit per milestone.
+After each screen: build → install → screenshot → compare with the Figma frame → fix drift. Domain logic (DayClock, PlanSizing, NudgePolicy, XpRules, DropPicker) is pure Kotlin with unit tests. Commit per milestone. Never commit screenshots (screenshots/ is gitignored); ask the user first if one seems worth adding.
