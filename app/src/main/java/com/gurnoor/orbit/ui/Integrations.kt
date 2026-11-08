@@ -156,7 +156,7 @@ private fun NotionSettings(c: AppContainer) {
                     status = testing
                     scope.launch {
                         c.settings.update { it.copy(notionToken = token.trim(), notionDatabaseId = NotionClient.normaliseId(db)) }
-                        val r = NotionSync.run(c)
+                        val r = NotionSync.run(c, explicit = true)
                         status = r.fold({ n -> okFmt.format(n) }, { null })
                         NotionSync.schedule(c.appContext)
                     }
@@ -164,7 +164,7 @@ private fun NotionSettings(c: AppContainer) {
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Secondary,
             )
-            val line = status ?: s.notionHint.ifBlank { null }
+            val line = status ?: s.notionHint.ifBlank { null }?.takeIf { s.notionToken.isNotBlank() || s.notionDatabaseId.isNotBlank() }
             if (line != null) {
                 Spacer(Modifier.height(OrbitTheme.spacing.sm))
                 Row { Text(line, style = OrbitTheme.type.caption, color = if (status != null) OrbitTheme.colors.textPowder else OrbitTheme.colors.textSecondary) }
