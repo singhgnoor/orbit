@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -74,6 +76,7 @@ data class TodayActions(
     val onCompleteThought: (DumpItemEntity) -> Unit = {},
     val onSeeDump: () -> Unit = {},
     val onAdd: (String) -> Unit = {},
+    val onCloseDay: () -> Unit = {},
 )
 
 @Composable
@@ -82,6 +85,19 @@ fun TodayScreen(ui: TodayUi, a: TodayActions) {
         item(key = "header") { Header(ui, a.onSettings) }
         if (!ui.loaded) return@OrbitScreen
         if (ui.planned) planned(ui, a) else fresh(ui, a)
+        if (ui.showCloseDay) {
+            item(key = "close-day") {
+                Text(
+                    stringResource(R.string.today_close_day),
+                    style = OrbitTheme.type.caption,
+                    color = OrbitTheme.colors.textPowder,
+                    modifier = Modifier
+                        .clip(OrbitTheme.shapes.sm)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = a.onCloseDay)
+                        .padding(vertical = OrbitTheme.spacing.sm),
+                )
+            }
+        }
         item(key = "bottom-space") { Spacer(Modifier.height(OrbitTheme.spacing.xs)) }
     }
 }

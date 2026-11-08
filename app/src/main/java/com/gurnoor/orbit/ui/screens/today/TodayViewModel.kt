@@ -44,7 +44,16 @@ data class TodayUi(
     val events: List<EventLine>? = null,
     /** Planned on the day itself (Pick one thing) rather than the night before. */
     val pickedToday: Boolean = false,
+    /** Today's log is sealed (hides "Close the day when you're ready →"). */
+    val sealed: Boolean = false,
+    val logEveningFrom: Int = 17 * 60,
+    val dayStartMinutes: Int = 4 * 60,
 ) {
+    /** After 17:00 (or after midnight before the boundary), until the day is sealed. Never a badge. */
+    val showCloseDay: Boolean get() {
+        val m = now.hour * 60 + now.minute
+        return !sealed && (m >= logEveningFrom || m < dayStartMinutes)
+    }
     val planned: Boolean get() = plan?.setAt != null
     val bigThree: List<TaskEntity> get() = tasks.filter { it.slot != null }
     val extras: List<TaskEntity> get() = tasks.filter { it.slot == null }
@@ -53,6 +62,8 @@ data class TodayUi(
     val level: XpRules.LevelProgress get() = XpRules.progress(lifetimeXp)
 }
 
+private data class DayData(val plan: DayPlanEntity?, val tasks: List<TaskEntity>, val drop: DropEventEntity?, val sealed: Boolean)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>) : ViewModel() {
 
@@ -60,13 +71,15 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
     private val day = MutableStateFlow(c.clock.today())
 
     private val dayData = day.flatMapLatest { d ->
-        combine(c.plans.plan(d), c.tasks.plannedFor(d), c.drops.drop(d)) { plan, tasks, drop -> Triple(plan, tasks, drop) }
+        combine(c.plans.plan(d), c.tasks.plannedFor(d), c.drops.drop(d), c.log.mood(d)) { plan, tasks, drop, mood ->
+            DayData(plan, tasks, drop, mood?.sealedAt != null)
+        }
     }
 
     private val totals = combine(c.xp.lifetime, c.plans.plannedDays, c.settings.settings) { xp, days, s -> Triple(xp, days, s) }
 
     val ui: StateFlow<TodayUi> = combine(day, dayData, totals, c.dump.inbox, combine(c.tasks.candidates, events) { a, b -> a to b }) { d, data, tot, inbox, extra ->
-        val (plan, tasks, drop) = data
+        val (plan, tasks, drop, sealed) = data
         val (xp, days, s) = tot
         TodayUi(
             loaded = true,
@@ -83,6 +96,9 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
             freshDismissed = s.freshStartDismissed == d,
             events = extra.second,
             pickedToday = plan?.setAt?.let { !it.isBefore(c.clock.dayClock().startOf(d)) } == true,
+            sealed = sealed,
+            logEveningFrom = s.logEveningFrom,
+            dayStartMinutes = s.dayStartMinutes,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi())
 

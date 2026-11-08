@@ -21,6 +21,12 @@ android {
     }
 
     buildTypes {
+        // A side-by-side copy for seeded screenshots and experiments; never touches the real app's data.
+        create("dev") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".dev"
+            matchingFallbacks += listOf("debug")
+        }
         release {
             optimization {
                 enable = true

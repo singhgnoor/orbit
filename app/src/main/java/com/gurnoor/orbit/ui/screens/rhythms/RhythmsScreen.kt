@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,7 +68,7 @@ data class RhythmsActions(
 )
 
 @Composable
-fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions) {
+fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions, afterHeader: (LazyListScope.() -> Unit)? = null) {
     var editingHabit by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingIntention by rememberSaveable { mutableStateOf(false) }
     var redeeming by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -89,6 +90,7 @@ fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions) {
                 RestChip(ui.restToday, a.onToggleRest)
             }
         }
+        afterHeader?.invoke(this)
         item(key = "week") { WeekStrip(ui.week, ui.today) }
 
         if (ui.loaded && ui.habits.isEmpty()) {

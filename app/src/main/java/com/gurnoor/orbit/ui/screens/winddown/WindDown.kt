@@ -27,6 +27,7 @@ import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.Feeling
+import com.gurnoor.orbit.domain.Mood
 import com.gurnoor.orbit.domain.PlanSizing
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
@@ -38,6 +39,7 @@ import com.gurnoor.orbit.ui.components.OrbitCard
 import com.gurnoor.orbit.ui.components.OrbitChip
 import com.gurnoor.orbit.ui.components.OrbitIcons
 import com.gurnoor.orbit.ui.components.OrbitTextField
+import com.gurnoor.orbit.ui.components.TextAction
 import com.gurnoor.orbit.ui.components.ScreenTitle
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +54,7 @@ data class WindDownUi(
     val reflection: String,
     val quietUntil: String,
     val loaded: Boolean,
+    val sealed: Boolean = false,
 )
 
 class WindDownViewModel(private val c: AppContainer) : ViewModel() {
@@ -59,16 +62,18 @@ class WindDownViewModel(private val c: AppContainer) : ViewModel() {
     private val tomorrow = c.clock.tomorrow()
 
     val ui: StateFlow<WindDownUi> = combine(
-        c.tasks.plannedFor(tomorrow), c.plans.plan(tomorrow), c.plans.plan(today), c.settings.settings,
-    ) { tasks, tPlan, todayPlan, s ->
+        c.tasks.plannedFor(tomorrow), c.plans.plan(tomorrow), c.plans.plan(today), c.settings.settings, c.log.mood(today),
+    ) { tasks, tPlan, todayPlan, s, mood ->
         val total = PlanSizing.sizeFor(tPlan?.energy ?: Energy.STEADY).total.coerceAtLeast(tasks.count { it.slot != null })
         val bySlot = tasks.filter { it.slot != null }.associateBy { it.slot!! }
         WindDownUi(
             slots = (1..total.coerceAtMost(3)).map { bySlot[it]?.title },
-            feeling = todayPlan?.feeling,
-            reflection = todayPlan?.reflection.orEmpty(),
+            // The mood entry is the source of truth now (L1 and 09 share it).
+            feeling = mood?.mood?.let(Mood::toFeeling) ?: todayPlan?.feeling,
+            reflection = mood?.note ?: todayPlan?.reflection.orEmpty(),
             quietUntil = Format.minutes(s.quietEndMinutes),
             loaded = true,
+            sealed = mood?.sealedAt != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WindDownUi(emptyList(), null, "", "07:30", false))
 
@@ -83,6 +88,7 @@ fun WindDownScreen(
     onSave: (Feeling?, String) -> Unit,
     onDone: () -> Unit,
     onChange: () -> Unit,
+    onCloseDay: () -> Unit = {},
 ) {
     var feeling by rememberSaveable(ui.loaded) { mutableStateOf(ui.feeling) }
     var text by rememberSaveable(ui.loaded) { mutableStateOf(ui.reflection) }
@@ -143,6 +149,11 @@ fun WindDownScreen(
                 Icon(OrbitIcons.Moon, null, tint = OrbitTheme.colors.textPowder, modifier = Modifier.size(OrbitTheme.sizes.iconSm))
                 Spacer(Modifier.width(OrbitTheme.spacing.sm))
                 Text(stringResource(R.string.wind_quiet_until, ui.quietUntil), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textSecondary)
+            }
+        }
+        if (!ui.sealed) {
+            item(key = "close-day") {
+                TextAction(stringResource(R.string.wind_close_day), onClick = { onSave(feeling, text); onCloseDay() })
             }
         }
     }

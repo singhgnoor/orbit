@@ -31,6 +31,8 @@ import java.time.temporal.TemporalAdjusters
 
 class XpRepository(private val db: OrbitDatabase, private val clock: AppClock) {
     val lifetime: Flow<Int> = db.xp().lifetime()
+    /** XP earned during a logical day (the "+N XP today" line on Day sealed). */
+    fun earnedOn(date: LocalDate): Flow<Int> = db.xp().earnedBetween(clock.dayClock().startOf(date), clock.dayClock().endOf(date))
     val spendable: Flow<Int> = combine(db.xp().lifetime(), db.treats().redeemedTotal()) { l, r -> XpRules.spendable(l, r) }
 
     /** Awards once per [key]. Returns true if this call added XP. Amounts are always positive. */
@@ -263,13 +265,16 @@ class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock
         return AnchorStatus.days(rows, mapOf(habit.id to habit.target))[habit.id to date] ?: AnchorStatus.Day(habit.target)
     }
 
-    /** Applies one pure transition, persists both sources, and settles XP. Returns the new state. */
+    /** The result of a tap: the new day state and the XP it earned (0 when the key already existed). */
+    data class Change(val day: AnchorStatus.Day, val xpEarned: Int)
+
+    /** Applies one pure transition, persists both sources, and settles XP. */
     private suspend fun transition(
         habit: HabitEntity,
         date: LocalDate,
         isUndo: Boolean = false,
         f: (AnchorStatus.Day) -> AnchorStatus.Day,
-    ): AnchorStatus.Day = db.withTransaction {
+    ): Change = db.withTransaction {
         val before = dayState(habit, date)
         val after = f(before)
         val now = clock.instant()
@@ -279,12 +284,14 @@ class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock
         if (after.auto != before.auto) {
             db.habits().upsertCheck(HabitCheckEntity(habit.id, date, CheckSource.AUTO, after.auto, now))
         }
+        var earned = 0
         when (AnchorStatus.xp(before, after, isUndo)) {
-            AnchorStatus.Xp.AWARD -> xp.award(XpRules.habitKey(habit.id, date), XpRules.HABIT_CHECK_IN, "Check-in: ${habit.name}")
+            AnchorStatus.Xp.AWARD ->
+                if (xp.award(XpRules.habitKey(habit.id, date), XpRules.HABIT_CHECK_IN, "Check-in: ${habit.name}")) earned = XpRules.HABIT_CHECK_IN
             AnchorStatus.Xp.REVOKE -> xp.revokeHabitAward(habit.id, date)
             AnchorStatus.Xp.NONE -> Unit
         }
-        after
+        Change(after, earned)
     }
 
     /** Rhythms tap: check-ins only add there (a second tap the same day changes nothing). */
@@ -307,8 +314,8 @@ class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock
     suspend fun reorder(ordered: List<HabitEntity>) = db.habits().updateAll(ordered.mapIndexed { i, h -> h.copy(order = i) })
 
     /** Default anchors on first run (DAILY_LOG_SPEC §4). Only when there are no habits at all. */
-    suspend fun ensureDefaults() {
-        if (db.habits().count() > 0) return
+    suspend fun ensureDefaults() = db.withTransaction {
+        if (db.habits().count() > 0) return@withTransaction
         DefaultAnchors.all.forEachIndexed { i, h -> db.habits().insert(h.copy(order = i)) }
     }
 }
@@ -321,7 +328,7 @@ object DefaultAnchors {
         unit = "problems", moment = Moment.EVENING, icon = "code",
     )
     val meditate = HabitEntity(name = "Meditate", scheduleCaption = "5 minutes", moment = Moment.ANY, icon = "lotus")
-    val plan = HabitEntity(name = "Plan tomorrow", scheduleCaption = "Evening ritual", kind = HabitKind.AUTO_PLAN, moment = Moment.EVENING, icon = "calendar")
+    val plan = HabitEntity(name = "Plan tomorrow", scheduleCaption = "Up to 3 things", kind = HabitKind.AUTO_PLAN, moment = Moment.EVENING, icon = "calendar")
     val read = HabitEntity(name = "Read", scheduleCaption = "10 pages", unit = "pages", moment = Moment.EVENING, icon = "book")
     val all = listOf(codeforces, meditate, plan, read)
 }

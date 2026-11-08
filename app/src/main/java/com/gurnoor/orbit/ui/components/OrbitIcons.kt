@@ -172,6 +172,49 @@ object OrbitIcons {
         )
     }
 
+    // ---- Daily log icon set (Figma 31:469) ----
+    val Code by lazy { icon("code-xml", "m18 16 4-4-4-4", "m6 8-4 4 4 4", "m14.5 4-5 16") }
+    val Lotus by lazy { icon("person-standing", "M12 3.5a1.25 1.25 0 1 0 0 2.5a1.25 1.25 0 1 0 0-2.5", "m9 20 3-6 3 6", "m6 8 6 2 6-2", "M12 10v4") }
+    val Columns by lazy { icon("columns-2", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M12 3v18") }
+    val Droplet by lazy { icon("droplet", "M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z") }
+    val PhoneOff by lazy { icon("smartphone-off", "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "m3 3 18 18") }
+    val Walk by lazy { icon("walk", "M13 2.75a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3", "m9 21 2.5-6 2.5 2.5V21", "M7 11.5 10 8.5h3l2 3 2.5 1", "M11.5 15l1-6.5") }
+    val Notebook by lazy {
+        icon("file-text", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z", "M14 2v4a2 2 0 0 0 2 2h4", "M10 9H8", "M16 13H8", "M16 17H8")
+    }
+    val Users by lazy {
+        icon("users", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75")
+    }
+    val Loader by lazy {
+        icon("loader", "M12 2v4", "m16.2 7.8 2.9-2.9", "M18 12h4", "m16.2 16.2 2.9 2.9", "M12 18v4", "m4.9 19.1 2.9-2.9", "M2 12h4", "m4.9 4.9 2.9 2.9")
+    }
+    val Grip by lazy { icon("grip", "M9 5h.01", "M9 12h.01", "M9 19h.01", "M15 5h.01", "M15 12h.01", "M15 19h.01", stroke = 2.5f) }
+    val Target by lazy {
+        icon("target", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20", "M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12", "M12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4")
+    }
+    val Dumbbell by lazy { icon("dumbbell", "M6.5 6.5v11", "M17.5 6.5v11", "M3 9.5v5", "M21 9.5v5", "M6.5 12h11") }
+    val Brain by lazy {
+        icon("brain", "M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z",
+            "M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z", "M12 5v13")
+    }
+    val Heart by lazy {
+        icon("heart", "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z")
+    }
+    val Pencil by lazy { icon("pencil", "M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z", "m15 5 4 4") }
+    val Minus by lazy { icon("minus", "M5 12h14") }
+
+    /** Anchor icons are stored by key on the habit (`HabitEntity.icon`). */
+    val logIcons: Map<String, ImageVector> by lazy {
+        linkedMapOf(
+            "code" to Code, "lotus" to Lotus, "calendar" to CalendarCheck, "book" to Columns, "sun" to Sun,
+            "droplet" to Droplet, "phone-off" to PhoneOff, "walk" to Walk, "notebook" to Notebook, "users" to Users,
+            "moon" to Moon, "spark" to Loader, "check" to Check, "target" to Target, "dumbbell" to Dumbbell,
+            "brain" to Brain, "heart" to Heart, "pencil" to Pencil, "inbox" to Inbox,
+        )
+    }
+
+    fun logIcon(key: String): ImageVector = logIcons[key] ?: Loader
+
     /** Treat icons are stored by key so the user can pick one in Settings. */
     val treatIcons: Map<String, ImageVector> by lazy {
         linkedMapOf(

@@ -134,6 +134,7 @@ interface PlanDao {
 interface XpDao {
     @Query("SELECT COALESCE(SUM(amount), 0) FROM xp_events") fun lifetime(): Flow<Int>
     @Query("SELECT COALESCE(SUM(amount), 0) FROM xp_events") suspend fun lifetimeOnce(): Int
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM xp_events WHERE at >= :from AND at < :to") fun earnedBetween(from: LocalDateTime, to: LocalDateTime): Flow<Int>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(event: XpEventEntity): Long
     @Query("DELETE FROM xp_events WHERE `key` = :key") suspend fun deleteKey(key: String)
     @Query("SELECT COUNT(*) FROM xp_events WHERE `key` = :key") suspend fun has(key: String): Int

@@ -40,7 +40,7 @@ import com.gurnoor.orbit.ui.theme.OrbitTheme
 
 // ---------- Buttons ----------
 
-enum class ButtonStyle { Primary, Secondary, Calm }
+enum class ButtonStyle { Primary, Secondary, Calm, Soft }
 
 /**
  * Primary = the one orange CTA on a screen. Secondary = white. Calm = transparent text button.
@@ -60,6 +60,8 @@ fun OrbitButton(
         ButtonStyle.Primary -> c.accentRacing to c.textOnRacing
         ButtonStyle.Secondary -> c.bgCard to c.textPrimary
         ButtonStyle.Calm -> Color.Transparent to c.textPrimary
+        // Powder fill for quiet endings ("Goodnight" on Day sealed).
+        ButtonStyle.Soft -> c.accentPowder to c.textOnPowder
     }
     Row(
         modifier = modifier

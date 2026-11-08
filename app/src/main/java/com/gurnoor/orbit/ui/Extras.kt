@@ -6,9 +6,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.gurnoor.orbit.ui.screens.dump.DumpScreen
-import com.gurnoor.orbit.ui.screens.rhythms.RhythmsActions
-import com.gurnoor.orbit.ui.screens.rhythms.RhythmsScreen
-import com.gurnoor.orbit.ui.screens.rhythms.RhythmsViewModel
 import com.gurnoor.orbit.ui.screens.dump.DumpViewModel
 import com.gurnoor.orbit.ui.screens.notes.NoteEditorScreen
 import com.gurnoor.orbit.ui.screens.notes.NoteEditorViewModel
@@ -26,21 +23,6 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         val vm: RevealViewModel = viewModel { RevealViewModel(container) }
         val ui by vm.ui.collectAsStateWithLifecycle()
         RevealScreen(ui, onBack = { nav.popBackStack() })
-    }
-    composable<RhythmsRoute> {
-        val vm: RhythmsViewModel = viewModel { RhythmsViewModel(container) }
-        val ui by vm.ui.collectAsStateWithLifecycle()
-        RhythmsScreen(
-            ui,
-            RhythmsActions(
-                onCheckIn = { vm.checkIn(it) },
-                onToggleRest = { vm.toggleRest() },
-                onSaveHabit = { vm.saveHabit(it) },
-                onArchiveHabit = { vm.archiveHabit(it) },
-                onSaveIntention = { t, n, r -> vm.saveIntention(t, n, r) },
-                onRedeem = { vm.redeem(it) },
-            ),
-        )
     }
     composable<DumpRoute> {
         val vm: DumpViewModel = viewModel { DumpViewModel(container) }

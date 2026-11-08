@@ -42,6 +42,7 @@ fun TodayEntry(
     onPlan: (forToday: Boolean) -> Unit,
     onReveal: () -> Unit,
     onDump: () -> Unit,
+    onCloseDay: () -> Unit = {},
 ) {
     val vm: TodayViewModel = viewModel { TodayViewModel(container, container.todayEvents()) }
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -64,6 +65,7 @@ fun TodayEntry(
             onCompleteThought = { vm.completeThought(it) },
             onSeeDump = onDump,
             onAdd = vm::addToday,
+            onCloseDay = onCloseDay,
         ),
     )
 
