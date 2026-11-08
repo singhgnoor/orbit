@@ -50,7 +50,9 @@ class AppContainer(context: Context) {
 
     val xp by lazy { XpRepository(db, clock) }
     val log by lazy { LogRepository(db, clock, xp) }
-    val sleepSources by lazy { SleepSources(appContext, clock) }
+    val health by lazy { HealthSource(appContext, clock) }
+    val sleepSources by lazy { SleepSources(appContext, clock).also { src -> src.healthSession = { health.lastSleep() } } }
+    val autoSync by lazy { AutoAnchorSync(this) }
     val plans by lazy { PlanRepository(db, clock, xp, settings, log) }
     val drops by lazy { DropRepository(db, clock, xp) }
     val tasks by lazy { TaskRepository(db, clock, xp, drops) }

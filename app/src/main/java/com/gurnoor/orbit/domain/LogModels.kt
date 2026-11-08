@@ -3,7 +3,10 @@ package com.gurnoor.orbit.domain
 /** Daily log enums (DAILY_LOG_SPEC §4). Stored by name in Room. */
 
 enum class HabitKind {
-    MANUAL, AUTO_CODEFORCES, AUTO_PLAN, AUTO_DUMP_CLEARED, AUTO_STEPS, AUTO_NO_PHONE_MORNING, AUTO_SCREEN_OFF, AUTO_FOCUS_BLOCK;
+    MANUAL, AUTO_CODEFORCES, AUTO_PLAN, AUTO_DUMP_CLEARED, AUTO_STEPS, AUTO_NO_PHONE_MORNING, AUTO_SCREEN_OFF, AUTO_FOCUS_BLOCK,
+
+    /** "One line": the mood note was written (spec gap: the L4 frame shows it as auto). */
+    AUTO_MOOD_NOTE;
 
     val isAuto: Boolean get() = this != MANUAL
 }

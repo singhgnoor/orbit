@@ -19,6 +19,7 @@ object AppStartup {
             Notifications.createChannels(context)
             container.rollover()
             container.habits.ensureDefaults()
+            com.gurnoor.orbit.data.AutoAnchorSync.schedule(context)
             // Re-arm the next nudge in case the process was killed or an alarm was missed.
             NudgeEngine.reschedule(context, container)
             OrbitWidgetUpdater.schedulePeriodic(context)
