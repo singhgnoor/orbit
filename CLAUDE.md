@@ -2,6 +2,7 @@
 
 Full spec: docs/ORBIT_SPEC.md (read §1 and §4 before any UI work). Figma: https://www.figma.com/design/qnVdIo12tFyUCWLpYyPrJ4 (node IDs in spec §3).
 Daily log addendum: docs/DAILY_LOG_SPEC.md (L1–L4, sleep score, auto anchors). Auto can only add; the log never judges.
+Calendar addendum: docs/CALENDAR_SPEC.md (C1–C6). Orbit only writes to the Orbit calendar, only when I tap. Dashed = suggestion; Google colours are bars/dots only; a clash is a note, never a warning.
 
 ## The one rule
 Never make the user feel unproductive. No streak resets, penalties, negative XP, countdowns, "overdue"/"at risk", red, badges or confetti. Missed task = moves on quietly. Rest day = part of the rhythm. Max 2 notifications per evening, quiet 22:00–07:30, every nudge has "Not tonight". Day boundary 04:00.

@@ -160,6 +160,7 @@ score       = round(duration + consistency + timing)                    // 0..10
 - Fetch on opening Log and hourly through WorkManager (network constraint).
 - On failure, fail silently, keep the tile tappable, and show nothing scary.
 - This is the **second allowed network call** (after Notion). Add the INTERNET permission if it isn't there. No other endpoints.
+- `contest.list` is also allowed (the third and last call; see CALENDAR_SPEC 5.9).
 
 ### 5.5 `AnchorStatus` (the merge rule)
 - **Auto can only add.** `value = max(manual, auto)`. An auto source never un-checks a manual check.
