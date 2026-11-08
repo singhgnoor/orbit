@@ -6,7 +6,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DrawerValue
@@ -118,6 +122,7 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     else -> null
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OrbitRoot(
     container: AppContainer,
@@ -180,7 +185,10 @@ fun OrbitRoot(
         },
     ) {
     CompositionLocalProvider(LocalOpenDrawer provides if (onboarded) ({ scope.launch { drawerState.open() } }) else null) {
-    Column(Modifier.fillMaxSize().background(com.gurnoor.orbit.ui.theme.OrbitTheme.colors.bgBase)) {
+    // Edge-to-edge means adjustResize no longer shrinks the window, so lift everything above the
+    // keyboard here. Inner imePadding() calls see the insets as consumed and add nothing extra.
+    val imeOpen = WindowInsets.isImeVisible
+    Column(Modifier.fillMaxSize().background(com.gurnoor.orbit.ui.theme.OrbitTheme.colors.bgBase).imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             NavHost(
                 navController = nav,
@@ -266,7 +274,8 @@ fun OrbitRoot(
                 extraScreens(nav, container)
             }
         }
-        if (tab != null) {
+        // Tucked away while typing so the field keeps the room.
+        if (tab != null && !imeOpen) {
             OrbitNavBar(items, tab, onSelect = { t ->
                 when (t) {
                     NavTab.Today -> nav.goTab(TodayRoute)
