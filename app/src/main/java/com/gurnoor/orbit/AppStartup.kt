@@ -18,6 +18,7 @@ object AppStartup {
         container.scope.launch {
             Notifications.createChannels(context)
             container.rollover()
+            container.habits.ensureDefaults()
             // Re-arm the next nudge in case the process was killed or an alarm was missed.
             NudgeEngine.reschedule(context, container)
             OrbitWidgetUpdater.schedulePeriodic(context)

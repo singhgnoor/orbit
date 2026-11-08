@@ -7,8 +7,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /**
  * The single source of "now". Applies the debug day offset ("Simulate next day") and the
@@ -20,6 +22,10 @@ class AppClock(private val settings: SettingsStore) {
     @Volatile private var dayStartMinutes: Int = DayClock.DEFAULT_DAY_START
 
     fun now(): LocalDateTime = LocalDateTime.now().plusDays(dayOffset.toLong())
+    fun zone(): ZoneId = ZoneId.systemDefault()
+    fun instant(): Instant = toInstant(now())
+    fun toInstant(t: LocalDateTime): Instant = t.atZone(zone()).toInstant()
+    fun toLocal(i: Instant): LocalDateTime = LocalDateTime.ofInstant(i, zone())
     fun dayClock(): DayClock = DayClock(dayStartMinutes)
     fun today(): LocalDate = dayClock().today(now())
     fun tomorrow(): LocalDate = dayClock().tomorrow(now())
@@ -43,7 +49,8 @@ class AppContainer(context: Context) {
     val db: OrbitDatabase by lazy { OrbitDatabase.build(appContext) }
 
     val xp by lazy { XpRepository(db, clock) }
-    val plans by lazy { PlanRepository(db, clock, xp, settings) }
+    val log by lazy { LogRepository(db, clock, xp) }
+    val plans by lazy { PlanRepository(db, clock, xp, settings, log) }
     val drops by lazy { DropRepository(db, clock, xp) }
     val tasks by lazy { TaskRepository(db, clock, xp, drops) }
     val dump by lazy { DumpRepository(db, clock) }

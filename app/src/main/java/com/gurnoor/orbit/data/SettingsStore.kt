@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.gurnoor.orbit.domain.DayClock
 import com.gurnoor.orbit.domain.Energy
+import com.gurnoor.orbit.domain.LogModes
+import com.gurnoor.orbit.domain.SleepScore
 import com.gurnoor.orbit.domain.NudgePolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -42,7 +44,25 @@ data class Settings(
     /** Debug only: "Simulate next day" shifts the app clock by whole days. */
     val debugDayOffset: Int = 0,
     val freshStartDismissed: LocalDate? = null,
+    // Daily log (DAILY_LOG_SPEC §4).
+    /** Blank = the Codeforces anchor works as a manual tile. */
+    val codeforcesHandle: String = "",
+    val sleepTargetMinutes: Int = SleepScore.DEFAULT_TARGET_MIN,
+    val targetMidpointMinutes: Int = SleepScore.DEFAULT_TARGET_MIDPOINT,
+    val logMorningUntil: Int = LogModes.MORNING_UNTIL,
+    val logEveningFrom: Int = LogModes.EVENING_FROM,
+    val usageAccessExplained: Boolean = false,
+    val healthExplained: Boolean = false,
+    val calendarExplained: Boolean = false,
+    /** The user-editable "What shaped it?" chips, in order. */
+    val moodReasons: List<String> = DEFAULT_REASONS,
+    /** The day the score count-up last played (M7 runs on the first open each day only). */
+    val scoreRevealedFor: LocalDate? = null,
 ) {
+    companion object {
+        val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
+    }
+
     val nudgeConfig: NudgePolicy.Config
         get() = NudgePolicy.Config(
             eveningMinutes = eveningMinutes,
@@ -90,6 +110,16 @@ class SettingsStore(private val context: Context) {
         val nPosted = booleanPreferencesKey("nudge_evening_posted")
         val nDismissed = booleanPreferencesKey("nudge_evening_dismissed")
         val nMorning = longPreferencesKey("nudge_morning_sent")
+        val cfHandle = stringPreferencesKey("codeforces_handle")
+        val sleepTarget = intPreferencesKey("sleep_target_minutes")
+        val midpoint = intPreferencesKey("target_midpoint")
+        val morningUntil = intPreferencesKey("log_morning_until")
+        val eveningFrom = intPreferencesKey("log_evening_from")
+        val usageExplained = booleanPreferencesKey("usage_access_explained")
+        val healthExplained = booleanPreferencesKey("health_explained")
+        val calendarExplained = booleanPreferencesKey("calendar_explained")
+        val reasons = stringPreferencesKey("mood_reasons")
+        val scoreRevealed = longPreferencesKey("score_revealed_for")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -111,6 +141,16 @@ class SettingsStore(private val context: Context) {
             introPlayedAt = p[K.introAt] ?: 0L,
             debugDayOffset = p[K.dayOffset] ?: 0,
             freshStartDismissed = p[K.freshDismissed]?.let(LocalDate::ofEpochDay),
+            codeforcesHandle = p[K.cfHandle] ?: "",
+            sleepTargetMinutes = p[K.sleepTarget] ?: SleepScore.DEFAULT_TARGET_MIN,
+            targetMidpointMinutes = p[K.midpoint] ?: SleepScore.DEFAULT_TARGET_MIDPOINT,
+            logMorningUntil = p[K.morningUntil] ?: LogModes.MORNING_UNTIL,
+            logEveningFrom = p[K.eveningFrom] ?: LogModes.EVENING_FROM,
+            usageAccessExplained = p[K.usageExplained] ?: false,
+            healthExplained = p[K.healthExplained] ?: false,
+            calendarExplained = p[K.calendarExplained] ?: false,
+            moodReasons = p[K.reasons]?.split("|")?.filter { it.isNotBlank() } ?: Settings.DEFAULT_REASONS,
+            scoreRevealedFor = p[K.scoreRevealed]?.let(LocalDate::ofEpochDay),
         )
     }
 
@@ -168,6 +208,17 @@ class SettingsStore(private val context: Context) {
             p[K.dayOffset] = s.debugDayOffset
             val fd = s.freshStartDismissed
             if (fd == null) p.remove(K.freshDismissed) else p[K.freshDismissed] = fd.toEpochDay()
+            p[K.cfHandle] = s.codeforcesHandle.trim()
+            p[K.sleepTarget] = s.sleepTargetMinutes
+            p[K.midpoint] = s.targetMidpointMinutes
+            p[K.morningUntil] = s.logMorningUntil
+            p[K.eveningFrom] = s.logEveningFrom
+            p[K.usageExplained] = s.usageAccessExplained
+            p[K.healthExplained] = s.healthExplained
+            p[K.calendarExplained] = s.calendarExplained
+            p[K.reasons] = s.moodReasons.joinToString("|") { it.replace("|", "").replace(",", "").trim() }
+            val sr = s.scoreRevealedFor
+            if (sr == null) p.remove(K.scoreRevealed) else p[K.scoreRevealed] = sr.toEpochDay()
         }
     }
 

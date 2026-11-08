@@ -1,20 +1,30 @@
 package com.gurnoor.orbit.data
 
 import androidx.room.withTransaction
+import com.gurnoor.orbit.domain.AnchorStatus
+import com.gurnoor.orbit.domain.CheckSource
 import com.gurnoor.orbit.domain.DropKind
 import com.gurnoor.orbit.domain.DropPicker
 import com.gurnoor.orbit.domain.DumpTag
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.Feeling
+import com.gurnoor.orbit.domain.HabitKind
+import com.gurnoor.orbit.domain.Moment
+import com.gurnoor.orbit.domain.Mood
 import com.gurnoor.orbit.domain.NoteTag
+import com.gurnoor.orbit.domain.SealRules
+import com.gurnoor.orbit.domain.SleepGuesser
+import com.gurnoor.orbit.domain.SleepSource
 import com.gurnoor.orbit.domain.TaskSource
 import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.domain.Triage
 import com.gurnoor.orbit.domain.XpRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.temporal.TemporalAdjusters
 
 // ---------- XP ----------
@@ -29,8 +39,11 @@ class XpRepository(private val db: OrbitDatabase, private val clock: AppClock) {
         return db.xp().insert(XpEventEntity(key = key, amount = amount, reason = reason, at = clock.now())) != -1L
     }
 
-    /** The one allowed removal: un-completing a task takes back that task's own award. */
+    /** The allowed removals: un-completing a task takes back that task's own award… */
     suspend fun revokeTaskAward(taskId: Long) = db.xp().deleteKey(XpRules.taskKey(taskId))
+
+    /** …and "Undo for today" on an anchor takes back that day's check-in. */
+    suspend fun revokeHabitAward(habitId: Long, date: LocalDate) = db.xp().deleteKey(XpRules.habitKey(habitId, date))
 }
 
 // ---------- Plans ----------
@@ -47,6 +60,7 @@ class PlanRepository(
     private val clock: AppClock,
     private val xp: XpRepository,
     private val settings: SettingsStore,
+    private val log: LogRepository,
 ) {
     fun plan(date: LocalDate): Flow<DayPlanEntity?> = db.plans().plan(date)
     val plannedDays: Flow<Int> = db.plans().plannedDays()
@@ -98,6 +112,7 @@ class PlanRepository(
     suspend fun saveReflection(date: LocalDate, feeling: Feeling?, text: String?) {
         val old = db.plans().planOnce(date) ?: DayPlanEntity(date = date)
         db.plans().upsert(old.copy(feeling = feeling, reflection = text?.trim()?.ifBlank { null }))
+        log.saveFromWindDown(date, feeling, text)
         if (feeling != null || !text.isNullOrBlank()) {
             xp.award(XpRules.reflectionKey(date), XpRules.REFLECTION, "Reflection $date")
         }
@@ -224,26 +239,173 @@ class NoteRepository(private val db: OrbitDatabase, private val clock: AppClock)
     suspend fun delete(id: Long) { db.notes().byId(id)?.let { db.notes().delete(it) } }
 }
 
-// ---------- Habits ----------
+// ---------- Habits = anchors (docs/notes/f-anchor-merge.md) ----------
+
+/** A habit-day that reached its target. What Rhythms (Week) counts. */
+data class HabitDay(val habitId: Long, val date: LocalDate)
 
 class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock, private val xp: XpRepository) {
     val habits: Flow<List<HabitEntity>> = db.habits().active()
-    fun checks(from: LocalDate, to: LocalDate) = db.habits().checksBetween(from, to)
-    fun checkCount(from: LocalDate, to: LocalDate) = db.habits().checkCountBetween(from, to)
+    fun rows(from: LocalDate, to: LocalDate): Flow<List<HabitCheckEntity>> = db.habits().checksBetween(from, to)
+
+    /** Distinct (habit, date) pairs whose effective value reached the target. Partials and duplicates don't count. */
+    fun checks(from: LocalDate, to: LocalDate): Flow<List<HabitDay>> =
+        combine(db.habits().all(), db.habits().checksBetween(from, to)) { hs, rows ->
+            AnchorStatus.doneDays(rows.map { it.toRow() }, hs.associate { it.id to it.target })
+                .map { (id, d) -> HabitDay(id, d) }
+        }
+
+    fun checkCount(from: LocalDate, to: LocalDate): Flow<Int> = checks(from, to).map { it.size }
     fun restDays(from: LocalDate, to: LocalDate) = db.habits().restDaysBetween(from, to)
 
-    /** Check-ins only ever add up. A second tap the same day changes nothing. */
-    suspend fun checkIn(habit: HabitEntity, date: LocalDate): Boolean {
-        val added = db.habits().check(HabitCheckEntity(habit.id, date)) != -1L
-        if (added) xp.award(XpRules.habitKey(habit.id, date), XpRules.HABIT_CHECK_IN, "Check-in: ${habit.name}")
-        return added
+    suspend fun dayState(habit: HabitEntity, date: LocalDate): AnchorStatus.Day {
+        val rows = db.habits().checksFor(habit.id, date).map { it.toRow() }
+        return AnchorStatus.days(rows, mapOf(habit.id to habit.target))[habit.id to date] ?: AnchorStatus.Day(habit.target)
     }
+
+    /** Applies one pure transition, persists both sources, and settles XP. Returns the new state. */
+    private suspend fun transition(
+        habit: HabitEntity,
+        date: LocalDate,
+        isUndo: Boolean = false,
+        f: (AnchorStatus.Day) -> AnchorStatus.Day,
+    ): AnchorStatus.Day = db.withTransaction {
+        val before = dayState(habit, date)
+        val after = f(before)
+        val now = clock.instant()
+        if (after.manual != before.manual || after.override != before.override) {
+            db.habits().upsertCheck(HabitCheckEntity(habit.id, date, CheckSource.MANUAL, after.manual, now, after.override))
+        }
+        if (after.auto != before.auto) {
+            db.habits().upsertCheck(HabitCheckEntity(habit.id, date, CheckSource.AUTO, after.auto, now))
+        }
+        when (AnchorStatus.xp(before, after, isUndo)) {
+            AnchorStatus.Xp.AWARD -> xp.award(XpRules.habitKey(habit.id, date), XpRules.HABIT_CHECK_IN, "Check-in: ${habit.name}")
+            AnchorStatus.Xp.REVOKE -> xp.revokeHabitAward(habit.id, date)
+            AnchorStatus.Xp.NONE -> Unit
+        }
+        after
+    }
+
+    /** Rhythms tap: check-ins only add there (a second tap the same day changes nothing). */
+    suspend fun checkIn(habit: HabitEntity, date: LocalDate): Boolean {
+        if (dayState(habit, date).done) return false
+        transition(habit, date) { it.copy(manual = it.target) }
+        return true
+    }
+
+    suspend fun toggle(habit: HabitEntity, date: LocalDate) = transition(habit, date) { AnchorStatus.toggle(it) }
+    suspend fun step(habit: HabitEntity, date: LocalDate, n: Int) = transition(habit, date) { AnchorStatus.step(it, n) }
+    suspend fun undoForToday(habit: HabitEntity, date: LocalDate) = transition(habit, date, isUndo = true) { AnchorStatus.undo(it) }
+    suspend fun applyAuto(habit: HabitEntity, date: LocalDate, value: Int) = transition(habit, date) { AnchorStatus.applyAuto(it, value) }
 
     suspend fun setRestDay(date: LocalDate, rest: Boolean) =
         if (rest) db.habits().addRestDay(RestDayEntity(date)) else db.habits().removeRestDay(date)
 
     suspend fun save(habit: HabitEntity) = if (habit.id == 0L) db.habits().insert(habit) else { db.habits().update(habit); habit.id }
     suspend fun archive(habit: HabitEntity) = db.habits().update(habit.copy(archived = true))
+    suspend fun reorder(ordered: List<HabitEntity>) = db.habits().updateAll(ordered.mapIndexed { i, h -> h.copy(order = i) })
+
+    /** Default anchors on first run (DAILY_LOG_SPEC §4). Only when there are no habits at all. */
+    suspend fun ensureDefaults() {
+        if (db.habits().count() > 0) return
+        DefaultAnchors.all.forEachIndexed { i, h -> db.habits().insert(h.copy(order = i)) }
+    }
+}
+
+fun HabitCheckEntity.toRow() = AnchorStatus.Row(habitId, date, source, value, overrideAuto)
+
+object DefaultAnchors {
+    val codeforces = HabitEntity(
+        name = "Codeforces", scheduleCaption = "3 problems", kind = HabitKind.AUTO_CODEFORCES, target = 3,
+        unit = "problems", moment = Moment.EVENING, icon = "code",
+    )
+    val meditate = HabitEntity(name = "Meditate", scheduleCaption = "5 minutes", moment = Moment.ANY, icon = "lotus")
+    val plan = HabitEntity(name = "Plan tomorrow", scheduleCaption = "Evening ritual", kind = HabitKind.AUTO_PLAN, moment = Moment.EVENING, icon = "calendar")
+    val read = HabitEntity(name = "Read", scheduleCaption = "10 pages", unit = "pages", moment = Moment.EVENING, icon = "book")
+    val all = listOf(codeforces, meditate, plan, read)
+}
+
+// ---------- Daily log: mood, seal, sleep ----------
+
+class LogRepository(private val db: OrbitDatabase, private val clock: AppClock, private val xp: XpRepository) {
+    fun mood(date: LocalDate): Flow<MoodEntryEntity?> = db.log().mood(date)
+    fun moods(from: LocalDate, to: LocalDate): Flow<List<MoodEntryEntity>> = db.log().moodsBetween(from, to)
+    fun sleep(date: LocalDate): Flow<SleepEntryEntity?> = db.log().sleep(date)
+    fun sleepBetween(from: LocalDate, to: LocalDate): Flow<List<SleepEntryEntity>> = db.log().sleepBetween(from, to)
+    suspend fun sleepOnce(date: LocalDate) = db.log().sleepOnce(date)
+    suspend fun confirmedBefore(date: LocalDate, limit: Int = 7) = db.log().confirmedBefore(date, limit)
+
+    private suspend fun editMood(date: LocalDate, f: (MoodEntryEntity) -> MoodEntryEntity) = db.withTransaction {
+        val old = db.log().moodOnce(date) ?: MoodEntryEntity(date = date, loggedAt = clock.instant())
+        db.log().upsertMood(f(old))
+    }
+
+    /** Saving a mood never awards; sealing does (one +10 a day). */
+    suspend fun setMood(date: LocalDate, mood: Mood?) = editMood(date) { it.copy(mood = mood, loggedAt = clock.instant()) }
+
+    suspend fun toggleReason(date: LocalDate, reason: String) = editMood(date) {
+        it.copy(reasons = if (reason in it.reasons) it.reasons - reason else it.reasons + reason)
+    }
+
+    suspend fun setNote(date: LocalDate, note: String) = editMood(date) { it.copy(note = note.trim().ifBlank { null }) }
+
+    /** 09 wind-down writes the same entry (Heavy → Drained, Okay → Okay, Good → Happy). */
+    suspend fun saveFromWindDown(date: LocalDate, feeling: Feeling?, text: String?) = editMood(date) {
+        it.copy(mood = feeling?.let(Mood::fromFeeling) ?: it.mood, note = text?.trim()?.ifBlank { null } ?: it.note)
+    }
+
+    /** Idempotent. +10 once per day, shared with the 09 reflection key. Returns true if newly sealed. */
+    suspend fun seal(date: LocalDate): Boolean {
+        val newly = db.withTransaction {
+            val old = db.log().moodOnce(date)
+            if (old?.sealedAt != null) return@withTransaction false
+            val now = clock.instant()
+            db.log().upsertMood((old ?: MoodEntryEntity(date = date, loggedAt = now)).copy(sealedAt = now))
+            true
+        }
+        xp.award(SealRules.xpKey(date), XpRules.REFLECTION, "Sealed $date")
+        return newly
+    }
+
+    /** Reversible until the day's boundary; the XP stays (nothing is taken away). */
+    suspend fun unseal(date: LocalDate) {
+        if (!SealRules.canUnseal(date, clock.now(), clock.dayClock())) return
+        editMood(date) { it.copy(sealedAt = null) }
+    }
+
+    /**
+     * Saves a guess unless a confirmed entry exists or the stored guess is stronger
+     * (Health Connect > screen > fallback).
+     */
+    suspend fun saveGuess(guess: SleepGuesser.Guess) = db.withTransaction {
+        val date = SleepGuesser.entryDate(guess.wake, clock.dayClock())
+        val old = db.log().sleepOnce(date)
+        val keep = old != null && (old.confirmedAt != null ||
+            SleepGuesser.strength(old.source, old.isFallback) > SleepGuesser.strength(guess.source, guess.isFallback))
+        if (!keep) {
+            db.log().upsertSleep(SleepEntryEntity(date, clock.toInstant(guess.bed), clock.toInstant(guess.wake), guess.source, null, guess.isFallback))
+        }
+    }
+
+    /** Confirms (and possibly edits) a night. If the wake moved across the boundary, the row moves too. */
+    suspend fun confirm(oldDate: LocalDate, bed: LocalDateTime, wake: LocalDateTime): LocalDate = db.withTransaction {
+        val old = db.log().sleepOnce(oldDate)
+        val date = SleepGuesser.entryDate(wake, clock.dayClock())
+        if (date != oldDate) db.log().deleteSleep(oldDate)
+        val edited = old == null || clock.toLocal(old.bedAt) != bed || clock.toLocal(old.wakeAt) != wake
+        db.log().upsertSleep(
+            SleepEntryEntity(
+                date = date,
+                bedAt = clock.toInstant(bed),
+                wakeAt = clock.toInstant(wake),
+                source = if (edited || old == null) SleepSource.MANUAL else old.source,
+                confirmedAt = old?.confirmedAt ?: clock.instant(),
+                isFallback = false,
+            ),
+        )
+        date
+    }
 }
 
 // ---------- Treats & intentions ----------

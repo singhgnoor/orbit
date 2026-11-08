@@ -1,7 +1,12 @@
 package com.gurnoor.orbit.data
 
 import androidx.room.withTransaction
+import com.gurnoor.orbit.domain.CheckSource
 import com.gurnoor.orbit.domain.DumpTag
+import com.gurnoor.orbit.domain.Mood
+import com.gurnoor.orbit.domain.SleepSource
+import java.time.LocalDate
+import java.time.LocalTime
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.Feeling
 import com.gurnoor.orbit.domain.NoteTag
@@ -49,30 +54,60 @@ object SeedData {
             db.xp().insert(XpEventEntity(key = "task:$cf", amount = 30, reason = "Done: Codeforces", at = doneAt))
             db.xp().insert(XpEventEntity(key = "seed:history", amount = 1210, reason = "Earlier progress", at = now.minusDays(30)))
 
-            // Habits with this week's check-ins (Mon … today).
+            // Anchors = the four defaults (DAILY_LOG_SPEC §8), with some history for the Week view.
             val monday = TreatRepository.weekStart(today)
-            val habits = listOf(
-                HabitEntity(name = "Codeforces", scheduleCaption = "Daily · 2 problems", order = 0) to 12,
-                HabitEntity(name = "Gym", scheduleCaption = "Mon–Sat", daysMask = 0b0111111, order = 1) to 16,
-                HabitEntity(name = "Read 20 pages", scheduleCaption = "Most days · before bed", order = 2) to 9,
-                HabitEntity(name = "Phone down 1 AM", scheduleCaption = "Daily", order = 3) to 15,
+            val ids = DefaultAnchors.all.mapIndexed { i, h -> db.habits().insert(h.copy(order = i)) }
+            val (cfAnchor, meditate, plan, read) = ids
+            val history = listOf(
+                Triple(cfAnchor, CheckSource.AUTO, 3) to listOf(1, 2, 3, 5, 6, 8, 9, 10, 12, 13),
+                Triple(meditate, CheckSource.MANUAL, 1) to listOf(1, 2, 4, 5, 6, 7, 9, 11, 12, 13),
+                Triple(plan, CheckSource.AUTO, 1) to listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13),
+                Triple(read, CheckSource.MANUAL, 1) to listOf(2, 3, 6, 9, 10, 13),
             )
-            val weekPatterns = listOf(
-                listOf(0, 1, 2, 3, 4, 5), listOf(0, 2, 3, 4), listOf(0, 1, 2, 3, 4), listOf(0, 1, 2, 3, 4, 5),
-            )
-            habits.forEachIndexed { hi, (h, monthCount) ->
-                val id = db.habits().insert(h)
-                val week = weekPatterns[hi].map { monday.plusDays(it.toLong()) }.filter { !it.isAfter(today) && it != monday.plusDays(2) }
-                week.forEach { db.habits().check(HabitCheckEntity(id, it)) }
-                // Fill the rest of the month count with earlier days this month.
-                var d = today.withDayOfMonth(1)
-                var added = week.count { it.month == today.month }
-                while (added < monthCount && d.isBefore(monday)) {
-                    if (db.habits().check(HabitCheckEntity(id, d)) != -1L) added++
-                    d = d.plusDays(1)
+            history.forEach { (h, days) ->
+                days.map { today.minusDays(it.toLong()) }.filter { it != monday.plusDays(2) }.forEach { d ->
+                    db.habits().upsertCheck(HabitCheckEntity(h.first, d, h.second, h.third, c.clock.toInstant(d.atTime(21, 0))))
                 }
             }
-            db.habits().addRestDay(RestDayEntity(monday.plusDays(2)))
+            // Today: Codeforces auto 3/3, Meditate manual at 07:40, Plan tomorrow auto at 21:12, Read open.
+            db.habits().upsertCheck(HabitCheckEntity(cfAnchor, today, CheckSource.AUTO, 3, c.clock.toInstant(today.atTime(19, 30))))
+            db.habits().upsertCheck(HabitCheckEntity(meditate, today, CheckSource.MANUAL, 1, c.clock.toInstant(today.atTime(7, 40))))
+            db.habits().upsertCheck(HabitCheckEntity(plan, today, CheckSource.AUTO, 1, c.clock.toInstant(today.atTime(21, 12))))
+            if (monday.plusDays(2).isBefore(today)) db.habits().addRestDay(RestDayEntity(monday.plusDays(2)))
+
+            // Moods: the last 8 days end calm, happy, okay, —, drained, sad, calm, happy (today, unsealed).
+            val recent = listOf(Mood.CALM, Mood.HAPPY, Mood.OKAY, null, Mood.DRAINED, Mood.SAD, Mood.CALM, Mood.HAPPY)
+            val earlier = listOf(Mood.CALM, Mood.OKAY, Mood.HAPPY, null, Mood.CALM, Mood.HAPPY)
+            (earlier + recent).forEachIndexed { i, m ->
+                val d = today.minusDays((13 - i).toLong())
+                if (m == null) return@forEachIndexed
+                val isToday = d == today
+                val at = c.clock.toInstant(d.atTime(22, 10))
+                db.log().upsertMood(
+                    MoodEntryEntity(
+                        date = d, mood = m,
+                        reasons = if (isToday || i % 3 == 0) setOf("Deep work", "People") else setOf("Good sleep"),
+                        loggedAt = at, sealedAt = if (isToday) null else at,
+                    ),
+                )
+            }
+
+            // Sleep: 7 confirmed nights, then today's unconfirmed screen guess 01:10 → 08:05 (score 78).
+            val nights = listOf(
+                LocalTime.of(23, 50) to LocalTime.of(7, 20), LocalTime.of(0, 10) to LocalTime.of(7, 30),
+                LocalTime.of(0, 20) to LocalTime.of(7, 30), LocalTime.of(0, 30) to LocalTime.of(7, 45),
+                LocalTime.of(0, 30) to LocalTime.of(7, 40), LocalTime.of(0, 40) to LocalTime.of(7, 50),
+                LocalTime.of(1, 0) to LocalTime.of(8, 0),
+            )
+            suspend fun sleep(date: LocalDate, bed: LocalTime, wake: LocalTime, confirmed: Boolean, source: SleepSource) {
+                val w = date.atTime(wake)
+                val b = if (bed.isAfter(LocalTime.NOON)) date.minusDays(1).atTime(bed) else date.atTime(bed)
+                db.log().upsertSleep(
+                    SleepEntryEntity(date, c.clock.toInstant(b), c.clock.toInstant(w), source, if (confirmed) c.clock.toInstant(w.plusMinutes(20)) else null),
+                )
+            }
+            nights.forEachIndexed { i, (b, w) -> sleep(today.minusDays(7L - i), b, w, true, SleepSource.SCREEN_GUESS) }
+            sleep(today, LocalTime.of(1, 10), LocalTime.of(8, 5), false, SleepSource.SCREEN_GUESS)
 
             val gaming = db.treats().insert(TreatEntity(name = "Gaming hour", icon = "zap", cost = 500))
             db.treats().insert(TreatEntity(name = "Favourite meal out", icon = "gift", cost = 800))
@@ -107,6 +142,7 @@ object SeedData {
             db.habits().clearChecks(); db.habits().clearHabits(); db.habits().clearRest()
             db.plans().clear(); db.xp().clear(); db.treats().clearRedemptions(); db.treats().clearTreats()
             db.treats().clearIntentions(); db.drops().clear()
+            db.log().clearMoods(); db.log().clearSleep()
         }
         c.settings.clearNudgeLog()
         c.settings.update { it.copy(freshStartDismissed = null) }

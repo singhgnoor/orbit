@@ -79,17 +79,42 @@ interface NoteDao {
 @Dao
 interface HabitDao {
     @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY `order`, id") fun active(): Flow<List<HabitEntity>>
+    @Query("SELECT * FROM habits WHERE archived = 0 ORDER BY `order`, id") suspend fun activeOnce(): List<HabitEntity>
+    @Query("SELECT * FROM habits") fun all(): Flow<List<HabitEntity>>
+    @Query("SELECT * FROM habits WHERE id = :id") suspend fun byId(id: Long): HabitEntity?
     @Query("SELECT * FROM habit_checks WHERE date >= :from AND date <= :to") fun checksBetween(from: LocalDate, to: LocalDate): Flow<List<HabitCheckEntity>>
-    @Query("SELECT COUNT(*) FROM habit_checks WHERE date >= :from AND date <= :to") fun checkCountBetween(from: LocalDate, to: LocalDate): Flow<Int>
+    @Query("SELECT * FROM habit_checks WHERE habitId = :habitId AND date = :date") suspend fun checksFor(habitId: Long, date: LocalDate): List<HabitCheckEntity>
+    @Query("SELECT COUNT(*) FROM habits") suspend fun count(): Int
     @Insert suspend fun insert(habit: HabitEntity): Long
     @Update suspend fun update(habit: HabitEntity)
+    @Update suspend fun updateAll(habits: List<HabitEntity>)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun check(check: HabitCheckEntity): Long
+    @Upsert suspend fun upsertCheck(check: HabitCheckEntity)
     @Query("SELECT * FROM rest_days WHERE date >= :from AND date <= :to") fun restDaysBetween(from: LocalDate, to: LocalDate): Flow<List<RestDayEntity>>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addRestDay(day: RestDayEntity)
     @Query("DELETE FROM rest_days WHERE date = :date") suspend fun removeRestDay(date: LocalDate)
     @Query("DELETE FROM habits") suspend fun clearHabits()
     @Query("DELETE FROM habit_checks") suspend fun clearChecks()
     @Query("DELETE FROM rest_days") suspend fun clearRest()
+}
+
+@Dao
+interface LogDao {
+    @Query("SELECT * FROM mood_entries WHERE date = :date") fun mood(date: LocalDate): Flow<MoodEntryEntity?>
+    @Query("SELECT * FROM mood_entries WHERE date = :date") suspend fun moodOnce(date: LocalDate): MoodEntryEntity?
+    @Query("SELECT * FROM mood_entries WHERE date >= :from AND date <= :to ORDER BY date") fun moodsBetween(from: LocalDate, to: LocalDate): Flow<List<MoodEntryEntity>>
+    @Upsert suspend fun upsertMood(m: MoodEntryEntity)
+
+    @Query("SELECT * FROM sleep_entries WHERE date = :date") fun sleep(date: LocalDate): Flow<SleepEntryEntity?>
+    @Query("SELECT * FROM sleep_entries WHERE date = :date") suspend fun sleepOnce(date: LocalDate): SleepEntryEntity?
+    @Query("SELECT * FROM sleep_entries WHERE date >= :from AND date <= :to ORDER BY date") fun sleepBetween(from: LocalDate, to: LocalDate): Flow<List<SleepEntryEntity>>
+    @Query("SELECT * FROM sleep_entries WHERE confirmedAt IS NOT NULL AND date < :before ORDER BY date DESC LIMIT :limit")
+    suspend fun confirmedBefore(before: LocalDate, limit: Int): List<SleepEntryEntity>
+    @Upsert suspend fun upsertSleep(s: SleepEntryEntity)
+    @Query("DELETE FROM sleep_entries WHERE date = :date") suspend fun deleteSleep(date: LocalDate)
+
+    @Query("DELETE FROM mood_entries") suspend fun clearMoods()
+    @Query("DELETE FROM sleep_entries") suspend fun clearSleep()
 }
 
 @Dao
