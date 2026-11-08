@@ -38,4 +38,4 @@
 - [x] Token + DB id, test connection, 6-hourly pull into Plan candidates
 
 ## Final pass
-- [ ] Screenshots vs Figma, drift fixes, tests, README
+- [x] Screenshots vs Figma, drift fixes, tests, README

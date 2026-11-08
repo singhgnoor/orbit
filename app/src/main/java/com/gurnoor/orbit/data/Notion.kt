@@ -141,9 +141,15 @@ object NotionSync {
     private const val NOW = "orbit-notion-sync-now"
     private val dueFmt = DateTimeFormatter.ofPattern("EEE", Locale.UK)
 
-    suspend fun run(c: AppContainer): Result<Int> {
+    /** [explicit] = the Settings "Test connection" button: missing fields are reported, not skipped. */
+    suspend fun run(c: AppContainer, explicit: Boolean = false): Result<Int> {
         val s = c.settings.current()
-        if (s.notionToken.isBlank() || s.notionDatabaseId.isBlank()) return Result.success(0)
+        if (s.notionToken.isBlank() || s.notionDatabaseId.isBlank()) {
+            if (!explicit) return Result.success(0)
+            val e = NotionClient.NotionError("Add both the token and the database ID.")
+            c.settings.update { it.copy(notionHint = e.message.orEmpty()) }
+            return Result.failure(e)
+        }
         return runCatching {
             val items = NotionClient.query(s.notionToken, s.notionDatabaseId)
             val now = c.clock.now()
