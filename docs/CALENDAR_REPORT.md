@@ -24,7 +24,7 @@ Built against `docs/CALENDAR_SPEC.md`. Everything was tested on the SM-M336B ove
 ## §9 bug pass
 | # | Scenario | Result |
 |---|---|---|
-| 1 | Permission denied | ROW1 |
+| 1 | Permission denied | ✅ on device (calendar access revoked from Orbit dev only): no timeline on Today or Plan, a dated dump shows no sheet and no explainer, Settings shows the single line "Calendar is off. Turn it on →", no crash. Access re-granted afterwards |
 | 2 | No Orbit calendar picked | ✅ `CalendarFlowTest.noOrbitCalendarMeansReadButNoWrites`: reading works, no offer, writes return nothing. C5 shows the "Create a calendar called Orbit…" hint |
 | 3 | Airplane mode, Add from C1 | ✅ by construction and observation. Writes are local provider inserts; each real test event sat `dirty=1` before syncing, with no UI dependency on the network. Not toggled on the phone, because airplane mode would drop wireless adb |
 | 4 | Event deleted in Google | ✅ on device: a real dump event was deleted outside Orbit; the ledger row was dropped, the inbox item left, and the event was never recreated. Also covered by `CalendarFlowTest` |
@@ -33,11 +33,11 @@ Built against `docs/CALENDAR_SPEC.md`. Everything was tested on the SM-M336B ove
 | 7 | 01:30 "today at 2" | ✅ `DumpParserTest`: same DayClock day, 14:00 |
 | 8 | Time zone change | ✅ by design: times are stored as instants, `ACTION_TIMEZONE_CHANGED` re-reads, and dedupe uses event ids. The phone's zone was not changed |
 | 9 | 20+ events | ✅ `TimelineLayoutTest` (max 2 lanes, "+n", 22dp minimum on visual spans) and `CalendarUiTest.twentyEventsStayReadable` |
-| 10 | Font scale 1.3 | ROW10 |
-| 11 | Animations off | ROW11 |
+| 10 | Font scale 1.3 | ✅ on device at 1.3, then restored to 1.0. Plan's timeline stays readable (titles ellipsize); C2, the tallest sheet, scrolls inside the 92% cap and every row wraps; C5/C6 are lists that wrap |
+| 11 | Animations off | ✅ on device with all three animation scales at 0, then restored to 1.0. Plan was fully drawn 0.4 s after the tap; motion keys off `LocalAnimationsOn` and snaps |
 | 12 | Contest fetch fails | ✅ `ContestFeedTest.bad json is null`; the repository keeps the old cache and shows nothing |
-| 13 | Timetable add, then Remove all | ROW13 |
-| 14 | Visual audit | ROW14 |
+| 13 | Timetable add, then Remove all | ✅ on device, real Orbit calendar. 11 weekly Blueberry classes synced (RRULE until 30 Apr); Remove all then took them out two at a time, survived an app restart mid-way (the queue resumed), and the calendar ended empty with no `too-many-deletions`. The first attempt, before this design, tripped the guard (see above) |
+| 14 | Visual audit | ✅ from the device screenshots. One powder hero at most per screen: C4 keeps Today's hero, C6's is the week grid, C1–C3 and C5 have none. At most one orange element per screen: C1/C2/C6 primary, C3 "Set tomorrow", C4 has no new orange. No red anywhere. Google colours appear only as 3dp bars, 8–10dp dots and 24dp swatches |
 | 15 | Default reminder | ✅ verified on device (above) |
 
 ## Tests
@@ -47,3 +47,11 @@ Built against `docs/CALENDAR_SPEC.md`. Everything was tested on the SM-M336B ove
   - `CalendarProviderTest` (local test calendar: insert/read/update/delete, RRULE, colour key, all-day);
   - `CalendarFlowTest` (fake calendar);
   - `CalendarUiTest` (dashed → solid, "Use 16:00", 22 events).
+
+  The whole instrumented suite passes: **20/20** on the phone. `SmokeTest` now expects `com.gurnoor.orbit.dev`.
+
+## Screens vs Figma
+- **C1 (`42:477`), C2 (`47:602`), C5 (`48:638`), C6 (`48:778`):** match, including the copy, the gentle note and "Use 16:00".
+- **C3 (`42:525`) and C4 (`42:579`):** match, apart from the gap-caption and Big 3 suggestion choices listed above.
+
+Screenshots stay in the gitignored `screenshots/` folder.
