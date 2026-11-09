@@ -226,6 +226,14 @@ class CalendarProvider(private val context: Context) {
         }.getOrNull()
     }
 
+    /** True once the provider no longer holds the row at all (its deletion reached Google). */
+    fun isPurged(eventId: Long): Boolean {
+        if (!canRead()) return false
+        return runCatching {
+            resolver.query(ContentUris.withAppendedId(Events.CONTENT_URI, eventId), arrayOf(Events._ID), null, null, null)?.use { !it.moveToFirst() } ?: false
+        }.getOrDefault(false)
+    }
+
     /** Minutes of each Reminders row for an event (used by the CM2 default-reminder check). */
     fun reminders(eventId: Long): List<Int> {
         if (!canRead()) return emptyList()
@@ -237,6 +245,11 @@ class CalendarProvider(private val context: Context) {
         return out
     }
 
+    /**
+     * A courtesy nudge. Verified on the device: Android ignores sync requests for accounts an app
+     * can't see, so uploads are really carried by the calendar provider's own upload sync, which
+     * runs whenever rows turn dirty. Harmless either way.
+     */
     fun requestSync(calendar: CalendarSource) {
         if (calendar.account.isBlank() || calendar.accountType == CalendarContract.ACCOUNT_TYPE_LOCAL) return
         runCatching {

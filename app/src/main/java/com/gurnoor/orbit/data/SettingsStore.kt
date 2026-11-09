@@ -79,6 +79,8 @@ data class Settings(
     val useFakeCalendar: Boolean = false,
     /** Debug only: pretend the time of day is this (minutes), for seeded screenshots (CALENDAR_SPEC §8). */
     val debugTimeOfDay: Int? = null,
+    /** Ledger ids of a confirmed bulk removal still being worked through (see CalendarService.removeGradually). */
+    val pendingRemovals: Set<Long> = emptySet(),
 ) {
     companion object {
         val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
@@ -153,6 +155,7 @@ class SettingsStore(private val context: Context) {
         val orbitCalNotice = booleanPreferencesKey("orbit_calendar_notice_shown")
         val fakeCalendar = booleanPreferencesKey("use_fake_calendar")
         val debugTime = intPreferencesKey("debug_time_of_day")
+        val pendingRemovals = stringSetPreferencesKey("pending_removals")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -195,6 +198,7 @@ class SettingsStore(private val context: Context) {
             orbitCalendarNoticeShown = p[K.orbitCalNotice] ?: false,
             useFakeCalendar = p[K.fakeCalendar] ?: false,
             debugTimeOfDay = p[K.debugTime],
+            pendingRemovals = p[K.pendingRemovals]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet(),
         )
     }
 
@@ -282,6 +286,7 @@ class SettingsStore(private val context: Context) {
             p[K.fakeCalendar] = s.useFakeCalendar
             val dt = s.debugTimeOfDay
             if (dt == null) p.remove(K.debugTime) else p[K.debugTime] = dt
+            p[K.pendingRemovals] = s.pendingRemovals.map { it.toString() }.toSet()
         }
     }
 

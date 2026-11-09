@@ -74,8 +74,9 @@ fun AppContainer.calendarSummary(forToday: Boolean): Flow<PlanCalendar?> =
 
 // ---------- Settings sections ----------
 
-fun settingsIntegrations(container: AppContainer): LazyListScope.() -> Unit = {
-    item(key = "calendar") { CalendarSettings(container) }
+fun settingsIntegrations(container: AppContainer, onCalendar: () -> Unit = {}): LazyListScope.() -> Unit = {
+    // Calendar addendum: one row into Settings → Calendar (C5), or one calm line when it's off.
+    item(key = "calendar") { com.gurnoor.orbit.ui.calendar.CalendarSettingsEntry(container, onCalendar) }
     item(key = "notion") { NotionSettings(container) }
 }
 

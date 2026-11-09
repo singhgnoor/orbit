@@ -46,6 +46,32 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         // Debug entry for C1/C2 screenshots: the dev build can open the offer for the newest dated item.
         DumpDebugHook(vm, ui)
     }
+    composable<CalendarSettingsRoute> {
+        val vm: com.gurnoor.orbit.ui.calendar.CalendarSettingsViewModel = viewModel { com.gurnoor.orbit.ui.calendar.CalendarSettingsViewModel(container) }
+        val ui by vm.ui.collectAsStateWithLifecycle()
+        val snack by com.gurnoor.orbit.ui.calendar.CalendarSnack.state.collectAsStateWithLifecycle()
+        val removed = androidx.compose.ui.res.stringResource(com.gurnoor.orbit.R.string.cal_snack_removed)
+        androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshAccess(); onPauseOrDispose { } }
+        com.gurnoor.orbit.ui.calendar.CalendarSettingsScreen(
+            ui = ui, vm = vm,
+            onBack = { nav.popBackStack() },
+            onSetUpWeek = { nav.navigate(SetUpWeekRoute) },
+            snack = snack?.let { androidx.compose.ui.res.stringResource(it.message) },
+            onSnackGone = { com.gurnoor.orbit.ui.calendar.CalendarSnack.state.value = null },
+            onRemoved = { com.gurnoor.orbit.ui.calendar.CalendarSnack.state.value = com.gurnoor.orbit.ui.calendar.CalendarSnack.Msg(com.gurnoor.orbit.R.string.cal_snack_removed, null) },
+            onUndo = { com.gurnoor.orbit.ui.calendar.CalendarSnack.state.value?.undo?.invoke() },
+            hasUndo = snack?.undo != null,
+        )
+        @Suppress("UNUSED_VARIABLE") val r = removed
+    }
+    composable<SetUpWeekRoute> {
+        val vm: com.gurnoor.orbit.ui.calendar.SetUpWeekViewModel = viewModel { com.gurnoor.orbit.ui.calendar.SetUpWeekViewModel(container) }
+        val tt by vm.timetable.collectAsStateWithLifecycle()
+        com.gurnoor.orbit.ui.calendar.SetUpWeekScreen(tt, vm, onBack = { nav.popBackStack() }, onWritten = { ids ->
+            com.gurnoor.orbit.ui.calendar.CalendarSnack.state.value = com.gurnoor.orbit.ui.calendar.CalendarSnack.Msg(com.gurnoor.orbit.R.string.cal_week_snack) { vm.undo(ids) }
+            nav.popBackStack()
+        })
+    }
     composable<NotesRoute> {
         val vm: NotesViewModel = viewModel { NotesViewModel(container) }
         val notes by vm.notes.collectAsStateWithLifecycle()

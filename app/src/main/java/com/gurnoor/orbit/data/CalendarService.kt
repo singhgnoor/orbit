@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -295,6 +296,61 @@ class CalendarService(
         }
     }
 
+    // ---------- gradual bulk removal ----------
+
+    private val drainLock = Mutex()
+    private val drainScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /** Number of events still being removed (C5 shows one calm line while > 0). */
+    val pendingRemovals: Flow<Int> = settings.settings.map { it.pendingRemovals.size }.distinctUntilChanged()
+
+    /**
+     * A confirmed bulk removal (Remove all, Undo of a timetable). Verified on the device: deleting 11
+     * events at once makes Android park the upload ("too-many-deletions") and Google then restores
+     * them. So: [BATCH] at a time, and the next pair only once the provider has purged the last one
+     * (its deletion reached Google). Ledger rows stay until then, and the queue is persisted, so a
+     * killed app or airplane mode simply resumes later (see [resumeRemovals]).
+     */
+    suspend fun removeGradually(ledgerIds: Collection<Long>) {
+        if (ledgerIds.isEmpty()) return
+        settings.update { it.copy(pendingRemovals = it.pendingRemovals + ledgerIds) }
+        resumeRemovals()
+    }
+
+    /** Called on app start/resume too. Safe to call often. */
+    fun resumeRemovals() {
+        drainScope.launch {
+            drainLock.withLock {
+                while (true) {
+                    val pending = settings.current().pendingRemovals
+                    if (pending.isEmpty()) break
+                    val fake = settings.current().useFakeCalendar
+                    if (!fake && !provider.canWrite()) break
+                    val rows = pending.take(BATCH).mapNotNull { id -> db.calendar().event(id) }
+                    val missing = pending.take(BATCH).filter { id -> rows.none { it.id == id } }
+                    val b = backend()
+                    rows.forEach { row -> b.delete(calendarFor(row), row.calendarEventId) }
+                    // Wait for the provider to purge them (uploaded to Google). Offline: stop and resume later.
+                    val ok = fake || rows.all { row -> FakeCalendar.isFakeId(row.calendarEventId) } || waitPurged(rows.map { it.calendarEventId })
+                    if (!ok) break
+                    rows.forEach { db.calendar().deleteEvent(it.id) }
+                    val done = rows.map { it.id }.toSet() + missing
+                    settings.update { it.copy(pendingRemovals = it.pendingRemovals - done) }
+                    pokes.tryEmit(Unit)
+                }
+            }
+        }
+    }
+
+    private suspend fun waitPurged(eventIds: List<Long>, timeoutMs: Long = 120_000): Boolean {
+        val until = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < until) {
+            if (eventIds.all { provider.isPurged(it) }) return true
+            kotlinx.coroutines.delay(3_000)
+        }
+        return false
+    }
+
     suspend fun removeByRef(ref: String): Boolean = db.calendar().eventByRef(ref)?.let { remove(it.id) } ?: false
 
     private suspend fun calendarFor(row: OrbitEventEntity): CalendarSource? = backend().calendars().firstOrNull { it.id == row.calendarId }
@@ -319,6 +375,8 @@ class CalendarService(
                 if (row.source != EventSource.TIMETABLE && row.end < horizon) continue
                 // Rows from the other backend (fake vs real) are left alone.
                 if (FakeCalendar.isFakeId(row.calendarEventId) != fake) continue
+                // Rows in a bulk removal are handled by the removal queue.
+                if (row.id in settings.current().pendingRemovals) continue
                 val t = b.eventTimes(row.calendarEventId)
                 if (t == null) {
                     forget(row)
@@ -345,6 +403,8 @@ class CalendarService(
 
     companion object {
         const val ORBIT_NAME = "Orbit"
+        /** Events removed per pass during a bulk removal (single deletes are proven to sync). */
+        const val BATCH = 2
     }
 }
 

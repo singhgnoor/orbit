@@ -73,6 +73,7 @@ class AppContainer(context: Context) {
     val calendarService by lazy { CalendarService(appContext, settings, db, clock, fakeCalendar) }
     val contests by lazy { ContestRepository(db, settings) }
     val dumpCalendar by lazy { DumpCalendar(this) }
+    val timetable by lazy { TimetableRepository(this) }
 
     init {
         // Keep the clock's cached offset/boundary in sync with Settings.
