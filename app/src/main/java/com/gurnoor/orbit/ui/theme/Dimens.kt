@@ -160,4 +160,11 @@ data class OrbitSizes(
     val legendDash: Dp = 3.dp,
     val legendGap: Dp = 2.dp,
     val nudge: Dp = 2.dp,
+    // Quick capture (QUICK_CAPTURE_SPEC §3).
+    val captureHalo: Dp = 144.dp,
+    val captureRing: Dp = 112.dp,
+    val captureRingStroke: Dp = 1.5.dp,
+    val captureDisc: Dp = 80.dp,
+    val captureMicIcon: Dp = 32.dp,
+    val captureCheck: Dp = 44.dp,
 )

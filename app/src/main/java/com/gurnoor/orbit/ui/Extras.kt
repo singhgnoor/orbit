@@ -33,6 +33,7 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         val snack by vm.snack.collectAsStateWithLifecycle()
         DumpScreen(
             ui, onCapture = { t, tag -> vm.capture(t, tag) }, onTriage = { i, t -> vm.triage(i, t) }, onNotes = { nav.navigate(NotesRoute) },
+            onPending = vm::openPending,
             overlay = {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
                     com.gurnoor.orbit.ui.calendar.UndoSnackbar(
@@ -43,6 +44,8 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
             },
         )
         offer?.let { com.gurnoor.orbit.ui.calendar.DumpOfferSheet(it, vm.offerActions) }
+        // Quick capture: one calm explainer, the first time this tab opens after the update.
+        if (ui.explainQuickCapture && offer == null) com.gurnoor.orbit.capture.QuickCaptureExplainer(onDone = vm::quickCaptureExplained)
         // Debug entry for C1/C2 screenshots: the dev build can open the offer for the newest dated item.
         DumpDebugHook(vm, ui)
     }

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orbit dev copy (static shortcuts need the literal package). Long-press the icon: the same capture sheet as the widget and tile (QUICK_CAPTURE_SPEC 6.9). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="dump_type"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_dump_type"
+        android:shortcutShortLabel="@string/qc_shortcut_type">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.gurnoor.orbit.dev"
+            android:targetClass="com.gurnoor.orbit.capture.QuickCaptureActivity">
+            <extra android:name="mode" android:value="TYPE" />
+            <extra android:name="via" android:value="SHORTCUT" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="dump_voice"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_dump_voice"
+        android:shortcutShortLabel="@string/qc_shortcut_voice">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.gurnoor.orbit.dev"
+            android:targetClass="com.gurnoor.orbit.capture.QuickCaptureActivity">
+            <extra android:name="mode" android:value="VOICE" />
+            <extra android:name="via" android:value="SHORTCUT" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -67,6 +67,9 @@ interface DumpDao {
     @Query("SELECT * FROM dump_items WHERE id = :id") suspend fun byId(id: Long): DumpItemEntity?
     @Query("SELECT * FROM dump_items WHERE calendarEventId = :eventId LIMIT 1") suspend fun byCalendarEventId(eventId: Long): DumpItemEntity?
     @Query("SELECT COUNT(*) FROM dump_items WHERE triagedTo = 'NONE'") suspend fun untriagedCount(): Int
+    /** Quick capture: thoughts whose calendar question waits for the app (QUICK_CAPTURE_SPEC 6.8), newest first. */
+    @Query("SELECT * FROM dump_items WHERE calendarOfferPending = 1 AND triagedTo = 'NONE' ORDER BY createdAt DESC")
+    suspend fun pendingOffers(): List<DumpItemEntity>
     @Query("SELECT COUNT(*) FROM dump_items WHERE createdAt >= :from AND createdAt < :to") suspend fun createdBetween(from: LocalDateTime, to: LocalDateTime): Int
     @Insert suspend fun insert(item: DumpItemEntity): Long
     @Update suspend fun update(item: DumpItemEntity)
