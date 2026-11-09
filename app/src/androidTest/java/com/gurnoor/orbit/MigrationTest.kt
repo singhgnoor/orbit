@@ -83,4 +83,20 @@ class MigrationTest {
             db.query("SELECT COUNT(*) FROM orbit_events").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         }
     }
+
+    @Test fun v3ToV4KeepsDumpsAsInAppTypedNotPending() {
+        helper.createDatabase(name, 3).use { db ->
+            db.execSQL("INSERT INTO dump_items (id, text, tag, createdAt, triagedTo, calendarEventId, parsedJson, calendarOfferDismissedAt) VALUES (1, 'CS203 quiz tomorrow at 10', 'NONE', 2000, 'NONE', NULL, NULL, NULL)")
+            db.execSQL("INSERT INTO dump_items (id, text, tag, createdAt, triagedTo, calendarEventId, parsedJson, calendarOfferDismissedAt) VALUES (2, 'deep work', 'IDEA', 3000, 'CALENDAR', 42, NULL, NULL)")
+        }
+        helper.runMigrationsAndValidate(name, 4, true, *Migrations.ALL).use { db ->
+            db.query("SELECT text, triagedTo, calendarEventId, capturedVia, byVoice, calendarOfferPending FROM dump_items ORDER BY id").use { c ->
+                assertEquals(2, c.count); c.moveToFirst()
+                assertEquals("CS203 quiz tomorrow at 10", c.getString(0)); assertEquals("NONE", c.getString(1))
+                assertEquals("APP", c.getString(3)); assertEquals(0, c.getInt(4)); assertEquals(0, c.getInt(5))
+                c.moveToNext()
+                assertEquals("CALENDAR", c.getString(1)); assertEquals(42, c.getInt(2)); assertEquals("APP", c.getString(3))
+            }
+        }
+    }
 }

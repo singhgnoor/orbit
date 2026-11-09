@@ -5,6 +5,7 @@ import com.gurnoor.orbit.domain.AnchorStatus
 import com.gurnoor.orbit.domain.CheckSource
 import com.gurnoor.orbit.domain.DropKind
 import com.gurnoor.orbit.domain.DropPicker
+import com.gurnoor.orbit.domain.CaptureVia
 import com.gurnoor.orbit.domain.DumpTag
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.Feeling
@@ -219,6 +220,20 @@ class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock)
     }
 
     suspend fun delete(item: DumpItemEntity) = db.dump().delete(item)
+
+    // ---------- Quick capture (QUICK_CAPTURE_SPEC §4): write-only helpers, no reads of other items ----------
+
+    /** Same row as an in-app dump, plus where it came from. Returns its id (null for blank text). */
+    suspend fun captureQuick(text: String, byVoice: Boolean, via: CaptureVia): Long? {
+        if (text.isBlank()) return null
+        return db.dump().insert(DumpItemEntity(text = text.trim(), createdAt = clock.now(), capturedVia = via, byVoice = byVoice))
+    }
+
+    suspend fun deleteById(id: Long) { db.dump().byId(id)?.let { db.dump().delete(it) } }
+
+    suspend fun setOfferPending(id: Long, pending: Boolean) {
+        db.dump().byId(id)?.let { if (it.calendarOfferPending != pending) db.dump().update(it.copy(calendarOfferPending = pending)) }
+    }
 }
 
 // ---------- Notes ----------
