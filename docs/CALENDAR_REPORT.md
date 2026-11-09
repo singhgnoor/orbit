@@ -48,6 +48,8 @@ Built against `docs/CALENDAR_SPEC.md`. Everything was tested on the SM-M336B ove
   - `CalendarFlowTest` (fake calendar);
   - `CalendarUiTest` (dashed → solid, "Use 16:00", 22 events).
 
+  Coverage note: §9 lists "dump shows the sheet / Not now never again" and "Add → solid / Undo removes it" as Compose UI tests. They are covered at the flow level in `CalendarFlowTest` (same code paths, without driving the sheet's UI), plus the on-device checks in CM4.
+
   The whole instrumented suite passes: **20/20** on the phone. `SmokeTest` now expects `com.gurnoor.orbit.dev`.
 
 ## Screens vs Figma
@@ -55,3 +57,9 @@ Built against `docs/CALENDAR_SPEC.md`. Everything was tested on the SM-M336B ove
 - **C3 (`42:525`) and C4 (`42:579`):** match, apart from the gap-caption and Big 3 suggestion choices listed above.
 
 Screenshots stay in the gitignored `screenshots/` folder.
+
+## Updating the real app
+1. Backed up `orbit.db` (+wal/shm) and settings first, read-only via `run-as`.
+2. Rehearsed the 2→3 migration on a copy inside Orbit dev: every table's row count was unchanged.
+3. Installed with `adb install -r` (same signer, versionCode 1). The 20:00 nudge alarm was re-armed through `MY_PACKAGE_REPLACED`.
+4. Did not open the app. On first open it migrates and shows the calendar explainer once.
