@@ -230,6 +230,7 @@ Do **not** use ML Kit Entity Extraction: its language model downloads on first u
 
 ### 6.2 C1 · Dump → "Add to your calendar?" (`42:477`)
 - Saving a dump (typed, voice or Enter) always saves the `DumpItem` first. Then run `DumpParser`. If it's non-null, the permission is granted and an Orbit calendar is set, slide up the `CalendarSheet` ~300 ms after the save.
+- Dumps from quick capture use the in-sheet chip (QUICK_CAPTURE_SPEC 6.3) instead of C1; locked captures set `calendarOfferPending` and get C1 the next time the Dump tab opens (6.8).
 - **Content:**
   - the icon chip (calendar), "FROM YOUR DUMP" / "Add to your calendar?";
   - the `EventPreviewCard`;

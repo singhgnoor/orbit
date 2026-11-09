@@ -147,3 +147,35 @@ Over the lock screen, both engines got the mic (not silenced) and returned text:
 - Trim stray `\` from alternatives.
 - Default language en-IN.
 - Check the clipboard on the lock-screen keyboard (§1).
+
+---
+
+## 8. Learned along the way (device and tooling)
+
+These aren't quick-capture design results, but they will save time in QC1–QC5.
+
+**Build and adb on this PC**
+- Neither `adb` nor `java` is on PATH in Claude's shells.
+  - Gradle needs `JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"`.
+  - adb lives at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe`.
+- `./gradlew … -q` hides the "JAVA_HOME is not set" failure. The first spike build "succeeded" silently and a stale APK went onto the phone. Check the APK timestamp or drop `-q` when a build matters.
+- `pm` commands need `--user 0`; without it they fail on the Secure Folder profile (user 150).
+- `am start` can't open an `exported=false` activity. The spike used an exported `activity-alias` only for adb sweeps; the real activity stays non-exported.
+- Debug-build logs can be read back with `adb shell run-as com.gurnoor.orbit.dev cat files/…`. That stops working when the build is non-debuggable; use logcat then.
+
+**Driving the M33 from adb**
+- Wireless debugging works for everything except locking and unlocking:
+  - `input keyevent 223` (sleep) is ignored.
+  - The power key event doesn't lock either.
+  - The secure lock only engages 5 s after the screen goes off (`lock_screen_lock_after_timeout=5000`).
+  - So locked tests need you to lock the phone by hand, and to unlock it with your PIN afterwards.
+- Once the phone is locked, adb **can** wake it (`keyevent 224`), open Quick Settings (`cmd statusbar expand-settings`) and tap tiles with `input tap`. That's a real tap through the input pipeline, unlike `cmd statusbar click-tile`.
+- Check the state with `dumpsys window | grep isKeyguardShowing` and `dumpsys trust` (`deviceLocked=1`).
+- A black screenshot over the lock screen means the PIN bouncer is up, because that window is screenshot-protected. Confirm with logcat `handlePrimaryBouncerVisibilityChanged true`.
+- `cmd statusbar add-tile` / `remove-tile` add and remove a tile without the edit UI. On One UI 8 a new tile lands first in the compact round-button grid, label hidden.
+- The PC's TTS voice (en-US only) doesn't reach the phone's mic, so speech tests need a real voice. A large "Say: …" prompt on the sheet plus a scripted engine sweep made that a one-minute job. The sheet starts listening the moment it opens, so say that up front.
+
+**The phone itself**
+- There's no Samsung speech recognizer. The default is Speech Services by Google, and the Claude app also registers a `RecognitionService`, so any engine picker will list it.
+- The real app is installed from a **debuggable** build (`assembleDebug`). That alone roughly triples cold start (§4).
+- `OrbitApp.onCreate` runs `AppStartup` (rollover, nudge reschedule, widget refresh) whenever the process starts, including when Quick Settings binds a tile service. It's cheap (~20 ms), but it means the tile will run startup work every time the panel opens with Orbit's process dead.
