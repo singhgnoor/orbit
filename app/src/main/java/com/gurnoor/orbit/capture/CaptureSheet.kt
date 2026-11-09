@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -202,7 +203,8 @@ private fun SheetShell(onDismiss: () -> Unit, onTouch: (() -> Unit)?, content: @
                     if (drag > height * 0.25f) onDismiss() else drag = 0f
                 },
             )
-            .clickable(remember { MutableInteractionSource() }, indication = null) { }
+            // Swallow taps so they don't reach the scrim, without merging the sheet into one button for TalkBack.
+            .pointerInput(Unit) { detectTapGestures { } }
             .navigationBarsPadding()
             .imePadding()
             .padding(horizontal = OrbitTheme.spacing.screen)

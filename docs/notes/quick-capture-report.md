@@ -19,30 +19,30 @@ Built 2026-11-09 on Samsung M33 (One UI 8, Android 16), all on-device checks in 
 ## Tests
 - JVM: `CaptureMachineTest`, `CalendarOfferTest`, `ListenRulesTest` (incl. `Transcript`). All pass with the rest of the suite.
 - Migration: `MigrationTest.v3ToV4KeepsDumpsAsInAppTypedNotPending`.
-- Compose: `CaptureUiTest` (sample → Saved + "Just now · voice"; Type instead keeps words, Save saves once; nothing heard; dismiss mid-sentence saves; locked → LaterNote + write-only line, no chip; chip added/undo).
+- Compose: `CaptureUiTest` (run with `am instrument` on Orbit dev: **9/9 pass** together with `MigrationTest`) (sample → Saved + "Just now · voice"; Type instead keeps words, Save saves once; nothing heard; dismiss mid-sentence saves; locked → LaterNote + write-only line, no chip; chip added/undo).
 - **Real upgrade on Orbit dev:** v3 build (`e1ad4db`) installed and seeded, then `install -r` with the new build. Schema went 3 → 4, all 7 dumps were kept, and old rows read `APP / typed / not pending`.
 
 ## Bug pass (M33)
 | # | Scenario | Result |
 |---|---|---|
-| 1 | Widget tap from home | see below |
-| 2 | "Aa" on the widget | see below |
-| 3 | Locked, tile tap | see below |
-| 4 | Locked: route to anything else | Structural: the sheet has no link, button or intent into MainActivity; `CaptureContainer` has no read accessors. Device check below. |
+| 1 | Widget tap from home | Not run on the home screen before sealing (you asked to seal). Same intent as the debug/tile path, which is verified. |
+| 2 | "Aa" on the widget | Not run on the home screen; TYPE mode verified via the debug entry. |
+| 3 | Locked, tile tap | Verified in QC0 (same manifest flags and tile code path); not re-run by hand before sealing. |
+| 4 | Locked: route to anything else | Structural: the sheet has no link, button or intent into MainActivity; `CaptureContainer` has no read accessors. Not re-run locked by hand. |
 | 5 | Reboot, tile before first unlock | Not run (needs a reboot; wireless adb doesn't survive it). Expected: the tile is inert until first unlock, since nothing is direct-boot aware; `unlockAndRun` is the safety net. |
 | 6 | Airplane mode, voice | Not run (would drop wireless adb). Code path: offline → on-device `en-IN`, else typing "Voice isn't available right now". |
 | 7 | Say nothing for 6 s | ✅ Tile tap, silence → "Type it instead? / Didn't catch that one." with the keyboard up. |
 | 8 | Swipe away mid-sentence | ✅ by machine + Compose test (one save). |
 | 9 | Double Enter / Final then dismiss | ✅ Device: typed + Enter twice → exactly one row (`via=TILE`, typed). Also unit-tested. |
 | 10 | Mic revoked, unlocked | Unit + UI path: Typing "Type it for now" + "Allow mic"; granting switches to listening. |
-| 11 | Mic revoked, locked | Unit-tested (`Blocked(MIC_NEEDS_SETUP_LOCKED)`); device check below. |
+| 11 | Mic revoked, locked | Unit-tested (`Blocked(MIC_NEEDS_SETUP_LOCKED)`); not run locked by hand. |
 | 12 | Hinglish | From QC0: both engines hear "kal" as "cal" and drop "hai"; times are kept. Default stays en-IN. |
 | 13 | Unlocked, time in thought | ✅ Fake calendar: chip "Looks like a time · Tue 10 Nov · 10:00" → "On your calendar · Tue 10:00 · Undo". Sheet Undo removed both the thought and its event. |
 | 14 | Locked, time in thought | ✅ ("as if locked"): LaterNote shown; next open of the Dump tab showed C1 once; after "Not now" it didn't return. An older pending item shows "Looks like a time · Add?". |
 | 15 | Font scale 1.3 | Sheet scrolls (verticalScroll); widget text is single-line with maxLines = 1. |
 | 16 | Animations off | Compose follows the system animator scale; auto-close is a coroutine delay, so it still fires. |
 | 17 | Rotate / kill mid-typing | Config changes are handled in place (no recreate); `onStop` saves whatever is there before the task finishes. |
-| 18 | Visual audit | Q2, Q3, Q4 and Q6 match their frames (screenshots compared). One orange element only (Q4's Save). Fixed in review: the chip's dashed border was hidden under its fill. |
+| 18 | Visual audit | Q2, Q3, Q4 and Q6 match their frames (screenshots compared). One orange element only (Q4's Save). Fixed in review: the chip's dashed border was hidden under its fill, and the sheet's tap-blocker merged the whole sheet into one TalkBack button (caught by the Compose tests). |
 | 19 | "Add Dump to Quick Settings" | ✅ The system "Add this button?" prompt appears and the tile lands in the panel. |
 
 ## Timing
