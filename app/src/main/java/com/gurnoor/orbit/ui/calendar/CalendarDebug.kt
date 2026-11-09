@@ -66,6 +66,8 @@ fun CalendarDebug(container: AppContainer) {
             },
         )
         GroupDivider()
+        SettingsRow(stringResource(R.string.debug_open_c2), icon = OrbitIcons.Pen, onClick = { DebugOffer.request.value = "deep work" to true })
+        GroupDivider()
         SettingsRow(stringResource(R.string.debug_cal_test_add), icon = OrbitIcons.Calendar, onClick = {
             scope.launch {
                 val start = Instant.now().plus(Duration.ofHours(1)).truncatedTo(ChronoUnit.MINUTES)
