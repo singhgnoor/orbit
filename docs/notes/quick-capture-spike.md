@@ -1,6 +1,6 @@
 # Quick capture — QC0 device spike (Samsung M33)
 
-Branch `spike/quick-capture` (throwaway). Run 2026-11-09 against **Orbit dev** only (`com.gurnoor.orbit.dev`); the real app was not installed, opened or touched.
+Branch `spike/quick-capture` (throwaway; this copy on main is the canonical one). Run 2026-11-09 against **Orbit dev** only (`com.gurnoor.orbit.dev`); the real app was not installed, opened or touched.
 
 **Device:** Samsung Galaxy M33 5G `SM-M336BU`, **Android 16 (API 36), One UI 8.0** (`ro.build.version.oneui=80000`), build `BP2A.250605.031.A3.M336BUXXSGGZE1`, security patch 2026-02-05. Secure lock (PIN + fingerprint), auto-lock 5 s after screen off. Keyboard: Samsung Keyboard (`honeyboard`).
 
@@ -57,9 +57,11 @@ Over the lock screen, both engines got the mic (not silenced) and returned text:
 
 ### Behaviour that changes QC1 (`SpeechSource`)
 
-**a. Engines end themselves too early.**
-- Both ignore the 1500 ms silence extras in the short direction. They call `onEndOfSpeech` and finish **~0.3–0.5 s (Google) or ~0.65 s (on-device) after the last partial**.
-- So "pause ≈ 1.5 s and it saves" won't happen by itself: a natural mid-thought breath ends the session.
+**a. Engines probably end themselves earlier than 1.5 s (needs one more check).**
+- Both engines finish **~0.3–0.5 s (Google) or ~0.65 s (on-device) after the last *partial callback***.
+- Partials lag the audio, so the real trailing silence was longer than that. I didn't test a deliberate mid-sentence pause.
+- So "a ~1 s mid-thought pause ends the session" is likely but not proven.
+- **30-second check on "go":** say one sentence with a deliberate ~1 s pause in the middle, on both engines.
 - **Proposed fix (needs your OK; it refines spec §5.3):** treat an engine `Final` as a *segment*. Restart listening straight away, append, and only finish when our own 1.5 s silence timer (no partial and low RMS) expires.
 - Google re-ready takes ~150 ms, so the gap is small.
 
@@ -95,13 +97,17 @@ Over the lock screen, both engines got the mic (not silenced) and returned text:
 
 | Path | Tap → `onCreate` | Tap → first draw | Tap → focus | Tap → `onReadyForSpeech` |
 |---|---|---|---|---|
-| **Tile, unlocked, warm process** (median of 6) | 80–94 ms | **189 ms** ✅ | 259 ms | **490 ms** |
-| Tile, unlocked, process killed just before (median of 5) | ~140 ms | ~645 ms | — | ~1090 ms |
+| **Tile, unlocked, first tap in a process the panel started 18 s earlier** (1 run) | 201 ms | **679 ms** ❌ | 768 ms | 1306 ms |
+| Tile, unlocked, repeat taps right after a previous capture (median of 6) | 80–94 ms | **189 ms** ✅ | 259 ms | **490 ms** |
+| Tile, unlocked, process killed just before the panel opened (median of 5) | ~140 ms | ~645 ms | — | ~1090 ms |
 | **Tile, locked** (1 run) | 105 ms | **248 ms** ✅ | **999 ms** ⚠️ | 1220 ms |
 | Explicit launch, cold (widget-like; `am start -W`, median of 5) | process start → `onCreate` ~420 ms | onCreate → draw ~485 ms; **TotalTime ~1050 ms** ❌ | | ~810–950 ms after onCreate |
 | Explicit launch, warm (median of 3) | | TotalTime ~158 ms | | |
 
-- **The tile path is almost always warm.** Opening Quick Settings binds the tile service, which starts Orbit's process before the tap. Orbit's `Application.onCreate` (container + `AppStartup`) costs only ~20 ms.
+- **Opening Quick Settings starts Orbit's process, but not the UI.** The panel binds the tile service, so the process exists before the tap, and Orbit's `Application.onCreate` (container + `AppStartup`) costs only ~20 ms.
+  - The capture activity's classes and Compose are still cold, though. The first tap took **~650–680 ms** to first draw, whether the process was 0.4 s or 18 s old.
+  - The 189 ms runs only happen when the sheet was drawn in that same process moments before.
+  - In daily use the process gets reclaimed between captures. So **a typical tile tap on today's debuggable install is ~650 ms**, and that includes the locked case: the one locked run (248 ms) followed several captures in the same process.
 - **Over the lock screen, window focus arrives ~750 ms late** (QS collapse over keyguard). If the recognizer waits for focus as §6.1 says, listening starts ~1 s after the tap.
   - **QC2 should start the recognizer in `onResume`/`onStart`, not on focus.** The mic works without focus.
 - **Cold start is the problem, and it's about the build type, not the architecture.** I built the same spike **non-debuggable** (`-PqcNonDebuggable`, spike-only flag):
@@ -112,9 +118,10 @@ Over the lock screen, both engines got the mic (not silenced) and returned text:
 | non-debuggable, default dexopt | **~330 ms** | — |
 | non-debuggable + full AOT (`cmd package compile -m speed`, ≈ what a baseline profile buys) | **~300 ms** | **~80 ms** |
 
-- **To meet 300 ms from the widget when the process is dead**, the real app needs to be installed as a non-debuggable build (e.g. the existing `release` type signed with the debug key so `install -r` keeps the data), ideally with a baseline profile.
+- **To get near 300 ms on a typical first tap, from the widget *or* the tile**, the real app needs to be installed as a non-debuggable build (e.g. the existing `release` type signed with the debug key so `install -r` keeps the data), ideally with a baseline profile.
 - That changes how the real app is built and installed, so it's **your decision**. With today's debuggable install, the widget's cold path will be ~1 s.
-- The warm path (most taps, and all tile taps) meets 300 ms even debuggable.
+- With today's debuggable install, only a repeat capture in a still-warm process meets 300 ms; the usual first tap from the tile or widget doesn't.
+- I didn't measure the tile under a non-debuggable build. It's **expected to be ≤ ~330 ms**, because the cold `am start` (a dead process) bounds it from above. Verify in QC5.
 
 ## 5. Not tested in QC0 (on purpose)
 
@@ -128,7 +135,7 @@ Over the lock screen, both engines got the mic (not silenced) and returned text:
 
 1. **Online vs on-device default.** Recommendation: Google default service first, on-device as the offline fallback (`preferOnDeviceSpeech = false`).
 2. **Segment-and-append listening** to make "pause ≈ 1.5 s saves" real (§3a).
-3. **Install the real app as a non-debuggable build** if you want the widget's cold path under ~350 ms (§4); otherwise accept ~1 s cold.
+3. **Install the real app as a non-debuggable build** (§4) if you want a typical first tap at ~300–330 ms, for both the tile and the widget. Otherwise accept ~650 ms from the tile and ~1 s from a cold widget.
 
 ## 7. Carry into QC1–QC4 regardless
 
