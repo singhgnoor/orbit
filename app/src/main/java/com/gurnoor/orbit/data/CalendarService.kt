@@ -342,14 +342,24 @@ class CalendarService(
         }
     }
 
-    private suspend fun waitPurged(eventIds: List<Long>, timeoutMs: Long = 120_000): Boolean {
+    /**
+     * The provider's own upload sync takes ~1–3 minutes per pass on the device. Keep waiting while
+     * online; offline (or after 10 minutes) stop quietly — the queue resumes on the next start.
+     */
+    private suspend fun waitPurged(eventIds: List<Long>, timeoutMs: Long = 10 * 60_000): Boolean {
         val until = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < until) {
             if (eventIds.all { provider.isPurged(it) }) return true
-            kotlinx.coroutines.delay(3_000)
+            if (!online()) return false
+            kotlinx.coroutines.delay(5_000)
         }
         return false
     }
+
+    private fun online(): Boolean = runCatching {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(true)
 
     suspend fun removeByRef(ref: String): Boolean = db.calendar().eventByRef(ref)?.let { remove(it.id) } ?: false
 

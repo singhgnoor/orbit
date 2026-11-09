@@ -39,3 +39,10 @@
 
 ## Final pass
 - [x] Screenshots vs Figma, drift fixes, tests, README
+
+## Calendar addendum (docs/CALENDAR_SPEC.md)
+- [x] CM1 · Data + domain: Room 2→3 (additive), DataStore keys, DumpParser (39-row table), FreeGapFinder, SlotSuggester, OverlapAdvisor, ColourPicker, ContestFeed + tests
+- [x] CM2 · Calendar plumbing: explainer, DayReader/CalendarWriter (provider + fake), reminder verified on device, instrumented provider tests
+- [x] CM3 · Day-aware screens: DayTimeline/TimelineEvent/AllDayStrip, C3 Plan + C4 Today, Big 3 times, contests, CM2/CM3/CM5 motion
+- [x] CM4 · Dump → calendar: CalendarSheet, C1, C2, inbox "On calendar", undo, CM1/CM4 motion
+- [x] CM5 · Settings → Calendar (C5), Set up my week (C6), gradual Remove all, §9 bug pass (docs/CALENDAR_REPORT.md)
