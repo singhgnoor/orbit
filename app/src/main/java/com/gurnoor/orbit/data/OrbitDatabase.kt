@@ -14,7 +14,7 @@ import androidx.room.TypeConverters
         MoodEntryEntity::class, SleepEntryEntity::class,
         OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

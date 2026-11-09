@@ -81,6 +81,17 @@ data class Settings(
     val debugTimeOfDay: Int? = null,
     /** Ledger ids of a confirmed bulk removal still being worked through (see CalendarService.removeGradually). */
     val pendingRemovals: Set<Long> = emptySet(),
+    // Quick capture addendum (QUICK_CAPTURE_SPEC §4).
+    /** BCP-47 tag, or "" for the device default. */
+    val speechLanguage: String = "en-IN",
+    /** QC0: Google's default service is more accurate, so on-device is the offline fallback unless this is on. */
+    val preferOnDeviceSpeech: Boolean = false,
+    /** A RecognitionService component (flattened); null = the system default. */
+    val speechServiceComponent: String? = null,
+    val quickCaptureExplained: Boolean = false,
+    val tileAddPromptShown: Boolean = false,
+    /** Debug only: SAMPLE / NOTHING / NETWORK replaces real speech with a scripted fake. */
+    val debugFakeSpeech: String? = null,
 ) {
     companion object {
         val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
@@ -148,6 +159,12 @@ class SettingsStore(private val context: Context) {
         val visibleCalendars = stringSetPreferencesKey("visible_calendar_ids")
         val colourMap = stringPreferencesKey("colour_map")
         val suggestContests = booleanPreferencesKey("suggest_contests")
+        val speechLanguage = stringPreferencesKey("speech_language")
+        val preferOnDevice = booleanPreferencesKey("prefer_on_device_speech")
+        val speechService = stringPreferencesKey("speech_service_component")
+        val qcExplained = booleanPreferencesKey("quick_capture_explained")
+        val tilePrompt = booleanPreferencesKey("tile_add_prompt_shown")
+        val fakeSpeech = stringPreferencesKey("debug_fake_speech")
         val divisions = stringSetPreferencesKey("contest_divisions")
         val blockMinutes = intPreferencesKey("default_block_minutes")
         val reminderMinutes = intPreferencesKey("fallback_reminder_minutes")
@@ -199,6 +216,12 @@ class SettingsStore(private val context: Context) {
             useFakeCalendar = p[K.fakeCalendar] ?: false,
             debugTimeOfDay = p[K.debugTime],
             pendingRemovals = p[K.pendingRemovals]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet(),
+            speechLanguage = p[K.speechLanguage] ?: "en-IN",
+            preferOnDeviceSpeech = p[K.preferOnDevice] ?: false,
+            speechServiceComponent = p[K.speechService],
+            quickCaptureExplained = p[K.qcExplained] ?: false,
+            tileAddPromptShown = p[K.tilePrompt] ?: false,
+            debugFakeSpeech = p[K.fakeSpeech],
         )
     }
 
@@ -287,6 +310,14 @@ class SettingsStore(private val context: Context) {
             val dt = s.debugTimeOfDay
             if (dt == null) p.remove(K.debugTime) else p[K.debugTime] = dt
             p[K.pendingRemovals] = s.pendingRemovals.map { it.toString() }.toSet()
+            p[K.speechLanguage] = s.speechLanguage
+            p[K.preferOnDevice] = s.preferOnDeviceSpeech
+            val sc = s.speechServiceComponent
+            if (sc == null) p.remove(K.speechService) else p[K.speechService] = sc
+            p[K.qcExplained] = s.quickCaptureExplained
+            p[K.tilePrompt] = s.tileAddPromptShown
+            val fs = s.debugFakeSpeech
+            if (fs == null) p.remove(K.fakeSpeech) else p[K.fakeSpeech] = fs
         }
     }
 

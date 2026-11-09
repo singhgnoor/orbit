@@ -96,5 +96,14 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(M1_2, M2_3)
+    /** 3 → 4, quick capture (QUICK_CAPTURE_SPEC §4). Purely additive; existing dumps read as in-app, typed, not pending. */
+    val M3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `dump_items` ADD COLUMN `capturedVia` TEXT NOT NULL DEFAULT 'APP'")
+            db.execSQL("ALTER TABLE `dump_items` ADD COLUMN `byVoice` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `dump_items` ADD COLUMN `calendarOfferPending` INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4)
 }

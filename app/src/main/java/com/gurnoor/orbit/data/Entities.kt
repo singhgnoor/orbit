@@ -1,5 +1,6 @@
 package com.gurnoor.orbit.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -12,6 +13,7 @@ import com.gurnoor.orbit.domain.HabitKind
 import com.gurnoor.orbit.domain.Moment
 import com.gurnoor.orbit.domain.Mood
 import com.gurnoor.orbit.domain.SleepSource
+import com.gurnoor.orbit.domain.CaptureVia
 import com.gurnoor.orbit.domain.DumpTag
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.Feeling
@@ -66,6 +68,11 @@ data class DumpItemEntity(
     val parsedJson: String? = null,
     /** "Not now" on the calendar offer: never offered again for this item. */
     val calendarOfferDismissedAt: Instant? = null,
+    // Quick capture addendum (QUICK_CAPTURE_SPEC §4).
+    @ColumnInfo(defaultValue = "APP") val capturedVia: CaptureVia = CaptureVia.APP,
+    @ColumnInfo(defaultValue = "0") val byVoice: Boolean = false,
+    /** A time was heard while locked (or a deadline): the C1 sheet asks next time the Dump tab opens. */
+    @ColumnInfo(defaultValue = "0") val calendarOfferPending: Boolean = false,
 )
 
 @Entity(tableName = "notes")
