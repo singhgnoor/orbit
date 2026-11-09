@@ -165,7 +165,7 @@ fun DayTimeline(
             val rawHeight = yOf(spans[i].end) - yOf(spans[i].start) - s.timelineGap
             val height = maxOf(rawHeight, s.timelineMinItem)
             val laneWidth = if (p.lanes == 2) (itemsWidth - s.timelineGap) / 2 else itemsWidth
-            val x = s.timelineItemX + if (p.lane == 1) laneWidth + s.timelineGap else 0.dp
+            val x = s.timelineItemX + if (p.lane == 1) laneWidth + s.timelineGap else s.timelineGap * 0
             androidx.compose.runtime.key(item.key) {
                 val rise = remember { Animatable(if (playArrive) 1f else 0f) }
                 LaunchedEffect(Unit) {
@@ -174,7 +174,7 @@ fun DayTimeline(
                         rise.animateTo(0f, tween(OrbitMotion.MEDIUM, easing = OrbitMotion.Standard))
                     }
                 }
-                val risePx = with(LocalDensity.current) { 6.dp.toPx() }
+                val risePx = with(LocalDensity.current) { OrbitTheme.sizes.timelineRise.toPx() }
                 TimelineEvent(
                     item = item,
                     height = height,
@@ -239,7 +239,7 @@ fun TimelineEvent(item: TimelineItem, height: Dp, modifier: Modifier = Modifier,
         .clip(shape)
         .background(fill)
         .semantics { contentDescription = cd }
-    if (borderAlpha > 0f) m = m.dashedBorder(c.accentPowder.copy(alpha = borderAlpha), s.hairline, 8.dp, s.dashOn, s.dashOff)
+    if (borderAlpha > 0f) m = m.dashedBorder(c.accentPowder.copy(alpha = borderAlpha), s.hairline, s.radiusSm, s.dashOn, s.dashOff)
     if (item.onAdd != null || item.onLongPress != null) {
         m = m.combinedClickable(role = Role.Button, onClick = { item.onAdd?.invoke() }, onLongClick = item.onLongPress)
     }
@@ -247,9 +247,9 @@ fun TimelineEvent(item: TimelineItem, height: Dp, modifier: Modifier = Modifier,
         Box(Modifier.width(s.calendarBar).fillMaxHeight().background(item.colour.copy(alpha = item.colour.alpha * barAlpha)))
         Row(
             Modifier.fillMaxWidth().padding(start = s.calendarBar + OrbitTheme.spacing.sm - OrbitTheme.spacing.xxs / 2, end = OrbitTheme.spacing.xs)
-                .padding(vertical = if (height < 30.dp) 0.dp else OrbitTheme.spacing.xxs + OrbitTheme.spacing.xxs / 2)
-                .let { if (height < 30.dp) it.fillMaxHeight() else it },
-            verticalAlignment = if (height < 30.dp) Alignment.CenterVertically else Alignment.Top,
+                .padding(vertical = if (height < s.timelineCompact) OrbitTheme.spacing.xxs * 0 else OrbitTheme.spacing.xxs + OrbitTheme.spacing.xxs / 2)
+                .let { if (height < s.timelineCompact) it.fillMaxHeight() else it },
+            verticalAlignment = if (height < s.timelineCompact) Alignment.CenterVertically else Alignment.Top,
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -265,7 +265,7 @@ fun TimelineEvent(item: TimelineItem, height: Dp, modifier: Modifier = Modifier,
             if (more > 0) {
                 Text(
                     stringResource(R.string.cal_more, more), style = OrbitTheme.type.label11, color = c.textSecondary,
-                    modifier = Modifier.clip(OrbitTheme.shapes.pill).background(c.bgCard).padding(horizontal = OrbitTheme.spacing.xs - 2.dp),
+                    modifier = Modifier.clip(OrbitTheme.shapes.pill).background(c.bgCard).padding(horizontal = OrbitTheme.spacing.xs - OrbitTheme.sizes.nudge),
                 )
                 Spacer(Modifier.width(OrbitTheme.spacing.xxs))
             }
@@ -297,11 +297,11 @@ fun AllDayStrip(items: List<AllDayItem>, modifier: Modifier = Modifier) {
         items.forEach { a ->
             Row(
                 Modifier.clip(OrbitTheme.shapes.pill).background(OrbitTheme.colors.bgCardRaised)
-                    .padding(horizontal = OrbitTheme.spacing.sm - 2.dp, vertical = OrbitTheme.spacing.xxs + 1.dp),
+                    .padding(horizontal = OrbitTheme.spacing.sm - OrbitTheme.sizes.nudge, vertical = OrbitTheme.spacing.xxs + OrbitTheme.sizes.hairline),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(OrbitTheme.sizes.colourDot).clip(OrbitTheme.shapes.pill).background(a.colour))
-                Spacer(Modifier.width(OrbitTheme.spacing.xs - 2.dp))
+                Spacer(Modifier.width(OrbitTheme.spacing.xs - OrbitTheme.sizes.nudge))
                 Text(a.title, style = OrbitTheme.type.label11, color = OrbitTheme.colors.textPrimary, maxLines = 1)
             }
         }
@@ -313,10 +313,10 @@ fun AllDayStrip(items: List<AllDayItem>, modifier: Modifier = Modifier) {
 fun DashedLegend(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.padding(top = 2.dp).size(OrbitTheme.sizes.legendSwatch, OrbitTheme.sizes.legendSwatch - 4.dp)
-                .dashedBorder(OrbitTheme.colors.accentPowder, OrbitTheme.sizes.hairline, 3.dp, 3.dp, 2.dp),
+            Modifier.padding(top = OrbitTheme.sizes.nudge).size(OrbitTheme.sizes.legendSwatch, OrbitTheme.sizes.legendSwatch - OrbitTheme.spacing.xxs)
+                .dashedBorder(OrbitTheme.colors.accentPowder, OrbitTheme.sizes.hairline, OrbitTheme.sizes.legendDash, OrbitTheme.sizes.legendDash, OrbitTheme.sizes.legendGap),
         )
-        Spacer(Modifier.width(OrbitTheme.spacing.sm - 2.dp))
+        Spacer(Modifier.width(OrbitTheme.spacing.sm - OrbitTheme.sizes.nudge))
         Text(stringResource(R.string.cal_legend), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
     }
 }

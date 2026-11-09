@@ -151,4 +151,13 @@ data class OrbitSizes(
     val editButtonWidth: Dp = 120.dp,
     val weekGridHeight: Dp = 180.dp,
     val weekMiniBar: Dp = 2.dp,
+    /** CM2: items rise this far as they fade in. */
+    val timelineRise: Dp = 6.dp,
+    /** Below this height a timeline item is a single centred line. */
+    val timelineCompact: Dp = 30.dp,
+    /** Corner radius matching shapes.sm, for dashed outlines drawn by hand. */
+    val radiusSm: Dp = 8.dp,
+    val legendDash: Dp = 3.dp,
+    val legendGap: Dp = 2.dp,
+    val nudge: Dp = 2.dp,
 )

@@ -8,7 +8,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SmokeTest {
+    /** Instrumented tests target Orbit dev (testBuildType = "dev"), never the real app. */
     @Test fun packageName() {
-        assertEquals("com.gurnoor.orbit", InstrumentationRegistry.getInstrumentation().targetContext.packageName)
+        assertEquals("com.gurnoor.orbit.dev", InstrumentationRegistry.getInstrumentation().targetContext.packageName)
     }
 }
