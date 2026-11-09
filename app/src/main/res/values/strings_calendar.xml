@@ -167,6 +167,7 @@
     <string name="cal_remove_all_yes">Remove all</string>
     <string name="cal_remove_all_keep">Keep it</string>
     <string name="cal_snack_removed">Timetable removed</string>
+    <string name="cal_settings_removing">Removing %1$d classes — you can leave this screen.</string>
     <string name="cal_pick_calendar_title">Where should Orbit write?</string>
     <string name="cal_pick_calendar_body">Only Google calendars you can edit are listed. Orbit never writes anywhere else.</string>
     <string name="cal_pick_calendar_none">No editable Google calendar here yet.</string>

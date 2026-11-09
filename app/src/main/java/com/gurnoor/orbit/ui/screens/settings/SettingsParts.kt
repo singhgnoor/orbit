@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -91,20 +93,32 @@ fun SettingsRow(
 
 /** A calm pill switch: powder when on, card-raised when off. No Material switch styling. */
 @Composable
-fun OrbitToggle(checked: Boolean, onChange: (Boolean) -> Unit, label: String) {
+fun OrbitToggle(checked: Boolean, onChange: (Boolean) -> Unit, label: String) = OrbitSwitch(checked, onChange, label)
+
+/**
+ * CALENDAR_SPEC §3 OrbitSwitch: 44×26; on = text/powder track, off = card-raised track; a white
+ * 20dp knob with a soft shadow. Exposes real on/off semantics for TalkBack.
+ */
+@Composable
+fun OrbitSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier) {
     val c = OrbitTheme.colors
-    val track by animateColorAsState(if (checked) c.textPowder else c.lineHairline, tween(OrbitMotion.SHORT), label = "track")
+    val track by animateColorAsState(if (checked) c.textPowder else c.bgCardRaised, tween(OrbitMotion.SHORT), label = "track")
     val sz = OrbitTheme.sizes
-    val knob by animateDpAsState(if (checked) sz.toggleWidth - sz.toggleKnob - sz.toggleInset else sz.toggleInset, tween(OrbitMotion.SHORT), label = "knob")
+    val inset = (sz.toggleHeight - sz.switchKnob) / 2
+    val knob by animateDpAsState(if (checked) sz.toggleWidth - sz.switchKnob - inset else inset, tween(OrbitMotion.SHORT), label = "knob")
     Box(
-        Modifier
+        modifier
             .size(width = sz.toggleWidth, height = sz.toggleHeight)
             .clip(OrbitTheme.shapes.pill)
             .background(track)
-            .clickable(role = Role.Switch) { onChange(!checked) }
-            .semantics { contentDescription = label; stateDescription = if (checked) "on" else "off" },
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = label },
     ) {
-        Box(Modifier.offset(x = knob, y = sz.toggleInset).size(sz.toggleKnob).clip(CircleShape).background(c.bgCard))
+        Box(
+            Modifier.offset(x = knob, y = inset).size(sz.switchKnob)
+                .shadow(OrbitTheme.spacing.xxs / 2, CircleShape, ambientColor = c.textPrimary.copy(alpha = 0.25f), spotColor = c.textPrimary.copy(alpha = 0.25f))
+                .clip(CircleShape).background(c.bgCard),
+        )
     }
 }
 

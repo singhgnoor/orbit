@@ -80,6 +80,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class NoteEditorRoute(val id: Long = 0)
 @Serializable object SettingsRoute
 @Serializable object OnboardingRoute
+@Serializable object CalendarSettingsRoute
+@Serializable object SetUpWeekRoute
 
 private fun NavDestination?.tab(): NavTab? = when {
     this == null -> null
@@ -125,7 +127,7 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     hasRoute<LogRoute>() || hasRoute<SealedRoute>() || hasRoute<AnchorsRoute>() -> DrawerDestination.Habits
     hasRoute<DumpRoute>() -> DrawerDestination.Dump
     hasRoute<NotesRoute>() || hasRoute<NoteEditorRoute>() -> DrawerDestination.Notes
-    hasRoute<SettingsRoute>() -> DrawerDestination.Settings
+    hasRoute<SettingsRoute>() || hasRoute<CalendarSettingsRoute>() || hasRoute<SetUpWeekRoute>() -> DrawerDestination.Settings
     else -> null
 }
 
@@ -292,7 +294,7 @@ fun OrbitRoot(
                         onShiftDay = { vm.shiftDay(it, done) },
                         onSeed = { vm.seed(done) },
                         onClear = { vm.clear(done) },
-                        integrations = settingsIntegrations(container),
+                        integrations = settingsIntegrations(container) { nav.navigate(CalendarSettingsRoute) },
                         debugExtra = { com.gurnoor.orbit.ui.calendar.CalendarDebug(container) },
                     )
                 }
