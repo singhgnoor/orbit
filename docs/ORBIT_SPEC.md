@@ -142,6 +142,14 @@ com.gurnoor.orbit
 | C4 | Today — "Your day" (full scroll) | `42:579` |
 | C5 | Settings → Calendar (full scroll) | `48:638` |
 | C6 | Set up my week, next semester (full scroll) | `48:778` |
+| — | Quick capture spec board: principles, flow, widget anatomy, motion QM1–QM5, edge states — page "Orbit — Quick capture" (`53:469`) | `57:892` |
+| Q1 | Home screen — Dump widget (2×1) | `53:620` |
+| Q2 | Listening (opens on tap) | `55:575` |
+| Q3 | Saved — with calendar chip | `55:659` |
+| Q4 | Type it instead (Aa, or nothing heard) | `55:750` |
+| Q5 | Lock screen — Quick Settings tile | `56:802` |
+| Q6 | Over the lock screen — saved, write-only | `56:937` |
+| — | Quick capture components (widget `53:543`, quick tile `56:793`, icon/qc-*) | `53:470` |
 
 **All text in the frames is sample data.** Real data replaces it at runtime. The sample content is still the reference for debug seed data (section 7.3).
 
@@ -335,6 +343,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
   - Expanded item: text, time and tag, plus three actions: **→ Tomorrow** (becomes a Plan candidate), **→ Task** (unscheduled task), **→ Note** (moves to Notes).
   - Collapsed items: text and meta only.
 - A small link at the top right or bottom: "Kept notes · N →", which opens screen 08.
+- Quick capture from the home screen widget, the Quick Settings tile and app shortcuts — see QUICK_CAPTURE_SPEC.
 
 ### 08 · Notes (`26:421`) — under the Dump tab
 - "NOTES · N KEPT" / "Kept thoughts".
@@ -381,6 +390,7 @@ Opens from the level badge. Contents:
 - Calendars to show.
 - Notion token + database ID, with a "Test connection" button.
 - Treats editor.
+- Quick capture (QUICK_CAPTURE_SPEC 6.9): "Add Dump to Quick Settings", mic status, speech language, "Use on-device speech when available", speech engine.
 - In debug builds only: a **Debug** section with:
   - "Fire evening nudge now";
   - "Fire follow-up";
@@ -567,6 +577,7 @@ Release builds start empty.
   - Room queries are exposed as Flows;
   - no jank in list scroll.
 - **Network:** no network calls except Notion and the Codeforces public API (`user.status`, `contest.list`). No analytics, no crash SDKs.
+  - The system speech service may use the network when on-device recognition isn't available; Orbit itself makes no new network calls.
 
 ## 10. Never do
 - Dark theme, dynamic colour, purple or any off-palette colour.
@@ -575,6 +586,7 @@ Release builds start empty.
 - Borders on cards (except selected state).
 - More than two notifications per evening, or anything during quiet hours.
 - Exact-alarm permission, foreground services, full-screen intents.
+- A lock-screen route to anything except adding a thought.
 - Blocking dialogs for permissions without a calm explanation first.
 
 ---
