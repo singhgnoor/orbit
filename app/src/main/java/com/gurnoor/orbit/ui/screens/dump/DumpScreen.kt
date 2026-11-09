@@ -76,7 +76,13 @@ import com.gurnoor.orbit.ui.components.ScreenTitle
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.TextAction
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import com.gurnoor.orbit.ui.calendar.OfferActions
+import com.gurnoor.orbit.ui.calendar.OfferUi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -84,13 +90,137 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-data class DumpUi(val inbox: List<DumpItemEntity> = emptyList(), val notesCount: Int = 0, val today: LocalDate = LocalDate.now())
+/** "On calendar · Tue 10:00" + its colour dot (CALENDAR_SPEC 6.2). */
+data class OnCalendar(val colorKey: String?, val label: String)
+
+data class DumpUi(
+    val inbox: List<DumpItemEntity> = emptyList(),
+    val notesCount: Int = 0,
+    val today: LocalDate = LocalDate.now(),
+    val onCalendar: Map<Long, OnCalendar> = emptyMap(),
+)
+
+/** One calm undo line. */
+data class Snack(val message: Int, val undo: suspend () -> Unit)
 
 class DumpViewModel(private val c: AppContainer) : ViewModel() {
-    val ui: StateFlow<DumpUi> = combine(c.dump.inbox, c.notes.all) { inbox, notes -> DumpUi(inbox, notes.size, c.clock.today()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DumpUi())
+    val ui: StateFlow<DumpUi> = combine(c.dump.inboxWithCalendar, c.notes.all, c.db.calendar().events()) { inbox, notes, ledger ->
+        val zone = c.clock.zone()
+        val todayStart = c.clock.dayClock().startOf(c.clock.today()).atZone(zone).toInstant()
+        val byDump = ledger.mapNotNull { row -> row.sourceRef?.removePrefix("dump:")?.toLongOrNull()?.let { it to row } }.toMap()
+        // Calendar items stay in the inbox (with their meta) until their event has passed.
+        val shown = inbox.filter { it.triagedTo == Triage.NONE || byDump[it.id]?.let { r -> r.end > todayStart } == true }
+        val meta = shown.mapNotNull { item ->
+            val row = byDump[item.id] ?: return@mapNotNull null
+            val start = row.start.atZone(zone)
+            val label = if (row.allDay) com.gurnoor.orbit.ui.calendar.weekday(java.time.LocalDate.ofInstant(row.start, java.time.ZoneOffset.UTC))
+            else "${com.gurnoor.orbit.ui.calendar.weekday(start.toLocalDate())} ${com.gurnoor.orbit.ui.calendar.hm(start.hour * 60 + start.minute)}"
+            item.id to OnCalendar(row.colorKey, label)
+        }.toMap()
+        DumpUi(shown, notes.size, c.clock.today(), meta)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DumpUi())
 
-    fun capture(text: String, tag: DumpTag) = viewModelScope.launch { c.dump.capture(text, tag) }
+    private val _offer = MutableStateFlow<OfferUi?>(null)
+    val offer: StateFlow<OfferUi?> = _offer
+    private val _snack = MutableStateFlow<Snack?>(null)
+    val snack: StateFlow<Snack?> = _snack
+    private var noteJob: Job? = null
+    /** A dump with a date that arrived before calendar access was decided (offered once it is). */
+    private var pendingOfferId: Long? = null
+
+    init {
+        viewModelScope.launch {
+            c.calendarService.access.collect { a ->
+                val id = pendingOfferId ?: return@collect
+                if (a.read && a.write) { pendingOfferId = null; c.db.dump().byId(id)?.let { offerFor(it) } }
+            }
+        }
+    }
+
+    /** Saving always saves the item first; then, if it has a date or time, the sheet slides up (~300 ms). */
+    fun capture(text: String, tag: DumpTag) = viewModelScope.launch {
+        val id = c.dump.capture(text, tag) ?: return@launch
+        val item = c.db.dump().byId(id) ?: return@launch
+        val parsed = c.dumpCalendar.parse(item) ?: return@launch
+        val s = c.settings.current()
+        if (!c.dumpCalendar.canOffer(item)) {
+            // First calendar moment and nothing decided yet: the calm explainer comes first.
+            if (!s.useFakeCalendar && !s.calendarFeatureExplained && !(c.calendarService.access.value.read && c.calendarService.access.value.write)) {
+                pendingOfferId = id
+                c.calendarService.requestExplainer()
+            }
+            return@launch
+        }
+        delay(300)
+        offerFor(c.db.dump().byId(id) ?: return@launch, parsed)
+    }
+
+    private suspend fun offerFor(item: DumpItemEntity, parsed: com.gurnoor.orbit.domain.ParsedDump? = null) {
+        if (!c.dumpCalendar.canOffer(item)) return
+        val p = parsed ?: com.gurnoor.orbit.domain.ParsedDump.fromJson(item.parsedJson) ?: c.dumpCalendar.parse(item) ?: return
+        val edit = c.dumpCalendar.initialEdit(p)
+        _offer.value = OfferUi(item.id, item.text, edit, fallbackReminder = c.settings.current().fallbackReminderMinutes, today = c.clock.today())
+        refreshNote()
+    }
+
+    /** Debug + tests: open the offer for an existing item (e.g. the seeded "deep work 90 min today at 2"). */
+    fun offerExisting(itemId: Long, editing: Boolean = false) = viewModelScope.launch {
+        val item = c.db.dump().byId(itemId) ?: return@launch
+        offerFor(item)
+        if (editing) _offer.update { it?.copy(editing = true) }
+    }
+
+    private fun refreshNote() {
+        noteJob?.cancel()
+        val o = _offer.value ?: return
+        noteJob = viewModelScope.launch {
+            val note = c.dumpCalendar.note(o.edit)
+            _offer.update { it?.copy(note = note) }
+        }
+    }
+
+    val offerActions = OfferActions(
+        onEdit = { _offer.update { it?.copy(editing = true) } },
+        onChange = { e -> _offer.update { it?.copy(edit = e) }; refreshNote() },
+        onAdd = { add() },
+        onNotNow = { _offer.value?.let { o -> c.scope.launch { c.dumpCalendar.dismiss(o.itemId) } } },
+        onKeepThought = { _offer.value?.let { o -> c.scope.launch { c.dumpCalendar.dismiss(o.itemId) } } },
+        onClosed = { _offer.value = null },
+    )
+
+    /** Double taps are ignored while writing; the service's sourceRef dedupe is the second guard. */
+    private fun add() {
+        val o = _offer.value ?: return
+        if (o.writing || o.added) return
+        _offer.value = o.copy(writing = true)
+        c.scope.launch {
+            val item = c.db.dump().byId(o.itemId)
+            if (item == null) { _offer.update { it?.copy(writing = false) }; return@launch }
+            if (o.edit.kind == com.gurnoor.orbit.domain.EventKind.DEADLINE) {
+                val taskId = c.dumpCalendar.makeTask(item, o.edit)
+                _offer.value = null
+                _snack.value = Snack(com.gurnoor.orbit.R.string.cal_snack_task) { c.dumpCalendar.undoTask(o.itemId, taskId) }
+                return@launch
+            }
+            val ledgerId = c.dumpCalendar.add(item, o.edit)
+            if (ledgerId == null) {
+                // Nothing written (e.g. the Orbit calendar went away): the thought simply stays in the dump.
+                _offer.value = null
+                return@launch
+            }
+            _offer.update { it?.copy(writing = false, added = true) }
+            _snack.value = Snack(com.gurnoor.orbit.R.string.cal_snack_added) { c.dumpCalendar.undoAdd(o.itemId, ledgerId) }
+        }
+    }
+
+    fun undo() {
+        val s = _snack.value ?: return
+        _snack.value = null
+        c.scope.launch { s.undo() }
+    }
+
+    fun snackGone() { _snack.value = null }
+
     fun triage(item: DumpItemEntity, to: Triage) = viewModelScope.launch { c.dump.triage(item, to) }
 }
 
@@ -100,12 +230,13 @@ fun DumpScreen(
     onCapture: (String, DumpTag) -> Unit,
     onTriage: (DumpItemEntity, Triage) -> Unit,
     onNotes: () -> Unit,
+    overlay: (@Composable () -> Unit)? = null,
 ) {
     var sorting by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     val firstId = ui.inbox.firstOrNull()?.id
 
-    OrbitScreen {
+    OrbitScreen(overlay = overlay) {
         item(key = "title") {
             Row(Modifier.fillMaxWidth().padding(top = OrbitTheme.spacing.xs), verticalAlignment = Alignment.Bottom) {
                 ScreenTitle(stringResource(R.string.dump_kicker), stringResource(R.string.dump_title), Modifier.weight(1f))
@@ -139,9 +270,11 @@ fun DumpScreen(
                     ui.inbox.forEach { item ->
                         key(item.id) {
                             val current = expanded ?: firstId
-                            val open = sorting || current == item.id
+                            val onCal = ui.onCalendar[item.id]
+                            // Items on the calendar are already sorted: no triage row.
+                            val open = onCal == null && (sorting || current == item.id)
                             InboxItem(
-                                item, ui.today, open,
+                                item, ui.today, open, onCal,
                                 onClick = { expanded = if (current == item.id) -1L else item.id },
                                 onTriage = { onTriage(item, it) },
                             )
@@ -244,7 +377,7 @@ private fun CaptureCard(onCapture: (String, DumpTag) -> Unit) {
 }
 
 @Composable
-private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onClick: () -> Unit, onTriage: (Triage) -> Unit) {
+private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onClick: () -> Unit, onTriage: (Triage) -> Unit) {
     val ctx = LocalContext.current
     val tag = when (item.tag) {
         DumpTag.TODO -> stringResource(R.string.tag_hash_todo)
@@ -255,10 +388,21 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
     OrbitCard(Modifier.fillMaxWidth(), selected = open, onClick = onClick) {
         Text(item.text, style = OrbitTheme.type.bodyEmphasis.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = OrbitTheme.colors.textPrimary)
         Spacer(Modifier.height(OrbitTheme.spacing.xs))
-        Text(
-            listOfNotNull(Format.relative(ctx, item.createdAt, today), tag).joinToString(" · "),
-            style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary,
-        )
+        if (onCal != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(OrbitTheme.sizes.colourDot).clip(CircleShape).background(com.gurnoor.orbit.ui.calendar.calendarDot(onCal.colorKey)))
+                Spacer(Modifier.width(OrbitTheme.spacing.xs - OrbitTheme.spacing.xxs / 2))
+                Text(
+                    listOfNotNull(stringResource(R.string.cal_on_calendar, onCal.label), tag).joinToString(" · "),
+                    style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary,
+                )
+            }
+        } else {
+            Text(
+                listOfNotNull(Format.relative(ctx, item.createdAt, today), tag).joinToString(" · "),
+                style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary,
+            )
+        }
         AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Row(Modifier.padding(top = OrbitTheme.spacing.md), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
                 TriageButton(stringResource(R.string.triage_tomorrow), primary = true, Modifier.weight(1f)) { onTriage(Triage.TOMORROW) }

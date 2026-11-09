@@ -56,10 +56,12 @@ import kotlinx.coroutines.launch
 fun CalendarGate(container: AppContainer, active: Boolean) {
     val settings by container.settings.settings.collectAsState(initial = null)
     val access by container.calendarService.access.collectAsState()
+    val requested by container.calendarService.explainerRequested.collectAsState()
     val s = settings ?: return
-    val show = active && s.onboardingDone && !s.calendarFeatureExplained && !(access.read && access.write)
+    val show = (active || requested) && s.onboardingDone && !s.calendarFeatureExplained && !(access.read && access.write)
     val scope = remember { container.scope }
     fun done() = scope.launch {
+        container.calendarService.explainerRequested.value = false
         container.settings.update { it.copy(calendarFeatureExplained = true, calendarExplained = true) }
         container.calendarService.refreshAccess()
         container.calendar.refreshPermission()

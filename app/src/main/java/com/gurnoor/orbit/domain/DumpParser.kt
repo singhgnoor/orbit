@@ -160,6 +160,11 @@ object DumpParser {
         )
     }
 
+    /** The word that set the kind, for the preview card's neutral tag ("Quiz", "Deep work"). */
+    fun kindWord(text: String): String? =
+        (MARKER_WORDS.find(text) ?: BLOCK_WORDS.find(text))
+            ?.value?.lowercase()?.replace(Regex("\\s+"), " ")?.replaceFirstChar { it.uppercaseChar() }
+
     fun colorKind(text: String, kind: EventKind): ColorKind = when {
         kind == EventKind.DEADLINE -> ColorKind.DEADLINE
         FOCUS_WORDS.containsMatchIn(text) -> ColorKind.FOCUS

@@ -40,7 +40,8 @@ import com.gurnoor.orbit.ui.theme.OrbitTheme
 
 // ---------- Buttons ----------
 
-enum class ButtonStyle { Primary, Secondary, Calm, Soft }
+/** Raised = card-raised fill, for a secondary button that sits on a white sheet (C1 "Edit"). */
+enum class ButtonStyle { Primary, Secondary, Calm, Soft, Raised }
 
 /**
  * Primary = the one orange CTA on a screen. Secondary = white. Calm = transparent text button.
@@ -62,6 +63,7 @@ fun OrbitButton(
         ButtonStyle.Calm -> Color.Transparent to c.textPrimary
         // Powder fill for quiet endings ("Goodnight" on Day sealed).
         ButtonStyle.Soft -> c.accentPowder to c.textOnPowder
+        ButtonStyle.Raised -> c.bgCardRaised to c.textPrimary
     }
     Row(
         modifier = modifier

@@ -129,6 +129,10 @@ class CalendarService(
 
     private fun readAccess() = CalendarAccess(provider.canRead(), provider.canWrite())
 
+    /** The first C1 offer asks for the calm explainer (CALENDAR_SPEC 6.1). */
+    val explainerRequested = MutableStateFlow(false)
+    fun requestExplainer() { explainerRequested.value = true }
+
     fun refreshAccess() {
         _access.value = readAccess()
         pokes.tryEmit(Unit)

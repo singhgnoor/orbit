@@ -211,6 +211,7 @@
     <string name="debug_cal_test_none">No Orbit calendar to write to.</string>
     <string name="debug_cal_test_undone">Test event removed.</string>
     <string name="debug_cal_reminders">Reminder rows for %1$d after sync: %2$s</string>
+    <string name="debug_open_c2">Open \"Shape it, then add\" for the deep-work dump</string>
     <string name="debug_time_of_day">Pretend time of day</string>
     <string name="debug_time_real">Real time</string>
     <string name="debug_cal_check_reminders">Check the test event\'s reminders</string>

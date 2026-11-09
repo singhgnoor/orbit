@@ -81,7 +81,7 @@ fun TodayEntry(
             OrbitButton(
                 stringResource(R.string.cal_contest_not_this),
                 { vm.dismissContest(contest); contestMenu = null },
-                Modifier.fillMaxWidth(), style = ButtonStyle.Secondary,
+                Modifier.fillMaxWidth(), style = ButtonStyle.Raised,
             )
             CalmLink(stringResource(R.string.cal_sheet_not_now), { contestMenu = null }, Modifier.fillMaxWidth())
         }

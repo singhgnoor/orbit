@@ -312,7 +312,7 @@ fun PlanScreen(
             OrbitButton(
                 stringResource(R.string.cal_contest_not_this),
                 onClick = { dayActions.onDismissContest(contest); contestMenu = null },
-                modifier = Modifier.fillMaxWidth(), style = ButtonStyle.Secondary,
+                modifier = Modifier.fillMaxWidth(), style = ButtonStyle.Raised,
             )
             CalmLink(stringResource(R.string.cal_sheet_not_now), { contestMenu = null }, Modifier.fillMaxWidth())
         }

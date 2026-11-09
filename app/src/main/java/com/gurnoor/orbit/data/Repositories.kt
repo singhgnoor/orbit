@@ -182,10 +182,14 @@ class TaskRepository(
 class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock) {
     val inbox: Flow<List<DumpItemEntity>> = db.dump().inbox()
 
-    suspend fun capture(text: String, tag: DumpTag) {
-        if (text.isBlank()) return
-        db.dump().insert(DumpItemEntity(text = text.trim(), tag = tag, createdAt = clock.now()))
+    /** Saves the thought first, always. Returns its id (null for blank text). */
+    suspend fun capture(text: String, tag: DumpTag): Long? {
+        if (text.isBlank()) return null
+        return db.dump().insert(DumpItemEntity(text = text.trim(), tag = tag, createdAt = clock.now()))
     }
+
+    /** The Dump screen's list: untriaged thoughts + ones that went on the calendar. */
+    val inboxWithCalendar: Flow<List<DumpItemEntity>> = db.dump().inboxWithCalendar()
 
     suspend fun triage(item: DumpItemEntity, to: Triage) {
         val now = clock.now()
