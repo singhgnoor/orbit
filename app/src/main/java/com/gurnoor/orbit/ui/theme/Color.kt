@@ -85,4 +85,6 @@ data class OrbitColors(
     val ripple: Color get() = textPrimary
     /** Scrim behind sheets. */
     val scrim: Color get() = textPrimary.copy(alpha = 0.28f)
+    /** Behind the quick capture sheet (QUICK_CAPTURE_SPEC §3): text/primary at 0.30. */
+    val captureScrim: Color get() = textPrimary.copy(alpha = 0.30f)
 }

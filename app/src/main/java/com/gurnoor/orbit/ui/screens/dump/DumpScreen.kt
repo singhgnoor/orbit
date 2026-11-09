@@ -98,13 +98,15 @@ data class DumpUi(
     val notesCount: Int = 0,
     val today: LocalDate = LocalDate.now(),
     val onCalendar: Map<Long, OnCalendar> = emptyMap(),
+    /** Quick capture: the explainer hasn't been answered yet (shown once, the first time the tab opens). */
+    val explainQuickCapture: Boolean = false,
 )
 
 /** One calm undo line. */
 data class Snack(val message: Int, val undo: suspend () -> Unit)
 
 class DumpViewModel(private val c: AppContainer) : ViewModel() {
-    val ui: StateFlow<DumpUi> = combine(c.dump.inboxWithCalendar, c.notes.all, c.db.calendar().events()) { inbox, notes, ledger ->
+    val ui: StateFlow<DumpUi> = combine(c.dump.inboxWithCalendar, c.notes.all, c.db.calendar().events(), c.settings.settings) { inbox, notes, ledger, s ->
         val zone = c.clock.zone()
         val todayStart = c.clock.dayClock().startOf(c.clock.today()).atZone(zone).toInstant()
         val byDump = ledger.mapNotNull { row -> row.sourceRef?.removePrefix("dump:")?.toLongOrNull()?.let { it to row } }.toMap()
@@ -117,7 +119,7 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
             else "${com.gurnoor.orbit.ui.calendar.weekday(start.toLocalDate())} ${com.gurnoor.orbit.ui.calendar.hm(start.hour * 60 + start.minute)}"
             item.id to OnCalendar(row.colorKey, label)
         }.toMap()
-        DumpUi(shown, notes.size, c.clock.today(), meta)
+        DumpUi(shown, notes.size, c.clock.today(), meta, explainQuickCapture = !s.quickCaptureExplained)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DumpUi())
 
     private val _offer = MutableStateFlow<OfferUi?>(null)
@@ -128,7 +130,18 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
     /** A dump with a date that arrived before calendar access was decided (offered once it is). */
     private var pendingOfferId: Long? = null
 
+    /** The pending quick-capture offer that's open now (its flag clears when the sheet closes). */
+    private var pendingShownId: Long? = null
+
     init {
+        // QUICK_CAPTURE_SPEC 6.8: a time heard while locked gets C1 the next time this tab opens, newest only.
+        viewModelScope.launch {
+            val p = c.db.dump().pendingOffers().firstOrNull() ?: return@launch
+            if (!c.dumpCalendar.canOffer(p)) { c.dump.setOfferPending(p.id, false); return@launch }
+            delay(300)
+            pendingShownId = p.id
+            offerFor(p)
+        }
         viewModelScope.launch {
             c.calendarService.access.collect { a ->
                 val id = pendingOfferId ?: return@collect
@@ -185,7 +198,11 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
         onAdd = { add() },
         onNotNow = { _offer.value?.let { o -> c.scope.launch { c.dumpCalendar.dismiss(o.itemId) } } },
         onKeepThought = { _offer.value?.let { o -> c.scope.launch { c.dumpCalendar.dismiss(o.itemId) } } },
-        onClosed = { _offer.value = null },
+        onClosed = {
+            _offer.value?.let { o -> c.scope.launch { c.dump.setOfferPending(o.itemId, false) } }
+            pendingShownId = null
+            _offer.value = null
+        },
     )
 
     /** Double taps are ignored while writing; the service's sourceRef dedupe is the second guard. */
@@ -222,6 +239,11 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
     fun snackGone() { _snack.value = null }
 
     fun triage(item: DumpItemEntity, to: Triage) = viewModelScope.launch { c.dump.triage(item, to) }
+
+    /** "Looks like a time · Add?" on an older pending item. */
+    fun openPending(itemId: Long) = offerExisting(itemId)
+
+    fun quickCaptureExplained() = viewModelScope.launch { c.settings.update { it.copy(quickCaptureExplained = true, tileAddPromptShown = true) } }
 }
 
 @Composable
@@ -231,6 +253,7 @@ fun DumpScreen(
     onTriage: (DumpItemEntity, Triage) -> Unit,
     onNotes: () -> Unit,
     overlay: (@Composable () -> Unit)? = null,
+    onPending: (Long) -> Unit = {},
 ) {
     var sorting by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -274,7 +297,7 @@ fun DumpScreen(
                             // Items on the calendar are already sorted: no triage row.
                             val open = onCal == null && (sorting || current == item.id)
                             InboxItem(
-                                item, ui.today, open, onCal,
+                                item, ui.today, open, onCal, onPending = { onPending(item.id) },
                                 onClick = { expanded = if (current == item.id) -1L else item.id },
                                 onTriage = { onTriage(item, it) },
                             )
@@ -377,7 +400,7 @@ private fun CaptureCard(onCapture: (String, DumpTag) -> Unit) {
 }
 
 @Composable
-private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onClick: () -> Unit, onTriage: (Triage) -> Unit) {
+private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit) {
     val ctx = LocalContext.current
     val tag = when (item.tag) {
         DumpTag.TODO -> stringResource(R.string.tag_hash_todo)
@@ -398,10 +421,24 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                 )
             }
         } else {
-            Text(
-                listOfNotNull(Format.relative(ctx, item.createdAt, today), tag).joinToString(" · "),
-                style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary,
-            )
+            // Quick capture: "Just now · voice", "14:02 · from widget" (QUICK_CAPTURE_SPEC §4).
+            val source = when (item.capturedVia) {
+                com.gurnoor.orbit.domain.CaptureVia.WIDGET -> stringResource(R.string.qc_meta_from_widget)
+                com.gurnoor.orbit.domain.CaptureVia.TILE -> stringResource(R.string.qc_meta_from_tile)
+                com.gurnoor.orbit.domain.CaptureVia.SHORTCUT -> stringResource(R.string.qc_meta_from_shortcut)
+                com.gurnoor.orbit.domain.CaptureVia.APP -> if (item.byVoice) stringResource(R.string.qc_meta_voice_short) else null
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    listOfNotNull(Format.relative(ctx, item.createdAt, today), source, tag).joinToString(" · "),
+                    style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (item.calendarOfferPending) {
+                    Spacer(Modifier.width(OrbitTheme.spacing.xs))
+                    TextAction(stringResource(R.string.qc_pending_add), onPending)
+                }
+            }
         }
         AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
             Row(Modifier.padding(top = OrbitTheme.spacing.md), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {

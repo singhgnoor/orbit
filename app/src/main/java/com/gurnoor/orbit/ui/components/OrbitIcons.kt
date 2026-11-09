@@ -202,6 +202,10 @@ object OrbitIcons {
     }
     val Pencil by lazy { icon("pencil", "M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z", "m15 5 4 4") }
     val Minus by lazy { icon("minus", "M5 12h14") }
+    val Keyboard by lazy {
+        icon("keyboard", "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", "M6 9h.01", "M10 9h.01", "M14 9h.01", "M18 9h.01", "M6 13h.01", "M18 13h.01", "M10 13h4", "M7 16h10")
+    }
+    val Undo by lazy { icon("undo-2", "M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11") }
 
     /** Anchor icons are stored by key on the habit (`HabitEntity.icon`). */
     val logIcons: Map<String, ImageVector> by lazy {

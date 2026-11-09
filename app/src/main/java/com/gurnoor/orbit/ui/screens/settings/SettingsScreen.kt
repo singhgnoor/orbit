@@ -1,6 +1,7 @@
 package com.gurnoor.orbit.ui.screens.settings
 
 import android.content.Intent
+import com.gurnoor.orbit.capture.quickCaptureSettings
 import android.provider.Settings as SystemSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -171,6 +172,8 @@ fun SettingsScreen(
             }
         }
 
+        quickCaptureSettings(s, onUpdate)
+
         item(key = "treats") {
             SectionHeader(stringResource(R.string.settings_treats), action = stringResource(R.string.settings_treat_add), onAction = {
                 editingTreat = TreatEntity(name = "", cost = 500)
@@ -213,6 +216,7 @@ fun SettingsScreen(
                     SettingsRow(stringResource(R.string.debug_clear), onClick = onClear, icon = OrbitIcons.Trash)
                 }
                 debugExtra()
+                com.gurnoor.orbit.capture.QuickCaptureDebug(s, onUpdate)
                 if (message != null) {
                     Spacer(Modifier.height(OrbitTheme.spacing.sm))
                     Text(message, style = OrbitTheme.type.caption, color = OrbitTheme.colors.textPowder)

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Picker preview for launchers without previewLayout: white card, powder mic disc, "Aa" pill. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="180dp" android:height="64dp" android:viewportWidth="180" android:viewportHeight="64">
+    <path android:pathData="M20,0h140a20,20 0,0 1,20 20v24a20,20 0,0 1,-20 20H20A20,20 0,0 1,0 44V20A20,20 0,0 1,20 0z" android:fillColor="@color/card" />
+    <path android:pathData="M12,32a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" android:fillColor="@color/powder_300" />
+    <path android:pathData="M32,38v4M38,30v2a6,6 0,0 1,-12 0v-2M32,21a3,3 0,0 1,3 3v8a3,3 0,0 1,-6 0v-8a3,3 0,0 1,3,-3z" android:strokeColor="@color/powder_950" android:strokeWidth="1.75" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M64,22h80" android:strokeColor="@color/umber_900" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M64,42h40" android:strokeColor="@color/card_raised" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M148,34h16a8,8 0,0 1,0 16h-16a8,8 0,0 1,0 -16z" android:fillColor="@color/card_raised" />
+</vector>
