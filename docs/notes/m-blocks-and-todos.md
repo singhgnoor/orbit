@@ -21,8 +21,8 @@ What changed after four days of real use, and why.
   the slots. The circle means *done*. Tapping the row puts it in a Big 3 slot ("+ Big 3", then "In slot 3").
 - Done = `TaskRepository.completeDumpItem`: it becomes a done task for today (+10 XP) and leaves every
   list. Undo deletes that task and its XP and puts the thought back.
-- The same checklist shows on **Today**. A ticked to-do moves up into today's list struck through, and
-  unticking it there undoes it. **Dump** shows a "✓ Done" button on #todo items, with Undo.
+- The same checklist shows on **Today**. A ticked to-do moves up into today's list struck through.
+  Unticking it there leaves it as an open task for today; it doesn't go back to To-dos. **Dump** shows a "✓ Done" button on #todo items, with Undo.
 - "+ Add a to-do…" on Plan adds a #todo thought, the same as typing it in Dump.
 
 ## Tidying the candidate list
