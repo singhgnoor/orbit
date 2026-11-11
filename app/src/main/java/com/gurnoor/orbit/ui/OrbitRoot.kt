@@ -239,6 +239,7 @@ fun OrbitRoot(
                     val ui by vm.ui.collectAsStateWithLifecycle()
                     val day by vm.day.collectAsStateWithLifecycle()
                     val calState by vm.calendarState.collectAsStateWithLifecycle()
+                    val undoLine by vm.undo.collectAsStateWithLifecycle()
                     PlanScreen(
                         ui = ui,
                         day = day,
@@ -258,12 +259,21 @@ fun OrbitRoot(
                         onNotTonight = { vm.notTonight { if (!nav.popBackStack()) nav.goTab(TodayRoute) } },
                         dayActions = com.gurnoor.orbit.ui.screens.plan.PlanDayActions(
                             onAcceptBig3 = vm::acceptSuggestion,
-                            onScheduleAt = { i, m -> vm.scheduleAt(i, m) },
+                            onScheduleAt = { i, m, len -> vm.scheduleAt(i, m, len) },
                             onRemoveTime = { vm.removeTime(it) },
                             onAddContest = { vm.addContest(it) },
                             onDismissContest = { vm.dismissContest(it) },
                         ),
                         canWrite = calState?.canWrite == true,
+                        listActions = com.gurnoor.orbit.ui.screens.plan.PlanListActions(
+                            onCompleteTodo = vm::completeTodo,
+                            onAddTodo = vm::addTodo,
+                            onAlreadyDone = vm::alreadyDone,
+                            onLetGo = vm::letGo,
+                            undo = undoLine,
+                            onUndo = vm::undoLast,
+                            onUndoGone = vm::undoGone,
+                        ),
                     )
                 }
                 composable<WindDownRoute> {

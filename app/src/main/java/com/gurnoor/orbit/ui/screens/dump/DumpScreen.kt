@@ -240,6 +240,13 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
 
     fun triage(item: DumpItemEntity, to: Triage) = viewModelScope.launch { c.dump.triage(item, to) }
 
+    /** "✓ Done" on a #todo: done today (+10 XP), with Undo. */
+    fun done(item: DumpItemEntity) = viewModelScope.launch {
+        val taskId = c.tasks.completeDumpItem(item)
+        com.gurnoor.orbit.widget.OrbitWidgetUpdater.update(c.appContext)
+        _snack.value = Snack(R.string.cand_snack_done) { c.tasks.undoCompleteDumpItem(item, taskId) }
+    }
+
     /** "Looks like a time · Add?" on an older pending item. */
     fun openPending(itemId: Long) = offerExisting(itemId)
 
@@ -254,6 +261,7 @@ fun DumpScreen(
     onNotes: () -> Unit,
     overlay: (@Composable () -> Unit)? = null,
     onPending: (Long) -> Unit = {},
+    onDone: (DumpItemEntity) -> Unit = {},
 ) {
     var sorting by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -300,6 +308,7 @@ fun DumpScreen(
                                 item, ui.today, open, onCal, onPending = { onPending(item.id) },
                                 onClick = { expanded = if (current == item.id) -1L else item.id },
                                 onTriage = { onTriage(item, it) },
+                                onDone = { onDone(item) },
                             )
                         }
                     }
@@ -400,7 +409,7 @@ private fun CaptureCard(onCapture: (String, DumpTag) -> Unit) {
 }
 
 @Composable
-private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit) {
+private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit, onDone: () -> Unit = {}) {
     val ctx = LocalContext.current
     val tag = when (item.tag) {
         DumpTag.TODO -> stringResource(R.string.tag_hash_todo)
@@ -445,6 +454,10 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                 TriageButton(stringResource(R.string.triage_tomorrow), primary = true, Modifier.weight(1f)) { onTriage(Triage.TOMORROW) }
                 TriageButton(stringResource(R.string.triage_task), primary = false, Modifier.weight(1f)) { onTriage(Triage.TASK) }
                 TriageButton(stringResource(R.string.triage_note), primary = false, Modifier.weight(1f)) { onTriage(Triage.NOTE) }
+                // A to-do that's already done: tick it off here too.
+                if (item.tag == DumpTag.TODO) {
+                    TriageButton(stringResource(R.string.triage_done), primary = false, Modifier.weight(1f)) { onDone() }
+                }
             }
         }
     }
