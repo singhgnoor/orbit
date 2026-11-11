@@ -177,7 +177,42 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?
     item(key = "behind") {
         Text(stringResource(R.string.running_behind), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
     }
+    todos(ui, a)
     day?.let { yourDay(it, a) }
+}
+
+/**
+ * #todo thoughts as their own checklist. Ticking one makes it a done task for today, so it moves
+ * up into today's list struck through (and unticking it there undoes it). Hidden when there are none.
+ */
+private fun LazyListScope.todos(ui: TodayUi, a: TodayActions) {
+    val todos = ui.inbox.filter { it.tag == DumpTag.TODO }
+    if (todos.isEmpty()) return
+    item(key = "todo-header") {
+        Column {
+            SectionHeader(
+                stringResource(R.string.todos_header),
+                action = pluralStringResource(R.plurals.todos_open, todos.size, todos.size),
+                onAction = a.onSeeDump,
+            )
+            Text(stringResource(R.string.todos_caption_today), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+        }
+    }
+    item(key = "todo-list") {
+        val ctx = LocalContext.current
+        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
+            todos.forEach { d ->
+                key(d.id) {
+                    TaskRow(
+                        d.text,
+                        Format.relative(ctx, d.createdAt, ui.today),
+                        false, { a.onCompleteThought(d) },
+                        toggleLabel = stringResource(R.string.todo_done_cd, d.text),
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** "Your day · today" (CALENDAR_SPEC 6.5): replaces Up next. Hidden without calendar access. */

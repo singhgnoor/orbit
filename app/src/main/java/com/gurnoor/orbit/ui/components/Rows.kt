@@ -1,6 +1,7 @@
 package com.gurnoor.orbit.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -105,6 +106,7 @@ fun OrbitCheckbox(checked: Boolean, modifier: Modifier = Modifier) {
  * Tapping the checkbox toggles; tapping the row opens the edit sheet.
  * Done = strikethrough title in text/done, animated over 240ms.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TaskRow(
     title: String,
@@ -117,6 +119,10 @@ fun TaskRow(
     toggleLabel: String = title,
     /** Checkbox state; defaults to [done]. Plan candidates are checked without being done. */
     checked: Boolean = done,
+    /** Optional hold action on the row (e.g. "Already done" / "Let it go" on Plan). */
+    onLongClick: (() -> Unit)? = null,
+    /** A trailing text action instead of a tag (e.g. "+ Big 3" on a to-do). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = OrbitTheme.colors
     val haptics = LocalHapticFeedback.current
@@ -126,7 +132,12 @@ fun TaskRow(
         .heightIn(min = OrbitTheme.sizes.taskRowHeight)
         .clip(OrbitTheme.shapes.xl)
         .background(c.bgCard)
-    if (onClick != null) row = row.clickable(onClick = onClick)
+    if (onLongClick != null) {
+        row = row.combinedClickable(onClick = { onClick?.invoke() }, onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onLongClick()
+        })
+    } else if (onClick != null) row = row.clickable(onClick = onClick)
     Row(row.padding(end = OrbitTheme.spacing.md), verticalAlignment = Alignment.CenterVertically) {
         // The checkbox gets its own 48dp hit area so it never fights the row tap.
         Box(
@@ -161,6 +172,10 @@ fun TaskRow(
         if (tag != null) {
             Spacer(Modifier.width(OrbitTheme.spacing.xs))
             Tag(tag)
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(OrbitTheme.spacing.xs))
+            trailing()
         }
     }
 }

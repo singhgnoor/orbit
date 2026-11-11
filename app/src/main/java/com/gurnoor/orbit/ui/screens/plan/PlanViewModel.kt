@@ -58,6 +58,8 @@ data class PlanUi(
     val slots: List<Candidate?>,
     val candidates: List<Candidate>,
     val ready: Boolean,
+    /** #todo thoughts: their own checklist, ticked off when done (not mixed into candidates). */
+    val todos: List<Candidate> = emptyList(),
 ) {
     val size: PlanSizing.Size get() = PlanSizing.sizeFor(energy)
     val pickedKeys: Set<String> get() = slots.filterNotNull().map { it.key }.toSet()
@@ -71,12 +73,20 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
     private val slots = MutableStateFlow<List<Candidate?>>(listOf(null, null, null))
     private val ready = MutableStateFlow(false)
 
-    /** Planned-for-this-date tasks + unscheduled open tasks + untriaged thoughts. */
+    /** Planned-for-this-date tasks + unscheduled open tasks + untriaged thoughts that aren't to-dos. */
     private val candidates = combine(c.tasks.plannedFor(date), c.tasks.candidates, c.dump.inbox) { planned, open, inbox ->
         val tasks = (planned.filter { it.status == TaskStatus.OPEN } + open).distinctBy { it.id }
         tasks.map { Candidate("t${it.id}", it.title, PlanPick.Existing(it.id), task = it) } +
-            inbox.map { Candidate("d${it.id}", it.text, PlanPick.FromDump(it.id), dump = it) }
+            inbox.filter { it.tag != DumpTag.TODO }.map { Candidate("d${it.id}", it.text, PlanPick.FromDump(it.id), dump = it) }
     }
+
+    /** #todo thoughts, newest first: the separate to-do checklist. */
+    private val todos = c.dump.inbox.map { inbox ->
+        inbox.filter { it.tag == DumpTag.TODO }.map { Candidate("d${it.id}", it.text, PlanPick.FromDump(it.id), dump = it) }
+    }
+
+    private val _undo = MutableStateFlow<com.gurnoor.orbit.ui.UndoLine?>(null)
+    val undo: StateFlow<com.gurnoor.orbit.ui.UndoLine?> = _undo
 
     // ---------- Your day (CALENDAR_SPEC 6.4) ----------
 
@@ -147,12 +157,16 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         schedule(index, iv)
     }
 
-    /** "Give it a time" with an explicit start (time picker). */
-    fun scheduleAt(index: Int, minutes: Int) = viewModelScope.launch {
+    /**
+     * The block sheet's "Add" / "Save": any start, any length. A slot that already has a block is
+     * moved/resized in place (the service updates the event that owns "task:<id>").
+     */
+    fun scheduleAt(index: Int, minutes: Int, lengthMinutes: Int? = null) = viewModelScope.launch {
         val title = slots.value.getOrNull(index)?.title ?: return@launch
         val zone = c.clock.zone()
-        val start = c.clock.dayClock().at(date, LocalTime.of(minutes / 60, minutes % 60)).atZone(zone)
-        val len = SlotSuggester.minutesFor(title, c.settings.current().defaultBlockMinutes).toLong()
+        val start = c.clock.dayClock().at(date, LocalTime.of(minutes / 60 % 24, minutes % 60)).atZone(zone)
+        val len = (lengthMinutes?.let { com.gurnoor.orbit.domain.BlockLength.clamp(it) }
+            ?: SlotSuggester.minutesFor(title, c.settings.current().defaultBlockMinutes)).toLong()
         scheduleNow(index, Interval(start, start.plusMinutes(len)))
     }
 
@@ -211,8 +225,8 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         slots.value.forEachIndexed { i, cand -> if (i >= total) cand?.scheduledTaskId()?.let { id -> viewModelScope.launch { unschedule(id) } } }
     }
 
-    val ui: StateFlow<PlanUi> = combine(energy, step, slots, candidates, ready) { e, s, sl, cands, r ->
-        PlanUi(forToday, date, e, s, sl, cands, r)
+    val ui: StateFlow<PlanUi> = combine(combine(energy, step) { e, s -> e to s }, slots, candidates, ready, todos) { (e, s), sl, cands, r, td ->
+        PlanUi(forToday, date, e, s, sl, cands, r, td)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUi(forToday, date, Energy.STEADY, 1, listOf(null, null, null), emptyList(), false))
 
     init {
@@ -286,6 +300,80 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
             viewModelScope.launch { c.dump.capture(text, DumpTag.TODO) }
         }
     }
+
+    // ---------- To-dos and tidying the list ----------
+
+    /** Takes [cand] out of its slot (and its block off the calendar) if it's picked. */
+    private suspend fun releaseIfPicked(cand: Candidate): Boolean {
+        val idx = slots.value.indexOfFirst { it?.key == cand.key }
+        if (idx < 0) return false
+        val scheduled = slots.value[idx]?.scheduledTaskId()
+        slots.update { it.toMutableList().also { l -> l[idx] = null } }
+        // Awaited, so the block is gone before the task row is written again.
+        scheduled?.let { unschedule(it) }
+        return true
+    }
+
+    /** A picked task's block is being removed; Undo shouldn't bring back a stale event id. */
+    private fun TaskEntity.withoutTime(picked: Boolean) = if (picked) copy(calendarEventId = null, scheduledStart = null, scheduledEnd = null) else this
+
+    /** Tick a to-do off: done today (+10 XP), off every list. Undo puts it back as it was. */
+    fun completeTodo(cand: Candidate) {
+        val item = cand.dump ?: return
+        viewModelScope.launch {
+            releaseIfPicked(cand)
+            val taskId = c.tasks.completeDumpItem(item)
+            OrbitWidgetUpdater.update(c.appContext)
+            _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.todo_snack_done, com.gurnoor.orbit.domain.XpRules.OTHER_TASK) {
+                c.tasks.undoCompleteDumpItem(item, taskId)
+                OrbitWidgetUpdater.update(c.appContext)
+            }
+        }
+    }
+
+    /** "+ Add a to-do" on Plan: a #todo thought, same as typing it in the Dump. */
+    fun addTodo(text: String) {
+        if (text.isBlank()) return
+        viewModelScope.launch { c.dump.capture(text, DumpTag.TODO) }
+    }
+
+    /** Long-press "Already done" on a candidate. */
+    fun alreadyDone(cand: Candidate) {
+        cand.dump?.let { completeTodo(cand); return }
+        val task = cand.task ?: return
+        viewModelScope.launch {
+            val picked = releaseIfPicked(cand)
+            val original = c.db.tasks().byId(task.id)?.withoutTime(picked) ?: return@launch
+            c.tasks.markDone(original)
+            OrbitWidgetUpdater.update(c.appContext)
+            _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.cand_snack_done) { c.tasks.restore(original) }
+        }
+    }
+
+    /** Long-press "Let it go": off the list (not for Notion tasks, which Notion would bring back). */
+    fun letGo(cand: Candidate) {
+        viewModelScope.launch {
+            val picked = releaseIfPicked(cand)
+            cand.dump?.let { d ->
+                val original = c.db.dump().byId(d.id) ?: return@launch
+                c.dump.delete(original)
+                _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.cand_snack_let_go) { c.dump.restore(original) }
+                return@launch
+            }
+            val task = cand.task ?: return@launch
+            val original = c.db.tasks().byId(task.id)?.withoutTime(picked) ?: return@launch
+            c.tasks.letGo(original)
+            _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.cand_snack_let_go) { c.tasks.restore(original) }
+        }
+    }
+
+    fun undoLast() {
+        val u = _undo.value ?: return
+        _undo.value = null
+        c.scope.launch { u.undo() }
+    }
+
+    fun undoGone() { _undo.value = null }
 
     fun setPlan(onDone: () -> Unit) {
         val picks = slots.value.filterNotNull().map { it.pick }

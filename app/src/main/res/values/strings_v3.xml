@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Block sheet: choose start and length for a Big 3 block -->
+    <string name="block_kicker">GIVE IT A TIME</string>
+    <string name="block_end">ENDS</string>
+    <string name="block_pick_end">End time</string>
+    <string name="block_shorter">−15m</string>
+    <string name="block_longer">+15m</string>
+    <string name="block_length_custom">%1$s · custom</string>
+    <string name="block_add">Add to calendar · %1$s–%2$s</string>
+    <string name="block_move">Save · %1$s–%2$s</string>
+    <string name="block_remove">Remove from calendar</string>
+    <string name="block_tap_to_change">Tap to change</string>
+    <string name="block_next_day">next day</string>
+
+    <!-- To-dos: a separate checklist (Plan, Today, Dump) -->
+    <string name="todos_header">To-dos</string>
+    <plurals name="todos_open">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
+    <string name="todos_caption">Tick one off when it\'s done. Tap it to make it part of your Big 3.</string>
+    <string name="todos_caption_today">Tick one off when it\'s done.</string>
+    <string name="todo_add_hint">Add a to-do…</string>
+    <string name="todo_to_big3">+ Big 3</string>
+    <string name="todo_in_slot">In slot %1$d</string>
+    <string name="todo_done_cd">Mark %1$s done</string>
+    <string name="todo_snack_done">Done · +%1$d XP</string>
+    <string name="triage_done">✓ Done</string>
+
+    <!-- Candidate long-press menu -->
+    <string name="cand_already_done">Already done</string>
+    <string name="cand_let_go">Let it go</string>
+    <string name="cand_snack_done">Marked done</string>
+    <string name="cand_snack_let_go">Let it go</string>
+    <string name="cand_hold_hint">Hold a row for Already done or Let it go.</string>
+</resources>

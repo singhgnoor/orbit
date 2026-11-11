@@ -34,6 +34,7 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         DumpScreen(
             ui, onCapture = { t, tag -> vm.capture(t, tag) }, onTriage = { i, t -> vm.triage(i, t) }, onNotes = { nav.navigate(NotesRoute) },
             onPending = vm::openPending,
+            onDone = { vm.done(it) },
             overlay = {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
                     com.gurnoor.orbit.ui.calendar.UndoSnackbar(

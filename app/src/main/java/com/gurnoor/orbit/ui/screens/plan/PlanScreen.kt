@@ -79,7 +79,9 @@ import com.gurnoor.orbit.ui.calendar.big3SlotLine
 import com.gurnoor.orbit.ui.calendar.openCalendarAt
 import com.gurnoor.orbit.ui.components.OrbitSheet
 import com.gurnoor.orbit.ui.components.ButtonStyle
-import com.gurnoor.orbit.ui.screens.settings.TimeSheet
+import com.gurnoor.orbit.ui.calendar.BlockRequest
+import com.gurnoor.orbit.ui.calendar.BlockSheet
+import com.gurnoor.orbit.ui.calendar.UndoSnackbar
 import java.time.LocalDate
 
 /** Calendar summary for the plan date, or null when calendar access isn't granted. (Widget/legacy.) */
@@ -88,10 +90,22 @@ data class PlanCalendar(val count: Int, val firstAt: String?)
 /** Calendar callbacks for C3 (CALENDAR_SPEC 6.4). */
 data class PlanDayActions(
     val onAcceptBig3: (Int) -> Unit = {},
-    val onScheduleAt: (Int, Int) -> Unit = { _, _ -> },
+    /** Slot index, start (minutes after midnight), length in minutes. */
+    val onScheduleAt: (Int, Int, Int) -> Unit = { _, _, _ -> },
     val onRemoveTime: (Int) -> Unit = {},
     val onAddContest: (ContestFeed.Contest) -> Unit = {},
     val onDismissContest: (ContestFeed.Contest) -> Unit = {},
+)
+
+/** To-dos and tidying the candidate list. */
+data class PlanListActions(
+    val onCompleteTodo: (Candidate) -> Unit = {},
+    val onAddTodo: (String) -> Unit = {},
+    val onAlreadyDone: (Candidate) -> Unit = {},
+    val onLetGo: (Candidate) -> Unit = {},
+    val undo: com.gurnoor.orbit.ui.UndoLine? = null,
+    val onUndo: () -> Unit = {},
+    val onUndoGone: () -> Unit = {},
 )
 
 @Composable
@@ -109,17 +123,44 @@ fun PlanScreen(
     onNotTonight: () -> Unit,
     dayActions: PlanDayActions = PlanDayActions(),
     canWrite: Boolean = false,
+    listActions: PlanListActions = PlanListActions(),
 ) {
     val size = ui.size
     val ctx = LocalContext.current
     val haptics = LocalHapticFeedback.current
     var slotMenu by remember { mutableStateOf<Int?>(null) }
-    var timeFor by remember { mutableStateOf<Int?>(null) }
+    var blockFor by remember { mutableStateOf<BlockRequest?>(null) }
     var contestMenu by remember { mutableStateOf<ContestFeed.Contest?>(null) }
-    val accept: (Int) -> Unit = { i -> haptics.performHapticFeedback(HapticFeedbackType.Confirm); dayActions.onAcceptBig3(i) }
+    var candMenu by remember { mutableStateOf<String?>(null) }
+    // Every way of giving a slot a time opens the block sheet: start + any length, then one tap to add.
+    val openBlock: (Int) -> Unit = { i ->
+        val cand = ui.slots.getOrNull(i)
+        if (cand != null) {
+            val real = day?.big3Times?.get(i)
+            val sug = day?.big3Suggestions?.get(i)
+            val iv = real ?: sug
+            blockFor = BlockRequest(
+                index = i,
+                title = "${i + 1} · ${cand.title}",
+                startMinutes = iv?.start?.let { it.hour * 60 + it.minute } ?: (17 * 60),
+                lengthMinutes = iv?.minutes?.toInt() ?: 60,
+                timed = real != null,
+                ownRef = cand.task?.id?.let { "task:$it" } ?: (cand.pick as? PlanPick.Existing)?.let { "task:${it.taskId}" },
+            )
+        }
+    }
+    val accept: (Int) -> Unit = openBlock
     val big3Slots = ui.slots.mapIndexedNotNull { i, cand -> cand?.let { Big3Slot(i, it.task?.id, it.title) } }
     OrbitScreen(
         bottom = {
+            if (listActions.undo != null) {
+                val u = listActions.undo
+                UndoSnackbar(
+                    if (u.arg != null) stringResource(u.message, u.arg) else stringResource(u.message),
+                    onUndo = listActions.onUndo, onTimeout = listActions.onUndoGone,
+                )
+                Spacer(Modifier.height(OrbitTheme.spacing.xs))
+            }
             OrbitButton(
                 text = stringResource(if (ui.forToday) R.string.plan_cta_today else R.string.plan_cta),
                 onClick = onSet,
@@ -222,7 +263,7 @@ fun PlanScreen(
                             optional = PlanSizing.isOptional(ui.energy, i),
                             onClear = { onClearSlot(i) },
                             timeLine = big3SlotLine(day, i),
-                            onTimeLine = { accept(i) },
+                            onTimeLine = { if (canWrite) openBlock(i) },
                             onLongPress = if (canWrite && day != null && ui.slots.getOrNull(i) != null) ({ slotMenu = i }) else null,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -234,10 +275,7 @@ fun PlanScreen(
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.cal_slot_give_time), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },
-                                onClick = {
-                                    slotMenu = null
-                                    if (day?.big3Suggestions?.containsKey(i) == true && day.big3Times[i] == null) accept(i) else timeFor = i
-                                },
+                                onClick = { slotMenu = null; openBlock(i) },
                             )
                             if (day?.big3Times?.containsKey(i) == true) {
                                 DropdownMenuItem(
@@ -252,6 +290,54 @@ fun PlanScreen(
                 if (size.total < 3) Spacer(Modifier.weight((3 - size.total).toFloat()))
             }
         }
+
+        // ---------- To-dos: their own checklist (ticked = done, tap = make it a Big 3) ----------
+        item(key = "todo-header") {
+            Column {
+                SectionHeader(
+                    stringResource(R.string.todos_header),
+                    action = if (ui.todos.isEmpty()) null else pluralStringResource(R.plurals.todos_open, ui.todos.size, ui.todos.size),
+                    onAction = {},
+                )
+                if (ui.todos.isNotEmpty()) {
+                    Text(stringResource(R.string.todos_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+                }
+            }
+        }
+        if (ui.todos.isNotEmpty()) {
+            item(key = "todo-list") {
+                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
+                    ui.todos.forEach { cand ->
+                        key(cand.key) {
+                            val slot = ui.slots.indexOfFirst { it?.key == cand.key }
+                            Box {
+                                TaskRow(
+                                    title = cand.title,
+                                    meta = candidateMeta(cand, today),
+                                    done = false,
+                                    onToggle = { listActions.onCompleteTodo(cand) },
+                                    onClick = { onToggle(cand) },
+                                    toggleLabel = stringResource(R.string.todo_done_cd, cand.title),
+                                    tag = if (slot >= 0) stringResource(R.string.todo_in_slot, slot + 1) else null,
+                                    onLongClick = { candMenu = cand.key },
+                                    trailing = if (slot >= 0) null else ({
+                                        Text(stringResource(R.string.todo_to_big3), style = OrbitTheme.type.label, color = OrbitTheme.colors.textPowder)
+                                    }),
+                                )
+                                CandidateMenu(
+                                    expanded = candMenu == cand.key,
+                                    canLetGo = true,
+                                    onDismiss = { candMenu = null },
+                                    onDone = { candMenu = null; listActions.onCompleteTodo(cand) },
+                                    onLetGo = { candMenu = null; listActions.onLetGo(cand) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "todo-new") { NewTodoField(listActions.onAddTodo) }
 
         item(key = "cand-header") {
             if (ui.candidates.isEmpty()) {
@@ -276,16 +362,25 @@ fun PlanScreen(
                     ui.candidates.forEach { cand ->
                         key(cand.key) {
                             val picked = cand.key in ui.pickedKeys
-                            TaskRow(
-                                title = cand.title,
-                                meta = candidateMeta(cand, today),
-                                done = false,
-                                onToggle = { onToggle(cand) },
-                                onClick = { onToggle(cand) },
-                                tag = cand.task?.priority?.let { stringResource(R.string.tag_priority, it) }
-                                    ?: cand.dump?.let { stringResource(R.string.tag_todo) },
-                                checked = picked,
-                            )
+                            Box {
+                                TaskRow(
+                                    title = cand.title,
+                                    meta = candidateMeta(cand, today),
+                                    done = false,
+                                    onToggle = { onToggle(cand) },
+                                    onClick = { onToggle(cand) },
+                                    tag = cand.task?.priority?.let { stringResource(R.string.tag_priority, it) },
+                                    checked = picked,
+                                    onLongClick = { candMenu = cand.key },
+                                )
+                                CandidateMenu(
+                                    expanded = candMenu == cand.key,
+                                    canLetGo = cand.task?.source != TaskSource.NOTION,
+                                    onDismiss = { candMenu = null },
+                                    onDone = { candMenu = null; listActions.onAlreadyDone(cand) },
+                                    onLetGo = { candMenu = null; listActions.onLetGo(cand) },
+                                )
+                            }
                         }
                     }
                 }
@@ -293,17 +388,27 @@ fun PlanScreen(
         }
 
         item(key = "new") { NewCandidateField(onAddNew) }
+        if (ui.candidates.isNotEmpty()) {
+            item(key = "cand-hint") {
+                Text(stringResource(R.string.cand_hold_hint), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textMuted)
+            }
+        }
+
 
     }
 
-    timeFor?.let { i ->
-        val initial = day?.big3Times?.get(i)?.start?.let { it.hour * 60 + it.minute }
-            ?: day?.big3Suggestions?.get(i)?.start?.let { it.hour * 60 + it.minute } ?: (17 * 60)
-        TimeSheet(stringResource(R.string.cal_pick_time), initial, onDismiss = { timeFor = null }, onSave = { m ->
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            dayActions.onScheduleAt(i, m)
-            timeFor = null
-        }, stepMinutes = 15)
+    blockFor?.let { req ->
+        BlockSheet(
+            request = req,
+            day = day,
+            onDismiss = { blockFor = null },
+            onSave = { start, len ->
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                dayActions.onScheduleAt(req.index, start, len)
+                blockFor = null
+            },
+            onRemove = { dayActions.onRemoveTime(req.index); blockFor = null },
+        )
     }
     contestMenu?.let { contest ->
         OrbitSheet(onDismiss = { contestMenu = null }) {
@@ -432,10 +537,41 @@ private fun SlotTile(
                 style = if (real) OrbitTheme.type.mono11 else OrbitTheme.type.label11,
                 color = c.textPowder,
                 maxLines = 2,
-                modifier = if (real) Modifier else Modifier.clip(OrbitTheme.shapes.xs).clickable(role = Role.Button, onClick = onTimeLine),
+                // Suggested or real, tapping the time opens the block sheet (move, resize, remove).
+                modifier = Modifier.clip(OrbitTheme.shapes.xs).clickable(role = Role.Button, onClick = onTimeLine),
             )
         }
     }
+}
+
+@Composable
+private fun CandidateMenu(expanded: Boolean, canLetGo: Boolean, onDismiss: () -> Unit, onDone: () -> Unit, onLetGo: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = OrbitTheme.colors.bgCard, shape = OrbitTheme.shapes.md) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.cand_already_done), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },
+            onClick = onDone,
+        )
+        if (canLetGo) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.cand_let_go), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },
+                onClick = onLetGo,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NewTodoField(onAdd: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    OrbitTextField(
+        value = text,
+        onValueChange = { text = it },
+        placeholder = stringResource(R.string.todo_add_hint),
+        fill = OrbitTheme.colors.bgCard,
+        leadingIcon = OrbitIcons.Plus,
+        onDone = { onAdd(text); text = "" },
+        focusBorder = true,
+    )
 }
 
 @Composable

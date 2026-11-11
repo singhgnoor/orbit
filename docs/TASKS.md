@@ -46,3 +46,8 @@
 - [x] CM3 · Day-aware screens: DayTimeline/TimelineEvent/AllDayStrip, C3 Plan + C4 Today, Big 3 times, contests, CM2/CM3/CM5 motion
 - [x] CM4 · Dump → calendar: CalendarSheet, C1, C2, inbox "On calendar", undo, CM1/CM4 motion
 - [x] CM5 · Settings → Calendar (C5), Set up my week (C6), gradual Remove all, §9 bug pass (docs/CALENDAR_REPORT.md)
+
+## v3 · from daily use (docs/notes/m-blocks-and-todos.md)
+- [x] Block sheet: any start and length for Big 3 blocks; move/resize/remove from the slot's time
+- [x] To-dos as a separate checklist on Plan + Today, ✓ Done in Dump, Undo everywhere
+- [x] Hold a candidate: Already done / Let it go

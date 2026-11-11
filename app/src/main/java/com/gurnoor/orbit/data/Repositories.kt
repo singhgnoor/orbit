@@ -166,14 +166,40 @@ class TaskRepository(
     suspend fun add(title: String, plannedFor: LocalDate? = null, slot: Int? = null): Long =
         db.tasks().insert(TaskEntity(title = title.trim(), plannedFor = plannedFor, slot = slot, createdAt = clock.now()))
 
-    /** Completes a dump thought straight from the fresh-start list. */
-    suspend fun completeDumpItem(item: DumpItemEntity) {
+    /**
+     * Completes a dump thought (fresh-start list, a to-do ticked off). It becomes a done task for
+     * today, so it counts and shows as done. Returns the task id, for Undo.
+     */
+    suspend fun completeDumpItem(item: DumpItemEntity): Long {
         val id = db.tasks().insert(
             TaskEntity(title = item.text, source = TaskSource.DUMP, plannedFor = clock.today(), createdAt = item.createdAt),
         )
         db.dump().update(item.copy(triagedTo = Triage.TASK))
         db.tasks().byId(id)?.let { complete(it) }
+        return id
     }
+
+    /** Undo for [completeDumpItem]: the task (and its XP) goes, the thought is back as it was. */
+    suspend fun undoCompleteDumpItem(original: DumpItemEntity, taskId: Long) {
+        db.tasks().byId(taskId)?.let { delete(it) }
+        db.dump().byId(original.id)?.let { db.dump().update(it.copy(triagedTo = original.triagedTo)) }
+    }
+
+    /** "Already done" on a Plan candidate: done today, so it shows with today's done things. */
+    suspend fun markDone(task: TaskEntity) {
+        val fresh = db.tasks().byId(task.id) ?: return
+        val today = clock.today()
+        complete(fresh.copy(plannedFor = fresh.plannedFor ?: today, slot = if (fresh.plannedFor == null) null else fresh.slot))
+    }
+
+    /** Undo for [markDone] / [letGo]: the task goes back exactly as it was (re-inserted if it was let go). */
+    suspend fun restore(original: TaskEntity) {
+        xp.revokeTaskAward(original.id)
+        if (db.tasks().byId(original.id) == null) db.tasks().insert(original) else db.tasks().update(original)
+    }
+
+    /** "Let it go": off the list for good (Undo brings it back). */
+    suspend fun letGo(task: TaskEntity) { db.tasks().byId(task.id)?.let { delete(it) } }
 
     suspend fun rollover(today: LocalDate) = db.tasks().rollover(today)
 }
@@ -220,6 +246,9 @@ class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock)
     }
 
     suspend fun delete(item: DumpItemEntity) = db.dump().delete(item)
+
+    /** Undo for a delete / "Let it go": the same row, same id, back in the inbox. */
+    suspend fun restore(item: DumpItemEntity) { if (db.dump().byId(item.id) == null) db.dump().insert(item) else db.dump().update(item) }
 
     // ---------- Quick capture (QUICK_CAPTURE_SPEC §4): write-only helpers, no reads of other items ----------
 
