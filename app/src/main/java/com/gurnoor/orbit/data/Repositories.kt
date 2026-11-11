@@ -189,7 +189,9 @@ class TaskRepository(
     suspend fun markDone(task: TaskEntity) {
         val fresh = db.tasks().byId(task.id) ?: return
         val today = clock.today()
-        complete(fresh.copy(plannedFor = fresh.plannedFor ?: today, slot = if (fresh.plannedFor == null) null else fresh.slot))
+        // Done today. It keeps its slot only if it's in today's Big 3; a slot on another day's plan
+        // would otherwise linger there next to whatever replaces it.
+        complete(fresh.copy(plannedFor = today, slot = if (fresh.plannedFor == today) fresh.slot else null))
     }
 
     /** Undo for [markDone] / [letGo]: the task goes back exactly as it was (re-inserted if it was let go). */
