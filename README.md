@@ -17,7 +17,8 @@
   <a href="#design-system">Design</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#build-and-run">Build</a> ·
-  <a href="#status">Status</a>
+  <a href="#status">Status</a> ·
+  <a href="#license">License</a>
 </p>
 
 ---
@@ -410,5 +411,13 @@ Everything stays on the device. Orbit makes only three network calls, all option
 - [`docs/notes/`](docs/notes): design notes · [`docs/TASKS.md`](docs/TASKS.md): milestone checklist.
 - [`brand/`](brand): the mark, launcher icon layers and animated splash.
 - [Figma file](https://www.figma.com/design/qnVdIo12tFyUCWLpYyPrJ4): every screen, the components and the foundations.
+
+## License
+
+The code is released under the [MIT License](LICENSE). Read it, learn from it, reuse it.
+
+**The brand isn't included.** The Orbit name, the planet-and-moon mark, the launcher icon, the splash and the files in [`brand/`](brand) are not covered by the MIT License. Please don't use them for your own app or in a way that suggests it's Orbit.
+
+The bundled fonts (Fraunces, Instrument Sans, Geist Mono) are under the SIL Open Font License 1.1; see [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 
 <p align="center"><br><sub><i>A little more life, a little less chaos.</i></sub></p>
