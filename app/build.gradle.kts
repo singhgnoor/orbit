@@ -1,3 +1,11 @@
+import java.util.Properties
+
+// Release signing reads keystore.properties at the repo root (gitignored, never committed).
+// Without that file, release builds are simply left unsigned.
+val keystoreProps = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -22,6 +30,15 @@ android {
     // Instrumented tests target Orbit dev (com.gurnoor.orbit.dev), never the real app.
     testBuildType = "dev"
 
+    signingConfigs {
+        if (!keystoreProps.isEmpty) create("release") {
+            storeFile = file(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
         // A side-by-side copy for seeded screenshots and experiments; never touches the real app's data.
         create("dev") {
@@ -30,8 +47,9 @@ android {
             matchingFallbacks += listOf("debug")
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
-                enable = true
+                enable = false // R8 here breaks kotlin.sequences at runtime (IllegalAccessError)
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }

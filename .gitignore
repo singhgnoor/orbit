@@ -20,3 +20,8 @@ screenshots/
 # Personal agent notes stay local.
 CLAUDE.md
 .claude/
+
+# Release signing: the key and its passwords never go into git.
+keystore.properties
+*.jks
+*.keystore
