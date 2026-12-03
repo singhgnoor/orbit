@@ -50,7 +50,7 @@ class CalendarUiTest {
                     dayStart = t(4), startHour = 8, endHour = 23, hourHeight = OrbitTheme.sizes.timelineHourPlan,
                     items = listOf(
                         TimelineItem(
-                            key = "task:5", title = "2 · Portal bug", meta = null, start = t(17), end = t(18),
+                            key = "task:5", title = "2 · SA portal bug", meta = null, start = t(17), end = t(18),
                             style = if (accepted) TimelineStyle.ORBIT else TimelineStyle.SUGGESTION,
                             colour = Color(0xFF33B679), onAdd = if (accepted) null else ({ accepted = true }),
                         ),
@@ -60,14 +60,14 @@ class CalendarUiTest {
             }
         }
         rule.onNodeWithText("+ Add").assertIsDisplayed()
-        rule.onNodeWithText("2 · Portal bug").performClick()
+        rule.onNodeWithText("2 · SA portal bug").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("17:00").assertIsDisplayed()
         rule.onAllNodesWithText("+ Add").assertCountEquals(0)
     }
 
     @Test fun useFreeTimeMovesTheStartAndTheButtonLabel() {
-        val busy = BusyItem("2 · Trading bot — tune hedge()", Interval(t(14), t(16)))
+        val busy = BusyItem("2 · IMC dealer bot — tune hedge()", Interval(t(14), t(16)))
         rule.setContent {
             var offer by remember {
                 mutableStateOf(
@@ -87,7 +87,7 @@ class CalendarUiTest {
                 )
             }
         }
-        rule.onNodeWithText("Your Trading bot block is 14:00–16:00.").assertIsDisplayed()
+        rule.onNodeWithText("Your IMC dealer bot block is 14:00–16:00.").assertIsDisplayed()
         rule.onNodeWithText("Add to calendar · 14:00–15:30").assertIsDisplayed()
         rule.onNodeWithText("Use 16:00").performClick()
         rule.waitForIdle()

@@ -334,7 +334,7 @@ private fun PartsPreview() = OrbitTheme {
         SheetTitle("FROM YOUR DUMP", "Add to your calendar?")
         EventPreviewCard("CS203 quiz", "Quiz", "Tue 10 Nov · 10:00 – 11:00", "Orbit calendar · Banana · reminder 30 min before", OrbitTheme.colors.calendar.banana)
         ColourSwatchRow(CalColour.SAGE, {}, { it.name })
-        GentleNote("Your Trading bot block is 14:00–16:00.", "16:00–17:30 is free. Keeping both is fine too.", "Use 16:00", {})
+        GentleNote("Your IMC dealer bot block is 14:00–16:00.", "16:00–17:30 is free. Keeping both is fine too.", "Use 16:00", {})
         UndoSnackbar("Added to Orbit calendar", {}, {})
     }
 }

@@ -186,7 +186,7 @@ private fun NotesPreview() = OrbitTheme {
         listOf(
             NoteEntity(1, "Orbit — what it's for", "A space that takes care of the rest. Reminders, thoughts, plans.", NoteTag.IDEA, true, false, now, now),
             NoteEntity(2, "Home widget idea", "Show the ring and today's three. Tap opens Today.", NoteTag.IDEA, false, true, now.minusDays(2), now.minusDays(2)),
-            NoteEntity(3, "Trading bot — hedge notes", "Inventory skew is the real risk in round 4.", NoteTag.PROJECT, false, false, now.minusDays(3), now.minusDays(3)),
+            NoteEntity(3, "IMC bot — hedge notes", "Inventory skew is the real risk in round 4.", NoteTag.PROJECT, false, false, now.minusDays(3), now.minusDays(3)),
         ),
         now.toLocalDate(), {}, {},
     )

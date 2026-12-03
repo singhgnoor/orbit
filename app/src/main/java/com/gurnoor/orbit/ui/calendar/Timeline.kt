@@ -333,10 +333,10 @@ private fun TimelinePreview() = OrbitTheme {
     val items = listOf(
         TimelineItem("a", "MA102 · Lecture", null, t(9), t(10), TimelineStyle.BUSY, cal.blueberry),
         TimelineItem("b", "CS203 quiz", null, t(10), t(11), TimelineStyle.BUSY, cal.banana),
-        TimelineItem("c", "1 · Pitch deck", "Big 3 · via Orbit", t(11), t(12, 30), TimelineStyle.ORBIT, cal.sage),
+        TimelineItem("c", "1 · Rime.ai deck", "Big 3 · via Orbit", t(11), t(12, 30), TimelineStyle.ORBIT, cal.sage),
         TimelineItem("d", "CS203 · Lab", "Lab 2 · weekly", t(14), t(17), TimelineStyle.BUSY, cal.blueberry),
-        TimelineItem("e", "2 · Portal bug", null, t(17), t(18), TimelineStyle.SUGGESTION, cal.sage, onAdd = {}),
-        TimelineItem("f", "Club sync", null, t(18), t(19), TimelineStyle.BUSY, cal.peacock),
+        TimelineItem("e", "2 · SA portal bug", null, t(17), t(18), TimelineStyle.SUGGESTION, cal.sage, onAdd = {}),
+        TimelineItem("f", "Iota Cluster sync", null, t(18), t(19), TimelineStyle.BUSY, cal.peacock),
         TimelineItem("g", "Codeforces Round (Div. 2)", "Suggested · 2 h 15 m", t(20, 5), t(22, 20), TimelineStyle.SUGGESTION, cal.grape, onAdd = {}),
     )
     Column(Modifier.background(OrbitTheme.colors.bgCard).padding(16.dp)) {
