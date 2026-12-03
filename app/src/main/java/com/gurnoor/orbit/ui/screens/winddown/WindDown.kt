@@ -163,7 +163,7 @@ fun WindDownScreen(
 @Composable
 private fun WindDownPreview() = OrbitTheme {
     WindDownScreen(
-        WindDownUi(listOf("Submit pitch deck draft", "Fix portal login bug", null), Feeling.OKAY, "", "07:30", true),
+        WindDownUi(listOf("Submit Rime.ai deck draft", "Fix SA portal login bug", null), Feeling.OKAY, "", "07:30", true),
         { _, _ -> }, {}, {},
     )
 }
