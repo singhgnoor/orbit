@@ -16,3 +16,7 @@ local.properties
 
 # Device/Figma screenshots stay local. Ask before committing any.
 screenshots/
+
+# Personal agent notes stay local.
+CLAUDE.md
+.claude/

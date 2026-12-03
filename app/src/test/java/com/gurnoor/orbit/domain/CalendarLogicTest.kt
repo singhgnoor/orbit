@@ -90,7 +90,7 @@ class SlotSuggesterTest {
 
     @Test fun `first fit in slot order without overlap`() {
         val s = SlotSuggester.suggest(
-            listOf(SlotSuggester.Request(1, "SA portal bug"), SlotSuggester.Request(2, "Reply to mails")),
+            listOf(SlotSuggester.Request(1, "Portal bug"), SlotSuggester.Request(2, "Reply to mails")),
             seededBusy, TUE, IST, 60,
         )
         assertEquals("12:30–13:30", s.getValue(1).hm())

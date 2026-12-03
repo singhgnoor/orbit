@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="#why-its-built-this-way">Why</a> ·
   <a href="#new-in-20">New in 2.0</a> ·
   <a href="#a-day-with-orbit">A day with Orbit</a> ·
   <a href="#features">Features</a> ·
@@ -36,6 +37,25 @@ Orbit is a personal Android app: one calm place for reminders, thoughts, plans a
 | **The app adapts to you** | The day starts at 04:00, so late nights count as yesterday. Your energy decides how much you plan. |
 
 ▶ **Watch the 4-minute walkthrough (v2.0):** [`docs/Orbit-walkthrough.mp4`](docs/Orbit-walkthrough.mp4)
+
+---
+
+## Why it's built this way
+
+Most planners run on streaks, red "overdue" labels and reminders that get louder. They work by making you feel behind. I wanted to know what a productivity app looks like when it's designed **against burnout instead of for engagement**. Every decision below comes from that one rule.
+
+| Decision | Why |
+|---|---|
+| **The rule is a spec, not a vibe** | "Never make the user feel unproductive" is written as hard product rules in [`ORBIT_SPEC.md` §1](docs/ORBIT_SPEC.md). Red, a countdown, a broken streak or an "overdue" label count as **bugs**, not style choices. |
+| **Progress only goes up** | Lifetime XP, planned days and check-ins can never drop. Treats spend a separate *spendable* balance, so a bad week can't undo a good month. |
+| **Missed tasks move on quietly** | There's no overdue state. Unfinished tasks become candidates for tomorrow, so the list never turns into a pile of guilt. |
+| **Three things, sized by energy** | Light, Steady or Full gives 1, 2 + 1 optional, or 3 slots. You plan what you can actually do, not what you wish you could. |
+| **The day ends at 04:00** | `DayClock` treats *now − 4 h* as today. A late night still counts as the day you were living, and midnight doesn't cut it in half. |
+| **Two nudges, then silence** | `NudgePolicy` allows at most two notifications an evening, nothing from 22:00 to 07:30, and every nudge has a "Not tonight" that cancels the follow-up. |
+| **Nothing happens without a tap** | Calendar suggestions stay dashed until you add them. Orbit writes only to its own calendar, and a clash is a note, never a warning. |
+| **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser` and the rest have no Android dependencies and about 170 unit tests. The rules that protect you are exactly the ones that must never regress. |
+| **Small and boring on purpose** | A manual `AppContainer` instead of Hilt, `AlarmManager.setWindow` instead of the exact-alarm permission, and everything on the device. It means fewer moving parts and no permissions the app doesn't need. |
+| **One calm visual language** | Warm paper only. One powder hero per screen, at most one orange element, and never red. The colour budget is enforced through `OrbitTheme`, so screens can't drift. |
 
 ---
 
@@ -348,8 +368,7 @@ adb install -r app/build/outputs/apk/dev/app-dev.apk          # installs com.gur
 adb shell monkey -p com.gurnoor.orbit.dev -c android.intent.category.LAUNCHER 1
 ```
 
-> [!WARNING]
-> `com.gurnoor.orbit` on the phone holds **real, daily-use data**. Test only in the **dev** build (`com.gurnoor.orbit.dev`, separate data): no seeding, clearing or `pm clear` on the real app. To update the real app, run `./gradlew assembleDebug` and then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+The **dev** build has its own package and its own data, so it installs alongside the regular build (`./gradlew assembleDebug`). Sample data and the Debug panel are meant for dev.
 
 The animated splash plays only when the app is launched from the launcher (or via `monkey`), not from Android Studio's Run button.
 

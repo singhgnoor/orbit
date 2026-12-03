@@ -81,7 +81,7 @@ C3–C6 are drawn at their full scroll length. In the app they scroll inside the
   - `now` (Today only): a 1.5dp text/powder line with an 8dp dot at the left edge and a "now" label. Never orange.
 - **`TimelineEvent`** has three styles:
   - **Busy:** card-raised fill, radius sm (8), 3dp colour bar, title in Label (text/primary, 1 line, ellipsis), start time in mono 11 (text/muted) on the right; a second line (Caption, secondary) only when height ≥ 40dp.
-  - **Orbit:** the same, but with a powder-wash fill. Used for blocks Orbit created for the Big 3 ("1 · Rime.ai deck", meta "Big 3 · via Orbit").
+  - **Orbit:** the same, but with a powder-wash fill. Used for blocks Orbit created for the Big 3 ("1 · Pitch deck", meta "Big 3 · via Orbit").
   - **Suggestion:** white fill, 1dp dashed accent/powder border (dash 4, gap 3), colour bar at 55% alpha, title in text/secondary, and a "+ Add" pill (powder-wash, Label 11, text/powder) instead of the time.
 - **`AllDayStrip`** (not drawn in Figma; build it in the same language): a single row of small chips above the timeline for all-day events (card-raised pill, 8dp colour dot, Label 11). Hidden when there are none.
 - **`CalendarSheet`**: a bottom sheet, white, top radius 28, 24dp side padding, a 36×4 hairline handle, and a 28% umber scrim (text/primary at 0.28–0.32). Used by C1 and C2. Never full-screen.
@@ -320,16 +320,16 @@ No infinite animations; key every animation off a state change.
 - **Today, Mon 9 Nov:**
   - Discrete Maths · Lecture 10:00–11:00 (Blueberry);
   - CS203 · Group 14 sync 12:00–13:00 (Peacock);
-  - Orbit Big 3 block "2 · IMC dealer bot — tune hedge()" 14:00–16:00 (Sage);
+  - Orbit Big 3 block "2 · Trading bot — tune hedge()" 14:00–16:00 (Sage);
   - Call home 21:00–21:30 (Lavender);
   - now = 07:42.
 - **Tomorrow, Tue 10 Nov:**
   - MA102 · Lecture 09:00–10:00 (Blueberry);
   - CS203 quiz 10:00–11:00 (Banana, from dump);
-  - Orbit "1 · Rime.ai deck" 11:00–12:30;
+  - Orbit "1 · Pitch deck" 11:00–12:30;
   - CS203 · Lab 14:00–17:00 (Blueberry, weekly);
-  - Iota Cluster sync 18:00–19:00 (Peacock).
-  - Suggestions: "2 · SA portal bug" 17:00–18:00 and "Codeforces Round (Div. 2)" 20:05–22:20.
+  - Club sync 18:00–19:00 (Peacock).
+  - Suggestions: "2 · Portal bug" 17:00–18:00 and "Codeforces Round (Div. 2)" 20:05–22:20.
 - **Dump inbox:** "CS203 quiz tomorrow at 10" (Just now) on top of the existing items; for C2, "deep work 90 min today at 2".
 - **C6:** semester 4 Jan – 30 Apr; courses CS301, CS302 (with a 3h Tue lab), MA201, HS103, EE201 → 11 slots, matching the grid.
 

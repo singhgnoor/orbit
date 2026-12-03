@@ -45,7 +45,7 @@ data class TaskEntity(
     val createdAt: LocalDateTime,
     /** Set by rollover: the day this was planned for before it quietly moved on. */
     val carriedFrom: LocalDate? = null,
-    /** Free-form meta from the source (e.g. "Inter IIT"), shown under the title. */
+    /** Free-form meta from the source (e.g. "Hackathon"), shown under the title. */
     val context: String? = null,
     /** Sent here with "→ Tomorrow": shown first among tomorrow's candidates. */
     val suggestNext: Boolean = false,

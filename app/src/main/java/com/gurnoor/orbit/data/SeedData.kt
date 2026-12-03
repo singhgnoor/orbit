@@ -39,15 +39,15 @@ object SeedData {
 
             db.tasks().insert(TaskEntity(title = "CS203 — LUT reciprocal module", priority = 1, plannedFor = today, slot = 1, source = TaskSource.NOTION,
                 dueAt = today.atTime(17, 0), context = "Due 5 PM", createdAt = now.minusDays(2)))
-            db.tasks().insert(TaskEntity(title = "IMC dealer bot — tune hedge()", priority = 2, plannedFor = today, slot = 2,
+            db.tasks().insert(TaskEntity(title = "Trading bot — tune hedge()", priority = 2, plannedFor = today, slot = 2,
                 context = "Block 2–4 PM · Round 4", createdAt = now.minusDays(1)))
             val doneAt = today.atTime(7, 10)
             val cf = db.tasks().insert(TaskEntity(title = "Codeforces — 2 Div2 C problems", priority = 3, plannedFor = today, slot = 3,
                 status = TaskStatus.DONE, completedAt = doneAt, createdAt = now.minusDays(1)))
 
             // Plan candidates for tonight.
-            db.tasks().insert(TaskEntity(title = "Submit Rime.ai deck draft", priority = 1, source = TaskSource.NOTION, context = "Inter IIT · due Mon", createdAt = now.minusDays(3)))
-            db.tasks().insert(TaskEntity(title = "Fix SA portal login bug", priority = 2, source = TaskSource.DUMP, createdAt = now.minusDays(2)))
+            db.tasks().insert(TaskEntity(title = "Submit pitch deck draft", priority = 1, source = TaskSource.NOTION, context = "Hackathon · due Mon", createdAt = now.minusDays(3)))
+            db.tasks().insert(TaskEntity(title = "Fix portal login bug", priority = 2, source = TaskSource.DUMP, createdAt = now.minusDays(2)))
             db.tasks().insert(TaskEntity(title = "Order ESP32 + HX711", priority = 3, source = TaskSource.DUMP, createdAt = now.minusDays(1)))
 
             // XP: 1,240 lifetime. The done task's +30 is part of it.
@@ -129,7 +129,7 @@ object SeedData {
                     createdAt = now.minusDays(daysAgo), updatedAt = now.minusDays(daysAgo))
             db.notes().insert(note("Orbit — what it's for", "A space that takes care of the rest. Reminders, thoughts, plans and progress — one space, your pace.", NoteTag.IDEA, true, false, 20))
             db.notes().insert(note("Home widget idea", "Show the ring and today's three. Tap opens Today. Evening line opens Plan.", NoteTag.IDEA, false, true, 2))
-            db.notes().insert(note("IMC bot — hedge notes", "Inventory skew is the real risk in round 4. Widen quotes when skew passes 60%.", NoteTag.PROJECT, false, false, 3))
+            db.notes().insert(note("Trading bot — hedge notes", "Inventory skew is the real risk in round 4. Widen quotes when skew passes 60%.", NoteTag.PROJECT, false, false, 3))
             db.notes().insert(note("Sunday, 1 Nov", "Heavy week ahead. Keep evenings light. One thing a day is enough.", NoteTag.JOURNAL, false, false, 7))
         }
         c.settings.update { it.copy(name = it.name.ifBlank { "Gurnoor" }, onboardingDone = true, freshStartDismissed = null) }

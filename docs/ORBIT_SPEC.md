@@ -548,7 +548,7 @@ Delete the default Android Studio launcher icons, including the mipmap PNGs and 
 
 ### 7.3 Seed data (debug only)
 Recreate the Figma sample content so screenshots can be compared side by side:
-- Tasks: "CS203 — LUT reciprocal module", "IMC dealer bot — tune hedge()", "Codeforces — 2 Div2 C problems" (done).
+- Tasks: "CS203 — LUT reciprocal module", "Trading bot — tune hedge()", "Codeforces — 2 Div2 C problems" (done).
 - Habits: Codeforces, Gym, Read 20 pages, Phone down 1 AM.
 - Treats: Gaming hour 500, Favourite meal out 800.
 - The dump items and notes shown in frames 04 and 08.
