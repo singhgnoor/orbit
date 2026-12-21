@@ -37,7 +37,7 @@ import java.time.LocalTime
 class CaptureUiTest {
     @get:Rule val rule = createComposeRule()
 
-    private val sample = ParsedDump("CS203 quiz", EventKind.MARKER, LocalDate.of(2026, 11, 10), LocalTime.of(10, 0), 60, false, ColorKind.EXAM, Confidence.HIGH)
+    private val sample = ParsedDump("CS101 quiz", EventKind.MARKER, LocalDate.of(2026, 11, 10), LocalTime.of(10, 0), 60, false, ColorKind.EXAM, Confidence.HIGH)
 
     /** Hosts the sheet on the real machine; records saves. */
     private class Host(mode: CaptureMode) {
@@ -61,9 +61,9 @@ class CaptureUiTest {
     @Test fun sampleSentenceThenSavedShowsTextAndVoiceMeta() {
         val h = Host(CaptureMode.VOICE)
         show(h)
-        h.send(Event.Partial("CS203 quiz tomorrow at 10"))
+        h.send(Event.Partial("CS101 quiz tomorrow at 10"))
         rule.onNodeWithTag("qc-transcript").assertIsDisplayed()
-        h.send(Event.Final("CS203 quiz tomorrow at 10 — revise the LUT slides before"))
+        h.send(Event.Final("CS101 quiz tomorrow at 10 — revise the lab slides before"))
         rule.onNodeWithTag("qc-saved-text").assertIsDisplayed()
         rule.onNodeWithText("Just now · voice").assertIsDisplayed()
         assertEquals(1, h.saves.size)
@@ -98,7 +98,7 @@ class CaptureUiTest {
 
     @Test fun lockedShowsLaterNoteAndWriteOnlyLineButNoChip() {
         val h = Host(CaptureMode.VOICE)
-        h.session = h.session.copy(state = State.Saved("CS203 quiz tomorrow at 10", true, CalendarOffer.Later(sample)))
+        h.session = h.session.copy(state = State.Saved("CS101 quiz tomorrow at 10", true, CalendarOffer.Later(sample)))
         show(h, locked = true)
         rule.onNodeWithTag("qc-later").assertIsDisplayed()
         rule.onNodeWithTag("qc-locked-line").assertIsDisplayed()
@@ -108,7 +108,7 @@ class CaptureUiTest {
 
     @Test fun chipAddedShowsOnYourCalendar() {
         val h = Host(CaptureMode.VOICE)
-        h.session = h.session.copy(state = State.Saved("CS203 quiz tomorrow at 10", true, CalendarOffer.Chip(sample, CalColour.BANANA)))
+        h.session = h.session.copy(state = State.Saved("CS101 quiz tomorrow at 10", true, CalendarOffer.Chip(sample, CalColour.BANANA)))
         var chip by mutableStateOf(ChipState())
         rule.setContent { OrbitTheme { CaptureScreen(h.session.state, false, true, 0f, chip, closing = false, onExited = {}, actions = h.actions) } }
         rule.onNodeWithTag("qc-chip-add").assertIsDisplayed()

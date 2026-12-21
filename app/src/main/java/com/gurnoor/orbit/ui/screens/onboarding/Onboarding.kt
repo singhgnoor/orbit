@@ -40,7 +40,7 @@ import com.gurnoor.orbit.ui.theme.OrbitTheme
  * system permission prompt (Android 13+ needs POST_NOTIFICATIONS at runtime).
  */
 @Composable
-fun OnboardingScreen(onFinish: (name: String) -> Unit) {
+fun OnboardingScreen(onFinish: (name: String) -> Unit, onRestore: (() -> Unit)? = null) {
     var name by rememberSaveable { mutableStateOf("") }
     // The system dialog only appears after the user chose "Allow" here.
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onFinish(name) }
@@ -55,6 +55,7 @@ fun OnboardingScreen(onFinish: (name: String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             CalmLink(stringResource(R.string.onboard_skip), onClick = { onFinish(name) }, modifier = Modifier.fillMaxWidth())
+            if (onRestore != null) CalmLink(stringResource(R.string.onboard_restore), onClick = onRestore, modifier = Modifier.fillMaxWidth())
         },
     ) {
         item(key = "mark") {
@@ -94,4 +95,4 @@ fun OnboardingScreen(onFinish: (name: String) -> Unit) {
 
 @Preview(widthDp = 412, heightDp = 917, showBackground = true)
 @Composable
-private fun OnboardingPreview() = OrbitTheme { OnboardingScreen {} }
+private fun OnboardingPreview() = OrbitTheme { OnboardingScreen(onFinish = {}) }

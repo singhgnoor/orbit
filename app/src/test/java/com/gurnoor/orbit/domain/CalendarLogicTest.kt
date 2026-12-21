@@ -90,7 +90,7 @@ class SlotSuggesterTest {
 
     @Test fun `first fit in slot order without overlap`() {
         val s = SlotSuggester.suggest(
-            listOf(SlotSuggester.Request(1, "SA portal bug"), SlotSuggester.Request(2, "Reply to mails")),
+            listOf(SlotSuggester.Request(1, "Reply to Sam"), SlotSuggester.Request(2, "Reply to mails")),
             seededBusy, TUE, IST, 60,
         )
         assertEquals("12:30–13:30", s.getValue(1).hm())
@@ -125,9 +125,9 @@ class OverlapAdvisorTest {
     private val window = FreeGapFinder.window(TUE, LocalTime.of(8, 0), LocalTime.of(23, 0), IST)
 
     @Test fun `nearest fitting gap after the clash`() {
-        val busy = listOf(BusyItem("CS203", iv("14:00", "15:30")), BusyItem("Sync", iv("18:00", "19:00")))
+        val busy = listOf(BusyItem("CS101", iv("14:00", "15:30")), BusyItem("Sync", iv("18:00", "19:00")))
         val n = OverlapAdvisor.advise(iv("14:00", "15:30"), busy, window, isMarker = false) as OverlapAdvisor.Note.Clash
-        assertEquals("CS203", n.with.title)
+        assertEquals("CS101", n.with.title)
         assertEquals("15:30–17:00", n.alternative!!.hm())
     }
 
@@ -144,7 +144,7 @@ class OverlapAdvisorTest {
     }
 
     @Test fun `exam in class wording`() {
-        val busy = listOf(BusyItem("MA102 · Lecture", iv("09:00", "10:00"), isClass = true))
+        val busy = listOf(BusyItem("MA101 · Lecture", iv("09:00", "10:00"), isClass = true))
         val n = OverlapAdvisor.advise(iv("09:00", "09:30"), busy, window, isMarker = true)
         assertTrue(n is OverlapAdvisor.Note.DuringClass)
     }

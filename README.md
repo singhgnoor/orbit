@@ -67,7 +67,7 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | | |
 |---|---|
 | 📅 **Your day, on a timeline** | Today and Plan tomorrow show your calendar, with the free gaps labelled. |
-| ✍️ **Dump → calendar** | Write "CS203 quiz tomorrow at 10" and Orbit offers to put it on your Google Calendar. |
+| ✍️ **Dump → calendar** | Write "CS101 quiz tomorrow at 10" and Orbit offers to put it on your Google Calendar. |
 | ⏱️ **Times for your three** | Each planned task can get a suggested free slot, added with one tap. |
 | ⚡ **Quick capture** | A home-screen widget and a lock-screen Quick Settings tile. Tap, talk, done. |
 | 🏁 **Contests + timetable** | Upcoming Codeforces rounds as suggestions, and your semester's classes in one go. |
@@ -118,7 +118,7 @@ Two small rituals hold the day together: **close the day** (about 30 seconds) an
 **Today tab** and **Plan tab** · *new in 2.0*
 
 - A calm timeline of your calendars: busy blocks, a soft **now** line on Today, and free gaps labelled ("1 h free", "5 h free — nothing asked of it").
-- A one-line summary up top: *"Next: Discrete Maths at 10:00"* on Today, *"About 2 h 30 m free between classes"* in Plan.
+- A one-line summary up top: *"Next: MA101 at 10:00"* on Today, *"About 2 h 30 m free between classes"* in Plan.
 - Blocks Orbit made for your three are powder; **dashed blocks are suggestions** with a **+ Add** pill.
 - **Calendar →** opens Google Calendar at that day. Past events just fade. Nothing is ever "missed" or "late".
 

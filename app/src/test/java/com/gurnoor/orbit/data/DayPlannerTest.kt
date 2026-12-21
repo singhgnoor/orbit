@@ -33,9 +33,9 @@ class DayPlannerTest {
     private val seeded = DayView(
         tue,
         listOf(
-            ev(1, "MA102 · Lecture", 9, 0, 10, 0), ev(2, "CS203 quiz", 10, 0, 11, 0),
-            ev(3, "1 · Rime.ai deck", 11, 0, 12, 30, ledger(3, "task:7")),
-            ev(4, "CS203 · Lab", 14, 0, 17, 0), ev(5, "Iota Cluster sync", 18, 0, 19, 0),
+            ev(1, "MA101 · Lecture", 9, 0, 10, 0), ev(2, "CS101 quiz", 10, 0, 11, 0),
+            ev(3, "1 · Draft project report", 11, 0, 12, 30, ledger(3, "task:7")),
+            ev(4, "CS101 · Lab", 14, 0, 17, 0), ev(5, "Robotics club sync", 18, 0, 19, 0),
         ),
         emptyList(),
     )
@@ -44,14 +44,14 @@ class DayPlannerTest {
         DayPlanner.plan(view, dayStart, slots, contests, emptySet(), true, setOf(Division.DIV2), 60, t(20, 4).minusDays(1).toInstant(), zone, false)
 
     @Test fun `big 3 time comes from the ledger, so a move in Google is followed`() {
-        val slots = listOf(Big3Slot(0, 7, "Rime.ai deck"), Big3Slot(1, 8, "SA portal bug"))
+        val slots = listOf(Big3Slot(0, 7, "Draft project report"), Big3Slot(1, 8, "Reply to Sam"))
         val p = plan(slots = slots)
         assertEquals(t(11), p.big3Times[0]!!.start)
         assertEquals(t(12, 30), p.big3Suggestions[1]!!.start)
         assertNull(p.big3Suggestions[0])
 
         // Moved to 15:00 in Google: the reader returns it at the new time; the slot follows.
-        val moved = seeded.copy(timed = seeded.timed.map { if (it.event.eventId == 3L) ev(3, "1 · Rime.ai deck", 19, 0, 20, 30, ledger(3, "task:7")) else it })
+        val moved = seeded.copy(timed = seeded.timed.map { if (it.event.eventId == 3L) ev(3, "1 · Draft project report", 19, 0, 20, 30, ledger(3, "task:7")) else it })
         assertEquals(t(19), plan(view = moved, slots = slots).big3Times[0]!!.start)
     }
 

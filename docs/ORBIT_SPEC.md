@@ -60,7 +60,7 @@ Hard product rules. Treat any violation as a bug:
   - no guilt copy ("don't let them down", "save your streak");
   - no unread badges;
   - no confetti.
-- **Every nudge offers an easy out** ("Not tonight"). There are at most **two notifications per evening**, with quiet hours from **22:00 to 07:30**.
+- **Every nudge offers an easy out** ("Not tonight"). There are at most **two notifications per evening**, with quiet hours from **22:00 to 07:30**. *(Orbit 3: the two-per-evening cap covers plan nudges only; phone check-ins follow ORBIT_3_SPEC §8.5.)*
 - **The app adapts to my life.** The day boundary is 04:00 (late nights count as the previous day). Energy sets how much I plan. All times can be changed in Settings.
 - **Copy voice:** warm, short, plain. Use the exact copy from the Figma frames. When writing new copy, match that tone.
 
@@ -256,7 +256,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 ## 5. Screens (build to match the Figma frames exactly; behaviour below)
 
 ### 01 · Today (`4:2`)
-- **Header:** a Label/caps date ("SUN · 8 NOV") and "Morning/Afternoon/Evening, Gurnoor" in Title/lg. The level badge on the right is a powder-wash circle showing "Lv7" in Fraunces; tapping it opens **Settings**.
+- **Header:** a Label/caps date ("SUN · 8 NOV") and "Morning/Afternoon/Evening, Singh" in Title/lg. The level badge on the right is a powder-wash circle showing "Lv7" in Fraunces; tapping it opens **Settings**.
 - **Hero (the one powder block):**
   - OrbitRing showing today's plan progress (done / planned count).
   - "N planned days" (lifetime count, never resets) with a flame icon.
@@ -281,6 +281,8 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 - Below that: "Already on your calendar", "From your head · N thoughts" (dump items as TaskRows), and the caption "Your N planned days are still N. Nothing resets."
 
 ### 02 · Plan tomorrow (`4:120`) — the core ritual
+> **Orbit 3:** Plan tomorrow and the wind-down reflection are replaced by the one evening flow (ORBIT_3_SPEC Part D, §7).
+
 - **Full screen with no nav bar.** System back returns to the previous screen. It opens from the nav "Plan" tab, from the 20:00 notification, or from the widget.
 - **Header:** a moon icon tile, "EVENING · ABOUT A MINUTE", and "Plan tomorrow".
 - **Energy check-in card:** "How much energy for tomorrow?" with chips **Light / Steady / Full** (default: last choice). The caption changes per choice. `PlanSizing`:
@@ -298,6 +300,8 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
 - **On Set tomorrow:** save the `DayPlan` for tomorrow, award 50 XP once per day, cancel the 21:30 follow-up, schedule the 07:30 brief, and go to screen 09.
 
 ### 09 · Evening wind-down (`26:502`)
+> **Orbit 3:** the wind-down no longer asks how today felt; that moved to step 1 of the evening flow (ORBIT_3_SPEC §7).
+
 - "EVENING · ALL SET" / "Tomorrow is set. You can stop now."
 - **Hero:** "TOMORROW'S THREE", a numbered list; empty slots read "Left open — room to breathe".
 - **Reflection card:**
@@ -343,6 +347,7 @@ One theme only: **Warm paper** (light, off-white). There is no dark mode and no 
   - Expanded item: text, time and tag, plus three actions: **→ Tomorrow** (becomes a Plan candidate), **→ Task** (unscheduled task), **→ Note** (moves to Notes).
   - Collapsed items: text and meta only.
 - A small link at the top right or bottom: "Kept notes · N →", which opens screen 08.
+- *(Orbit 3: the drawer adds **Phone** after Kept notes; Commitments and Decisions follow in 3.1.)*
 - Quick capture from the home screen widget, the Quick Settings tile and app shortcuts — see QUICK_CAPTURE_SPEC.
 
 ### 08 · Notes (`26:421`) — under the Dump tab
@@ -536,7 +541,7 @@ Delete the default Android Studio launcher icons, including the mipmap PNGs and 
 - **Planned days:** the count of `DayPlan.setAt != null`. It never decreases.
 - **`PlanSizing`:** Light → 1, Steady → 2 + 1 optional, Full → 3.
 - **XP awards:**
-  - Big 3 task done +30, any other task +10;
+  - ~~Big 3 task done +30, any other task +10;~~ **Orbit 3:** by size, whatever the slot: Quick +10, Medium +20, Deep +40 (ORBIT_3_SPEC §4.4). Awards already earned never change;
   - plan set +50 (once per day);
   - habit check-in +15;
   - reflection +10;
@@ -548,7 +553,7 @@ Delete the default Android Studio launcher icons, including the mipmap PNGs and 
 
 ### 7.3 Seed data (debug only)
 Recreate the Figma sample content so screenshots can be compared side by side:
-- Tasks: "CS203 — LUT reciprocal module", "IMC dealer bot — tune hedge()", "Codeforces — 2 Div2 C problems" (done).
+- Tasks: "Read chapter 4", "Fix login page", "Codeforces — 2 Div2 C problems" (done).
 - Habits: Codeforces, Gym, Read 20 pages, Phone down 1 AM.
 - Treats: Gaming hour 500, Favourite meal out 800.
 - The dump items and notes shown in frames 04 and 08.
@@ -584,8 +589,8 @@ Release builds start empty.
 - Streaks, freeze tokens, penalties, negative XP, countdown timers, "overdue", "at risk", red, unread badges, confetti.
 - More than one orange element or more than one powder hero per screen.
 - Borders on cards (except selected state).
-- More than two notifications per evening, or anything during quiet hours.
-- Exact-alarm permission, foreground services, full-screen intents.
+- More than two notifications per evening, or anything during quiet hours. *(Orbit 3: this covers plan nudges; phone check-ins follow ORBIT_3_SPEC §8.5, including one silent check-in a night.)*
+- Exact-alarm permission, foreground services, full-screen intents. *(Orbit 3: exact alarms are allowed for the phone check-in only. Still no foreground services.)*
 - A lock-screen route to anything except adding a thought.
 - Blocking dialogs for permissions without a calm explanation first.
 

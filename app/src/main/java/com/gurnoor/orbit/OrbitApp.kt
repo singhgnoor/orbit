@@ -11,6 +11,8 @@ class OrbitApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // A restore stages its databases; swap them in before anything opens them.
+        com.gurnoor.orbit.backup.BackupManager.applyPendingRestore(this)
         container = AppContainer(this)
         AppStartup.run(this, container)
     }

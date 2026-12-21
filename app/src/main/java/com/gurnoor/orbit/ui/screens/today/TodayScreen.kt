@@ -406,8 +406,8 @@ private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions, day: PlannedDay?) 
 private val previewNow = LocalDateTime.of(2026, 11, 8, 7, 42)
 
 private fun sampleTasks() = listOf(
-    TaskEntity(1, "CS203 — LUT reciprocal module", priority = 1, slot = 1, source = TaskSource.NOTION, context = "Due 5 PM", plannedFor = previewNow.toLocalDate(), createdAt = previewNow),
-    TaskEntity(2, "IMC dealer bot — tune hedge()", priority = 2, slot = 2, context = "Block 2–4 PM · Round 4", plannedFor = previewNow.toLocalDate(), createdAt = previewNow),
+    TaskEntity(1, "Read chapter 4", priority = 1, slot = 1, source = TaskSource.NOTION, context = "Due 5 PM", plannedFor = previewNow.toLocalDate(), createdAt = previewNow),
+    TaskEntity(2, "Fix login page", priority = 2, slot = 2, context = "Block 2–4 PM", plannedFor = previewNow.toLocalDate(), createdAt = previewNow),
     TaskEntity(3, "Codeforces — 2 Div2 C problems", priority = 3, slot = 3, status = TaskStatus.DONE, completedAt = previewNow.withHour(7).withMinute(10), plannedFor = previewNow.toLocalDate(), createdAt = previewNow),
 )
 
@@ -416,11 +416,11 @@ private fun sampleTasks() = listOf(
 private fun TodayPreview() = OrbitTheme {
     TodayScreen(
         TodayUi(
-            loaded = true, today = previewNow.toLocalDate(), now = previewNow, name = "Gurnoor", lifetimeXp = 1240, plannedDays = 23,
+            loaded = true, today = previewNow.toLocalDate(), now = previewNow, name = "Singh", lifetimeXp = 1240, plannedDays = 23,
             plan = DayPlanEntity(previewNow.toLocalDate(), Energy.FULL, setAt = previewNow.minusHours(10)),
             tasks = sampleTasks(),
             drop = DropEventEntity(previewNow.toLocalDate(), DropKind.XP, xp = 40),
-            events = listOf(EventLine("10:00", "Discrete Maths lecture", "L3 · 1h"), EventLine("14:00", "Deep work: IMC bot", "Focus block · 2h")),
+            events = listOf(EventLine("10:00", "MA101 lecture", "L3 · 1h"), EventLine("14:00", "Deep work: login page", "Focus block · 2h")),
         ),
         TodayActions(),
     )
@@ -431,12 +431,12 @@ private fun TodayPreview() = OrbitTheme {
 private fun FreshPreview() = OrbitTheme {
     TodayScreen(
         TodayUi(
-            loaded = true, today = LocalDate.of(2026, 11, 9), now = previewNow.plusDays(1).withHour(9), name = "Gurnoor", lifetimeXp = 1240, plannedDays = 23,
+            loaded = true, today = LocalDate.of(2026, 11, 9), now = previewNow.plusDays(1).withHour(9), name = "Singh", lifetimeXp = 1240, plannedDays = 23,
             inbox = listOf(
                 DumpItemEntity(1, "Ask bhaiya about the approval chain", DumpTag.TODO, previewNow),
                 DumpItemEntity(2, "Check when quant applications open", DumpTag.TODO, previewNow.minusDays(1)),
             ),
-            events = listOf(EventLine("10:00", "Discrete Maths lecture", "L3 · 1h"), EventLine("14:00", "Deep work: IMC bot", "Focus block · 2h")),
+            events = listOf(EventLine("10:00", "MA101 lecture", "L3 · 1h"), EventLine("14:00", "Deep work: login page", "Focus block · 2h")),
         ),
         TodayActions(),
     )

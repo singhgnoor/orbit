@@ -78,6 +78,7 @@ fun settingsIntegrations(container: AppContainer, onCalendar: () -> Unit = {}): 
     // Calendar addendum: one row into Settings → Calendar (C5), or one calm line when it's off.
     item(key = "calendar") { com.gurnoor.orbit.ui.calendar.CalendarSettingsEntry(container, onCalendar) }
     item(key = "notion") { NotionSettings(container) }
+    item(key = "backup") { com.gurnoor.orbit.backup.BackupSettings(container) }
 }
 
 @Composable

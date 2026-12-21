@@ -136,7 +136,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
         val CALENDARS = listOf(
             CalendarSource(ORBIT_ID, "Orbit", "you@gmail.com", "com.google", 0xFF33B679.toInt(), 700, true),
             CalendarSource(PERSONAL_ID, "you@gmail.com", "you@gmail.com", "com.google", 0xFF7986CB.toInt(), 700, true),
-            CalendarSource(UNI_ID, "University", "you@college.edu", "com.google", 0xFF3F51B5.toInt(), 700, true),
+            CalendarSource(UNI_ID, "University", "you@college.example.com", "com.google", 0xFF3F51B5.toInt(), 700, true),
             CalendarSource(HOLIDAYS_ID, "Holidays in India", "you@gmail.com", "com.google", 0xFF0B8043.toInt(), 200, true),
         )
 

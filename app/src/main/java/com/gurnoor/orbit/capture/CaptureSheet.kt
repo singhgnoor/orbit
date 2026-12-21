@@ -467,21 +467,21 @@ private fun BlockedContent(reason: BlockedReason, a: CaptureActions) {
 
 // ---------- Previews ----------
 
-private val sample = ParsedDump("CS203 quiz", EventKind.MARKER, LocalDate.of(2026, 11, 10), LocalTime.of(10, 0), 60, false, ColorKind.EXAM, Confidence.HIGH)
+private val sample = ParsedDump("CS101 quiz", EventKind.MARKER, LocalDate.of(2026, 11, 10), LocalTime.of(10, 0), 60, false, ColorKind.EXAM, Confidence.HIGH)
 
 @Preview(heightDp = 760) @Composable
 private fun ListeningPreview() = OrbitTheme {
-    CaptureScreen(State.Listening(partial = "CS203 quiz tomorrow at 10 — revise the LUT slides before"), false, true, 4f, ChipState(), false, onExited = {}, actions = CaptureActions())
+    CaptureScreen(State.Listening(partial = "CS101 quiz tomorrow at 10 — revise the lab slides before"), false, true, 4f, ChipState(), false, onExited = {}, actions = CaptureActions())
 }
 
 @Preview(heightDp = 760) @Composable
 private fun SavedPreview() = OrbitTheme {
-    CaptureScreen(State.Saved("CS203 quiz tomorrow at 10 — revise the LUT slides before", true, CalendarOffer.Chip(sample, CalColour.BANANA)), false, true, 0f, ChipState(), false, onExited = {}, actions = CaptureActions())
+    CaptureScreen(State.Saved("CS101 quiz tomorrow at 10 — revise the lab slides before", true, CalendarOffer.Chip(sample, CalColour.BANANA)), false, true, 0f, ChipState(), false, onExited = {}, actions = CaptureActions())
 }
 
 @Preview(heightDp = 760) @Composable
 private fun LockedPreview() = OrbitTheme {
-    CaptureScreen(State.Saved("CS203 quiz tomorrow at 10 — revise the LUT slides before", true, CalendarOffer.Later(sample)), true, true, 0f, ChipState(), false, onExited = {}, actions = CaptureActions())
+    CaptureScreen(State.Saved("CS101 quiz tomorrow at 10 — revise the lab slides before", true, CalendarOffer.Later(sample)), true, true, 0f, ChipState(), false, onExited = {}, actions = CaptureActions())
 }
 
 @Preview(heightDp = 760) @Composable

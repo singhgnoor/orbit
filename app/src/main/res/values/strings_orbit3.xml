@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- V0 · Local encrypted backup (ORBIT_3_SPEC §3.3) -->
+    <string name="backup_header">Backup</string>
+    <string name="backup_set_up">Set up a local backup</string>
+    <string name="backup_set_up_caption">Encrypted, on this phone only. Weekly while charging.</string>
+    <string name="backup_last">Last backup · %1$s</string>
+    <string name="backup_last_none">No backup yet</string>
+    <string name="backup_caption">Lives only on this phone. Copy it to your laptop now and then, in case the phone is lost.</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_working">Backing up…</string>
+    <string name="backup_done">Backed up and checked.</string>
+    <string name="backup_failed">That backup didn\'t finish. Your data is fine; try again in a moment.</string>
+    <string name="backup_folder_gone">Orbit can\'t reach the backup folder any more. Pick it again.</string>
+    <string name="backup_restore">Restore from a backup</string>
+    <string name="backup_change_folder">Change folder</string>
+    <string name="backup_folder_caption">%1$s</string>
+    <string name="backup_today">today</string>
+    <string name="backup_yesterday">yesterday</string>
+
+    <string name="backup_setup_kicker">LOCAL BACKUP</string>
+    <string name="backup_setup_title">A copy that stays on your phone</string>
+    <string name="backup_setup_body">Orbit saves an encrypted copy of your tasks, logs and settings to a folder you pick, once a week while charging. Nothing goes to the cloud.</string>
+    <string name="backup_pass_hint">Passphrase</string>
+    <string name="backup_pass_again">Same passphrase again</string>
+    <string name="backup_pass_short">At least 8 characters.</string>
+    <string name="backup_pass_mismatch">The two don\'t match yet.</string>
+    <string name="backup_pass_warning">If you forget this passphrase, nobody can open the backup, including Orbit.</string>
+    <string name="backup_pick_folder">Choose a folder</string>
+    <string name="backup_folder_tip">Documents/Orbit works well.</string>
+    <string name="backup_cloud_refused">That folder syncs somewhere else. Pick one on this phone, like Documents/Orbit.</string>
+    <string name="backup_deriving">Locking it with your passphrase…</string>
+
+    <string name="restore_kicker">RESTORE</string>
+    <string name="restore_title">Bring back a backup</string>
+    <string name="restore_pick">Choose a backup file</string>
+    <string name="restore_from_folder">From your backup folder</string>
+    <string name="restore_pass_body">Type the passphrase you set for this backup.</string>
+    <string name="restore_open">Open it</string>
+    <string name="restore_opening">Opening…</string>
+    <string name="restore_wrong">This passphrase doesn\'t open this backup.</string>
+    <string name="restore_damaged">This file is damaged or incomplete, so Orbit left everything as it was.</string>
+    <string name="restore_not_backup">That isn\'t an Orbit backup.</string>
+    <string name="restore_ready">Backup from %1$s is ready.</string>
+    <string name="restore_ready_undated">The backup is ready.</string>
+    <string name="restore_replace_q">Orbit already holds data on this phone. It will save an encrypted safety copy first, then replace it with this backup.</string>
+    <string name="restore_confirm">Restore it</string>
+    <string name="restore_confirm_fresh">Restore and restart</string>
+    <string name="restore_safety_failed">Orbit couldn\'t save a safety copy, so nothing was changed.</string>
+    <string name="restore_restarting">Restoring… Orbit will restart.</string>
+    <string name="onboard_restore">Restore from a backup</string>
+    <string name="restore_not_now">Not now</string>
+</resources>

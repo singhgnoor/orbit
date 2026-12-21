@@ -31,10 +31,10 @@ class DumpParserTest {
 
     private val table = listOf(
         // Every example on the spec board.
-        Case("CS203 quiz tomorrow at 10", EventKind.MARKER, tue, "10:00", 60, color = ColorKind.EXAM, title = "CS203 quiz"),
+        Case("CS101 quiz tomorrow at 10", EventKind.MARKER, tue, "10:00", 60, color = ColorKind.EXAM, title = "CS101 quiz"),
         Case("deep work 90 min today at 2", EventKind.BLOCK, mon, "14:00", 90, color = ColorKind.FOCUS, title = "Deep work"),
         Case("call home sunday 9pm", EventKind.BLOCK, LocalDate.of(2026, 11, 15), "21:00", 60, color = ColorKind.PERSONAL, title = "Call home"),
-        Case("submit CS203 report by Friday", EventKind.DEADLINE, LocalDate.of(2026, 11, 13), null, null, color = ColorKind.DEADLINE, title = "Submit CS203 report"),
+        Case("submit CS101 report by Friday", EventKind.DEADLINE, LocalDate.of(2026, 11, 13), null, null, color = ColorKind.DEADLINE, title = "Submit CS101 report"),
         Case("codeforces round tue 8:05pm", EventKind.MARKER, tue, "20:05", 60, color = ColorKind.CONTEST, title = "Codeforces round"),
         Case("midsem on 14 nov", EventKind.MARKER, LocalDate.of(2026, 11, 14), null, null, allDay = true, color = ColorKind.EXAM, title = "Midsem"),
         Case("gym tonight", EventKind.BLOCK, mon, "21:00", 60, color = ColorKind.PERSONAL, title = "Gym"),
@@ -98,7 +98,7 @@ class DumpParserTest {
 
     @Test fun `no date or time is null`() {
         assertNull(p("buy milk"))
-        assertNull(p("CS203 report draft"))
+        assertNull(p("CS101 report draft"))
         assertNull(p("deep work 90 min"))
         assertNull(p("read 2026 roadmap"))
         assertNull(p("monthly budget"))
@@ -133,7 +133,7 @@ class DumpParserTest {
     }
 
     @Test fun `word boundaries keep codes and words intact`() {
-        assertNull(p("CS203 money month"))
+        assertNull(p("CS101 money month"))
         val r = p("CS2030 quiz tomorrow")!!
         assertEquals(true, r.allDay)
         assertEquals("CS2030 quiz", r.title)

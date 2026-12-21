@@ -204,14 +204,14 @@ class FakeSpeechSource(private val script: String) : SpeechSource {
     fun steps(): List<Pair<Long, SpeechEvent>> = when (script) {
         NOTHING -> listOf(150L to SpeechEvent.Ready, 2_500L to SpeechEvent.Error(SpeechFailure.NO_MATCH))
         NETWORK -> listOf(
-            150L to SpeechEvent.Ready, 700L to SpeechEvent.Partial("CS203 quiz tomorrow"),
+            150L to SpeechEvent.Ready, 700L to SpeechEvent.Partial("CS101 quiz tomorrow"),
             1_400L to SpeechEvent.Error(SpeechFailure.NETWORK),
         )
         else -> listOf(
             150L to SpeechEvent.Ready,
-            600L to SpeechEvent.Partial("CS203 quiz"),
-            1_100L to SpeechEvent.Partial("CS203 quiz tomorrow at 10"),
-            1_700L to SpeechEvent.Partial("CS203 quiz tomorrow at 10 — revise the LUT"),
+            600L to SpeechEvent.Partial("CS101 quiz"),
+            1_100L to SpeechEvent.Partial("CS101 quiz tomorrow at 10"),
+            1_700L to SpeechEvent.Partial("CS101 quiz tomorrow at 10 — revise the lab"),
             2_200L to SpeechEvent.Partial(SAMPLE_TEXT),
             3_700L to SpeechEvent.Final(SAMPLE_TEXT),
         )
@@ -221,6 +221,6 @@ class FakeSpeechSource(private val script: String) : SpeechSource {
         const val SAMPLE = "SAMPLE"
         const val NOTHING = "NOTHING"
         const val NETWORK = "NETWORK"
-        const val SAMPLE_TEXT = "CS203 quiz tomorrow at 10 — revise the LUT slides before"
+        const val SAMPLE_TEXT = "CS101 quiz tomorrow at 10 — revise the lab slides before"
     }
 }

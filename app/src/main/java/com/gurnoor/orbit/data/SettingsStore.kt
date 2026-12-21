@@ -121,6 +121,10 @@ data class NudgeLog(
 )
 
 class SettingsStore(private val context: Context) {
+    companion object {
+        /** Never written into a backup, and kept as they are on restore. */
+        val NOT_BACKED_UP = setOf("notion_token")
+    }
 
     private object K {
         val name = stringPreferencesKey("name")
@@ -318,6 +322,61 @@ class SettingsStore(private val context: Context) {
             p[K.tilePrompt] = s.tileAddPromptShown
             val fs = s.debugFakeSpeech
             if (fs == null) p.remove(K.fakeSpeech) else p[K.fakeSpeech] = fs
+        }
+    }
+
+    /**
+     * Every preference as JSON for the local backup (ORBIT_3_SPEC §3.3), without the Notion token.
+     * Shape: {"key": {"t": "s|i|l|b|f|d|ss", "v": value}}.
+     */
+    suspend fun exportForBackup(): String {
+        val prefs = context.dataStore.data.first().asMap()
+        val obj = kotlinx.serialization.json.buildJsonObject {
+            for ((k, v) in prefs) {
+                if (k.name in NOT_BACKED_UP) continue
+                val (t, jv) = when (v) {
+                    is String -> "s" to kotlinx.serialization.json.JsonPrimitive(v)
+                    is Int -> "i" to kotlinx.serialization.json.JsonPrimitive(v)
+                    is Long -> "l" to kotlinx.serialization.json.JsonPrimitive(v)
+                    is Boolean -> "b" to kotlinx.serialization.json.JsonPrimitive(v)
+                    is Float -> "f" to kotlinx.serialization.json.JsonPrimitive(v)
+                    is Double -> "d" to kotlinx.serialization.json.JsonPrimitive(v)
+                    is Set<*> -> "ss" to kotlinx.serialization.json.JsonArray(v.map { kotlinx.serialization.json.JsonPrimitive(it.toString()) })
+                    else -> continue
+                }
+                put(k.name, kotlinx.serialization.json.buildJsonObject { put("t", kotlinx.serialization.json.JsonPrimitive(t)); put("v", jv) })
+            }
+        }
+        return obj.toString()
+    }
+
+    /** Replaces every preference with the backup's, keeping this phone's Notion token. */
+    suspend fun importFromBackup(json: String) {
+        val obj = kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+        context.dataStore.edit { p ->
+            val keep = p.asMap().filterKeys { it.name in NOT_BACKED_UP }
+            p.clear()
+            @Suppress("UNCHECKED_CAST")
+            for ((k, v) in keep) p[k as Preferences.Key<Any>] = v
+            for ((name, el) in obj) {
+                if (name in NOT_BACKED_UP) continue
+                val e = el as? kotlinx.serialization.json.JsonObject ?: continue
+                val t = (e["t"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: continue
+                val v = e["v"] ?: continue
+                runCatching {
+                    val prim = v as? kotlinx.serialization.json.JsonPrimitive
+                    when (t) {
+                        "s" -> p[stringPreferencesKey(name)] = prim!!.content
+                        "i" -> p[intPreferencesKey(name)] = prim!!.content.toInt()
+                        "l" -> p[longPreferencesKey(name)] = prim!!.content.toLong()
+                        "b" -> p[booleanPreferencesKey(name)] = prim!!.content.toBooleanStrict()
+                        "f" -> p[androidx.datastore.preferences.core.floatPreferencesKey(name)] = prim!!.content.toFloat()
+                        "d" -> p[androidx.datastore.preferences.core.doublePreferencesKey(name)] = prim!!.content.toDouble()
+                        "ss" -> p[stringSetPreferencesKey(name)] =
+                            (v as kotlinx.serialization.json.JsonArray).map { (it as kotlinx.serialization.json.JsonPrimitive).content }.toSet()
+                    }
+                }
+            }
         }
     }
 

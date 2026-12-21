@@ -10,7 +10,7 @@ import java.time.LocalTime
  * docs/notes/h-dump-parser.md). Returns null when there is neither a date nor a time.
  *
  * Every rule claims a span of the text when it matches; later rules can't reuse claimed
- * characters, so "CS203" never becomes a time and "14 nov" never becomes 14:00.
+ * characters, so "CS101" never becomes a time and "14 nov" never becomes 14:00.
  */
 object DumpParser {
 

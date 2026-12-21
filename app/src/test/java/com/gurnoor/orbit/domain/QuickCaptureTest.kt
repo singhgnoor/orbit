@@ -41,8 +41,8 @@ class CaptureMachineTest {
     }
 
     @Test fun partialThenFinalSavesOnce() {
-        val r = voice().send(Event.Partial("CS203 quiz"), Event.Final("CS203 quiz tomorrow at 10"))
-        assertEquals(listOf(Effect.Save("CS203 quiz tomorrow at 10", true)), r.saves)
+        val r = voice().send(Event.Partial("CS101 quiz"), Event.Final("CS101 quiz tomorrow at 10"))
+        assertEquals(listOf(Effect.Save("CS101 quiz tomorrow at 10", true)), r.saves)
         assertTrue(r.state is State.Saved)
         assertTrue(Effect.ScheduleAutoClose in r.effects)
     }
@@ -87,8 +87,8 @@ class CaptureMachineTest {
     }
 
     @Test fun typeInsteadKeepsWordsAndStops() {
-        val r = voice().send(Event.Partial("revise LUT"), Event.TypeInstead)
-        assertEquals(State.Typing("revise LUT", TypingReason.USER_CHOSE), r.state)
+        val r = voice().send(Event.Partial("revise notes"), Event.TypeInstead)
+        assertEquals(State.Typing("revise notes", TypingReason.USER_CHOSE), r.state)
         assertTrue(Effect.StopListening in r.effects)
     }
 
@@ -131,12 +131,12 @@ class CaptureMachineTest {
     }
 
     @Test fun trailingBackslashesTrimmed() {
-        assertEquals("cs203 quiz", CaptureMachine.clean("cs203 quiz\\\\ "))
+        assertEquals("cs101 quiz", CaptureMachine.clean("cs101 quiz\\\\ "))
     }
 }
 
 class CalendarOfferTest {
-    private val parsed = ParsedDump("CS203 quiz", EventKind.MARKER, LocalDate.of(2026, 11, 10), LocalTime.of(10, 0), 60, false, ColorKind.EXAM, Confidence.HIGH)
+    private val parsed = ParsedDump("CS101 quiz", EventKind.MARKER, LocalDate.of(2026, 11, 10), LocalTime.of(10, 0), 60, false, ColorKind.EXAM, Confidence.HIGH)
 
     @Test fun locked_later_pending() {
         val d = CalendarOffer.decide(parsed, isLocked = true, canWrite = true)
@@ -197,12 +197,12 @@ class ListenRulesTest {
 
     @Test fun transcriptJoinsSegments() {
         val t = Transcript()
-        assertTrue(t.partial("CS203 quiz"))
-        assertFalse(t.partial("CS203 quiz"))
-        t.segment("CS203 quiz tomorrow at 10")
-        t.partial("revise the LUT")
-        assertEquals("CS203 quiz tomorrow at 10 revise the LUT", t.text)
+        assertTrue(t.partial("CS101 quiz"))
+        assertFalse(t.partial("CS101 quiz"))
+        t.segment("CS101 quiz tomorrow at 10")
+        t.partial("revise the lab")
+        assertEquals("CS101 quiz tomorrow at 10 revise the lab", t.text)
         t.segment("")
-        assertEquals("CS203 quiz tomorrow at 10 revise the LUT", t.text)
+        assertEquals("CS101 quiz tomorrow at 10 revise the lab", t.text)
     }
 }

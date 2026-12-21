@@ -1,6 +1,6 @@
 # (h) DumpParser: grammar and how ambiguity resolves
 
-Pure Kotlin, on-device, no ML Kit. Signature: `parse(text, now: LocalDateTime, dayClock): ParsedDump?`. The text is lower-cased into a working copy, and each rule below **claims a character span** when it matches. Later rules can't reuse claimed spans, which is what stops "CS203" from becoming 20:03 or "14 nov" from becoming 14:00. All patterns use word boundaries (`\b`), so "mon" never matches "month" or "money".
+Pure Kotlin, on-device, no ML Kit. Signature: `parse(text, now: LocalDateTime, dayClock): ParsedDump?`. The text is lower-cased into a working copy, and each rule below **claims a character span** when it matches. Later rules can't reuse claimed spans, which is what stops "CS101" from becoming 20:03 or "14 nov" from becoming 14:00. All patterns use word boundaries (`\b`), so "mon" never matches "month" or "money".
 
 **Pass order** (most specific first):
 1. **Ranges:** `from? T (-|–|to) T`, e.g. "2-4", "2 to 4pm", "from 14:00 to 15:30". Bare hours are allowed here because the range shape makes the intent clear.
@@ -57,7 +57,7 @@ Pure Kotlin, on-device, no ML Kit. Signature: `parse(text, now: LocalDateTime, d
   - remove the claimed spans, then the filler "at/on/for/from/by" left at span edges;
   - collapse spaces and trailing punctuation;
   - capitalise the first letter ("deep work 90 min today at 2" → "Deep work");
-  - keep DEADLINE verbs ("Submit CS203 report");
+  - keep DEADLINE verbs ("Submit CS101 report");
   - if nothing is left, use the original text.
 - **Confidence:**
   - HIGH when a date and a time are both explicit;

@@ -26,7 +26,7 @@ Branch `spike/quick-capture` (throwaway; this copy on main is the canonical one)
 ## 2. Speech works while locked ✅
 
 Over the lock screen, both engines got the mic (not silenced) and returned text:
-- Google default: "CS 203 quiz tomorrow at 10" (conf 0.87).
+- Google default: "CS101 quiz tomorrow at 10" (conf 0.87).
 - On-device: returned text, though that one utterance was garbled ("ch2 03^10 ch2co3^10").
 
 ## 3. Recognition services
@@ -44,8 +44,8 @@ Over the lock screen, both engines got the mic (not silenced) and returned text:
 
 | Sentence | Google default (server) | On-device (ASI) |
 |---|---|---|
-| "CS203 quiz tomorrow at 10, revise the LUT slides before" | "CS 203 quiz tomorrow at 10 revise **look up table** slides before" (0.87) | "**cs203** quiz tomorrow at 10 **revised LED** slides before" (no confidence: always 0.0) |
-| Hinglish "kal CS203 quiz hai at 10" | "**cal** CS 203 quiz **had** 10" (0.88) | "**cal** CS 2023 quiz at 10"; 3rd alternative "cal CS 2023 quiz **Hai** at 10" |
+| "CS101 quiz tomorrow at 10, revise the lab slides before" | "CS101 quiz tomorrow at 10 revise **look up table** slides before" (0.87) | "**cs101** quiz tomorrow at 10 **revised LED** slides before" (no confidence: always 0.0) |
+| Hinglish "kal CS101 quiz hai at 10" | "**cal** CS101 quiz **had** 10" (0.88) | "**cal** CS 2023 quiz at 10"; 3rd alternative "cal CS 2023 quiz **Hai** at 10" |
 | Hinglish, **hi-IN** (Google) | "कल की 203 क्विज है अत 10" (Devanagari; `DumpParser` can't read it) | n/a (13 LANGUAGE_UNAVAILABLE) |
 | `EXTRA_PREFER_OFFLINE` on Google default | similar quality to on-device ("it is good work is working good" for an ad-lib) | |
 

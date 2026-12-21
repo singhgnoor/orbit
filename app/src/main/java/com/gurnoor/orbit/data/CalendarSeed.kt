@@ -31,35 +31,35 @@ object CalendarSeed {
 
         val events = listOf(
             // Today.
-            F.event(F.UNI_ID, "Discrete Maths · Lecture", at(today, 10), at(today, 11), CalColour.BLUEBERRY),
-            F.event(F.PERSONAL_ID, "CS203 · Group 14 sync", at(today, 12), at(today, 13), CalColour.PEACOCK),
-            F.event(F.ORBIT_ID, "2 · IMC dealer bot — tune hedge()", at(today, 14), at(today, 16), CalColour.SAGE),
+            F.event(F.UNI_ID, "MA101 · Lecture", at(today, 10), at(today, 11), CalColour.BLUEBERRY),
+            F.event(F.PERSONAL_ID, "Dentist", at(today, 12), at(today, 13), CalColour.PEACOCK),
+            F.event(F.ORBIT_ID, "2 · Fix login page", at(today, 14), at(today, 16), CalColour.SAGE),
             F.event(F.PERSONAL_ID, "Call home", at(today, 21), at(today, 21, 30), CalColour.LAVENDER),
             // Tomorrow.
-            F.event(F.UNI_ID, "MA102 · Lecture", at(tomorrow, 9), at(tomorrow, 10), CalColour.BLUEBERRY),
-            F.event(F.ORBIT_ID, "CS203 quiz", at(tomorrow, 10), at(tomorrow, 11), CalColour.BANANA),
-            F.event(F.ORBIT_ID, "1 · Rime.ai deck", at(tomorrow, 11), at(tomorrow, 12, 30), CalColour.SAGE),
-            F.event(F.UNI_ID, "CS203 · Lab", at(tomorrow, 14), at(tomorrow, 17), CalColour.BLUEBERRY,
+            F.event(F.UNI_ID, "MA101 · Lecture", at(tomorrow, 9), at(tomorrow, 10), CalColour.BLUEBERRY),
+            F.event(F.ORBIT_ID, "CS101 quiz", at(tomorrow, 10), at(tomorrow, 11), CalColour.BANANA),
+            F.event(F.ORBIT_ID, "1 · Draft project report", at(tomorrow, 11), at(tomorrow, 12, 30), CalColour.SAGE),
+            F.event(F.UNI_ID, "CS101 · Lab", at(tomorrow, 14), at(tomorrow, 17), CalColour.BLUEBERRY,
                 rrule = "FREQ=WEEKLY;UNTIL=${tomorrow.plusWeeks(10).toString().replace("-", "")}T235959Z", location = "Lab 2"),
-            F.event(F.PERSONAL_ID, "Iota Cluster sync", at(tomorrow, 18), at(tomorrow, 19), CalColour.PEACOCK),
+            F.event(F.PERSONAL_ID, "Robotics club sync", at(tomorrow, 18), at(tomorrow, 19), CalColour.PEACOCK),
         )
         val ids = c.fakeCalendar.replaceAll(events)
-        val (imcId, quizId, rimeId) = Triple(ids[2], ids[5], ids[6])
+        val (blockId, quizId, reportId) = Triple(ids[2], ids[5], ids[6])
 
         // Today's slot 2 already has its block.
-        val imcTask = db.tasks().plannedForOnce(today).firstOrNull { it.slot == 2 }
-        imcTask?.let { db.tasks().update(it.copy(calendarEventId = imcId, scheduledStart = at(today, 14), scheduledEnd = at(today, 16))) }
+        val blockTask = db.tasks().plannedForOnce(today).firstOrNull { it.slot == 2 }
+        blockTask?.let { db.tasks().update(it.copy(calendarEventId = blockId, scheduledStart = at(today, 14), scheduledEnd = at(today, 16))) }
 
-        // Tomorrow's Big 3 so far: Rime.ai deck (timed), SA portal bug (gets a suggestion).
-        val rime = db.tasks().insert(
-            TaskEntity(title = "Rime.ai deck", priority = 1, plannedFor = tomorrow, slot = 1, createdAt = c.clock.now().minusDays(3),
-                calendarEventId = rimeId, scheduledStart = at(tomorrow, 11), scheduledEnd = at(tomorrow, 12, 30)),
+        // Tomorrow's Big 3 so far: Draft project report (timed), Reply to Sam (gets a suggestion).
+        val report = db.tasks().insert(
+            TaskEntity(title = "Draft project report", priority = 1, plannedFor = tomorrow, slot = 1, createdAt = c.clock.now().minusDays(3),
+                calendarEventId = reportId, scheduledStart = at(tomorrow, 11), scheduledEnd = at(tomorrow, 12, 30)),
         )
-        db.tasks().insert(TaskEntity(title = "SA portal bug", priority = 2, plannedFor = tomorrow, slot = 2, createdAt = c.clock.now().minusDays(2)))
+        db.tasks().insert(TaskEntity(title = "Reply to Sam", priority = 2, plannedFor = tomorrow, slot = 2, createdAt = c.clock.now().minusDays(2)))
 
         // The quiz came from a dump; it shows "On calendar · Tue 10:00" in the inbox.
         val quizDump = db.dump().insert(
-            DumpItemEntity(text = "CS203 quiz tomorrow at 10", tag = DumpTag.TODO, createdAt = c.clock.now(), triagedTo = Triage.CALENDAR, calendarEventId = quizId),
+            DumpItemEntity(text = "CS101 quiz tomorrow at 10", tag = DumpTag.TODO, createdAt = c.clock.now(), triagedTo = Triage.CALENDAR, calendarEventId = quizId),
         )
         // C2's sample.
         db.dump().insert(DumpItemEntity(text = "deep work 90 min today at 2", tag = DumpTag.NONE, createdAt = c.clock.now().minusMinutes(1)))
@@ -68,9 +68,9 @@ object CalendarSeed {
         fun ledger(eventId: Long, title: String, s: Instant, e: Instant, kind: OrbitEventKind, colour: CalColour, source: EventSource, ref: String) =
             OrbitEventEntity(calendarEventId = eventId, calendarId = F.ORBIT_ID, title = title, start = s, end = e, kind = kind,
                 colorKey = colour.key, source = source, sourceRef = ref, createdAt = now)
-        imcTask?.let { dao.insertEvent(ledger(imcId, "2 · IMC dealer bot — tune hedge()", at(today, 14), at(today, 16), OrbitEventKind.BLOCK, CalColour.SAGE, EventSource.BIG3, "task:${it.id}")) }
-        dao.insertEvent(ledger(rimeId, "1 · Rime.ai deck", at(tomorrow, 11), at(tomorrow, 12, 30), OrbitEventKind.BLOCK, CalColour.SAGE, EventSource.BIG3, "task:$rime"))
-        dao.insertEvent(ledger(quizId, "CS203 quiz", at(tomorrow, 10), at(tomorrow, 11), OrbitEventKind.MARKER, CalColour.BANANA, EventSource.DUMP, "dump:$quizDump"))
+        blockTask?.let { dao.insertEvent(ledger(blockId, "2 · Fix login page", at(today, 14), at(today, 16), OrbitEventKind.BLOCK, CalColour.SAGE, EventSource.BIG3, "task:${it.id}")) }
+        dao.insertEvent(ledger(reportId, "1 · Draft project report", at(tomorrow, 11), at(tomorrow, 12, 30), OrbitEventKind.BLOCK, CalColour.SAGE, EventSource.BIG3, "task:$report"))
+        dao.insertEvent(ledger(quizId, "CS101 quiz", at(tomorrow, 10), at(tomorrow, 11), OrbitEventKind.MARKER, CalColour.BANANA, EventSource.DUMP, "dump:$quizDump"))
 
         // Tomorrow evening's Codeforces round (a suggestion, never added on its own).
         c.contests.save(

@@ -332,9 +332,9 @@ fun UndoSnackbar(message: String?, onUndo: () -> Unit, onTimeout: () -> Unit, mo
 private fun PartsPreview() = OrbitTheme {
     Column(Modifier.background(OrbitTheme.colors.bgCard).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SheetTitle("FROM YOUR DUMP", "Add to your calendar?")
-        EventPreviewCard("CS203 quiz", "Quiz", "Tue 10 Nov · 10:00 – 11:00", "Orbit calendar · Banana · reminder 30 min before", OrbitTheme.colors.calendar.banana)
+        EventPreviewCard("CS101 quiz", "Quiz", "Tue 10 Nov · 10:00 – 11:00", "Orbit calendar · Banana · reminder 30 min before", OrbitTheme.colors.calendar.banana)
         ColourSwatchRow(CalColour.SAGE, {}, { it.name })
-        GentleNote("Your IMC dealer bot block is 14:00–16:00.", "16:00–17:30 is free. Keeping both is fine too.", "Use 16:00", {})
+        GentleNote("Your Fix login page block is 14:00–16:00.", "16:00–17:30 is free. Keeping both is fine too.", "Use 16:00", {})
         UndoSnackbar("Added to Orbit calendar", {}, {})
     }
 }

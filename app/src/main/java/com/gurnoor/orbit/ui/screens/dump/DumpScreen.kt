@@ -484,7 +484,7 @@ private fun DumpPreview() = OrbitTheme {
             listOf(
                 DumpItemEntity(1, "Ask bhaiya about the approval chain for the reimbursement portal", DumpTag.TODO, now.withHour(14).withMinute(2)),
                 DumpItemEntity(2, "Idea: Orbit home widget shows the ring + Big 3", DumpTag.IDEA, now.withHour(11).withMinute(40)),
-                DumpItemEntity(3, "Order ESP32 + HX711 for the pet feeder", DumpTag.TODO, now.minusDays(1)),
+                DumpItemEntity(3, "Order a desk lamp for the study table", DumpTag.TODO, now.minusDays(1)),
             ),
             24, now.toLocalDate(),
         ),

@@ -225,7 +225,7 @@ If `ANIMATOR_DURATION_SCALE == 0`, everything snaps.
 ---
 
 ## 8. Seed and debug data
-- No seed data is needed. For screenshot comparisons use the fake speech source with the sample sentence "CS203 quiz tomorrow at 10 — revise the LUT slides before", the fake calendar from CALENDAR_SPEC §8 (so Q3 shows the Banana chip for Tue 10:00), and "Open capture as if locked" for Q6.
+- No seed data is needed. For screenshot comparisons use the fake speech source with the sample sentence "CS101 quiz tomorrow at 10 — revise the lab slides before", the fake calendar from CALENDAR_SPEC §8 (so Q3 shows the Banana chip for Tue 10:00), and "Open capture as if locked" for Q6.
 - For Q4, type "Ask bhaiya about the approval chain for the reimbursement portal" with reason NOTHING_HEARD.
 
 ---
@@ -270,7 +270,7 @@ If `ANIMATOR_DURATION_SCALE == 0`, everything snaps.
 | 9 | Double-tap Enter / Final then dismiss | One item |
 | 10 | Mic permission revoked, unlocked | Typing with "Allow mic"; granting it switches back to voice |
 | 11 | Mic permission revoked, locked | "Unlock once to set up the mic. You can type for now." |
-| 12 | Hinglish sentence ("kal CS203 quiz hai at 10") | Note what each speech engine produced (default vs Google, on-device vs not) |
+| 12 | Hinglish sentence ("kal CS101 quiz hai at 10") | Note what each speech engine produced (default vs Google, on-device vs not) |
 | 13 | Unlocked with a time in the thought | Chip shows; Add puts it on the Orbit calendar in the right colour; Undo removes it |
 | 14 | Locked with a time in the thought | `LaterNote` shows; next open of the Dump tab shows C1 for it once |
 | 15 | Font scale 1.3 | Sheet scrolls; nothing clipped; widget text truncates with an ellipsis, never overlaps |

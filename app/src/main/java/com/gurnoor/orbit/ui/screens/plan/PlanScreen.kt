@@ -595,11 +595,11 @@ private fun PlanPreview() = OrbitTheme {
     val t = { id: Long, title: String, p: Int, ctx: String? ->
         com.gurnoor.orbit.data.TaskEntity(id = id, title = title, priority = p, context = ctx, createdAt = now.minusDays(id))
     }
-    val c1 = Candidate("t1", "Submit Rime.ai deck draft", PlanPick.Existing(1), task = t(1, "Submit Rime.ai deck draft", 1, "Inter IIT · due Mon"))
-    val c2 = Candidate("t2", "Fix SA portal login bug", PlanPick.Existing(2), task = t(2, "Fix SA portal login bug", 2, null).copy(source = TaskSource.DUMP))
-    val c3 = Candidate("t3", "Order ESP32 + HX711", PlanPick.Existing(3), task = t(3, "Order ESP32 + HX711", 3, null).copy(source = TaskSource.DUMP))
+    val c1 = Candidate("t1", "Draft project report", PlanPick.Existing(1), task = t(1, "Draft project report", 1, "Project · due Mon"))
+    val c2 = Candidate("t2", "Reply to Sam", PlanPick.Existing(2), task = t(2, "Reply to Sam", 2, null).copy(source = TaskSource.DUMP))
+    val c3 = Candidate("t3", "Order a desk lamp", PlanPick.Existing(3), task = t(3, "Order a desk lamp", 3, null).copy(source = TaskSource.DUMP))
     PlanScreen(
-        ui = PlanUi(false, now.toLocalDate().plusDays(1), Energy.STEADY, 2, listOf(c1.copy(title = "Rime.ai deck"), c2.copy(title = "SA portal bug"), null), listOf(c1, c2, c3), true),
+        ui = PlanUi(false, now.toLocalDate().plusDays(1), Energy.STEADY, 2, listOf(c1.copy(title = "Draft project report"), c2.copy(title = "Reply to Sam"), null), listOf(c1, c2, c3), true),
         day = null,
         today = now.toLocalDate(),
         onEnergy = {}, onCapture = {}, onFinishEmptyHead = {}, onToggle = {}, onClearSlot = {}, onAddNew = {}, onSet = {}, onNotTonight = {},

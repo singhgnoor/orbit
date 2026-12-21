@@ -194,6 +194,8 @@ score       = round(duration + consistency + timing)                    // 0..10
 - **DAY mode** shows the Evening layout without the Seal button and the sky caption.
 
 ### 6.2 L1 · Close the day (`33:472`)
+> **Orbit 3:** replaced by step 1 of the one evening flow (ORBIT_3_SPEC §7). The day still seals with +10 XP once.
+
 - **Header:** "SUNDAY · CLOSE THE DAY" / "Today, in a few taps".
 - **Hero (the one powder block):** `DayRing` plus "Nearly a full orbit" (Title/sm). The body copy adapts:
   - Names the auto anchors that filled themselves in, then "Tap the rest — or don't. The day still counts."
@@ -208,7 +210,7 @@ score       = round(duration + consistency + timing)                    // 0..10
 - **The orange Seal the day button**, with the caption "Saved as you tap. Sealing just adds today to your sky." Once sealed, it becomes a calm "Sealed · undo" text link.
 
 ### 6.3 L2 · Good morning, sleep (`34:554`)
-- **Header:** "MONDAY · GOOD MORNING" / "How did you sleep?" (after confirming: "Morning, Gurnoor").
+- **Header:** "MONDAY · GOOD MORNING" / "How did you sleep?" (after confirming: "Morning, Singh").
 - **Dial card:** `SleepDial`, two pills "Bed 01:10" / "Woke 08:05" (mono values), and the caption about the guess. Tapping a pill opens a time picker styled with OrbitTheme as the accessible alternative to dragging.
 - **Hero:** `SleepScoreHero`, recomputed live while dragging (throttled to once per frame).
 - **Tonight tip card** (white; moon icon in a powder-wash chip).

@@ -61,6 +61,8 @@ fun OrbitTextField(
     onDone: (() -> Unit)? = null,
     focusBorder: Boolean = false,
     visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+    /** Password: no capitalisation, no suggestions, a password keyboard. */
+    secret: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = OrbitTheme.shapes.md
@@ -74,7 +76,12 @@ fun OrbitTextField(
         minLines = minLines,
         cursorBrush = SolidColor(OrbitTheme.colors.textPowder),
         visualTransformation = visualTransformation,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
+        keyboardOptions = if (secret) {
+            KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = imeAction)
+        } else {
+            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction)
+        },
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }, onSend = { onDone?.invoke() }),
         decorationBox = { inner ->
             Row(

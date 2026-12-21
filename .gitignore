@@ -25,3 +25,6 @@ CLAUDE.md
 keystore.properties
 *.jks
 *.keystore
+
+# Words that must never reach the public repo (one per line). Read by scripts/check-public.sh.
+.private-terms

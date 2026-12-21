@@ -214,7 +214,9 @@ fun OrbitRoot(
                 popExitTransition = { fadeOut(tween(180)) },
             ) {
                 composable<OnboardingRoute> {
-                    OnboardingScreen(onFinish = { name ->
+                    var restoring by remember { mutableStateOf(false) }
+                    if (restoring) com.gurnoor.orbit.backup.RestoreSheet(container, onDismiss = { restoring = false })
+                    OnboardingScreen(onRestore = { restoring = true }, onFinish = { name ->
                         container.scope.launch {
                             container.settings.update { it.copy(name = name.trim(), onboardingDone = true) }
                             NudgeEngine.reschedule(container.appContext, container)

@@ -84,14 +84,14 @@ class CalendarProviderTest {
     private fun dayInstances() = provider.instances(at(4), at(4).plus(Duration.ofDays(1)), setOf(cal.id))
 
     @Test fun insertReadUpdateDelete() {
-        val id = provider.insert(cal, EventDraft("CS203 quiz", at(10), at(11), colour = CalColour.GRAPE, reminderMinutes = 30))
+        val id = provider.insert(cal, EventDraft("CS101 quiz", at(10), at(11), colour = CalColour.GRAPE, reminderMinutes = 30))
         assertNotNull(id)
         val read = dayInstances().single { it.eventId == id }
-        assertEquals("CS203 quiz", read.title)
+        assertEquals("CS101 quiz", read.title)
         assertEquals(at(10), read.begin)
         assertEquals(listOf(30), provider.reminders(id!!))
 
-        assertTrue(provider.update(cal, id, EventDraft("CS203 quiz", at(14), at(15), colour = CalColour.GRAPE)))
+        assertTrue(provider.update(cal, id, EventDraft("CS101 quiz", at(14), at(15), colour = CalColour.GRAPE)))
         assertEquals(at(14), dayInstances().single { it.eventId == id }.begin)
         assertEquals(at(14), provider.eventTimes(id)!!.begin)
 
@@ -99,7 +99,7 @@ class CalendarProviderTest {
         assertNull(provider.eventTimes(id))
         assertTrue(dayInstances().none { it.eventId == id })
         // Gone in Google = update reports false, never recreates.
-        assertTrue(!provider.update(cal, id, EventDraft("CS203 quiz", at(14), at(15), colour = null)))
+        assertTrue(!provider.update(cal, id, EventDraft("CS101 quiz", at(14), at(15), colour = null)))
     }
 
     @Test fun colourKeyIsAppliedWhenTheAccountHasIt() {

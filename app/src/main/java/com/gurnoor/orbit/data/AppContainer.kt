@@ -74,6 +74,12 @@ class AppContainer(context: Context) {
     val contests by lazy { ContestRepository(db, settings) }
     val dumpCalendar by lazy { DumpCalendar(this) }
     val timetable by lazy { TimetableRepository(this) }
+    /** Local encrypted backup (ORBIT_3_SPEC §3.3). Each database registers itself here. */
+    val backup by lazy {
+        com.gurnoor.orbit.backup.BackupManager(this).also { b ->
+            b.databases += com.gurnoor.orbit.backup.BackupDb("orbit.db", { appContext.getDatabasePath("orbit.db") }, { db.openHelper.writableDatabase })
+        }
+    }
 
     init {
         // Keep the clock's cached offset/boundary in sync with Settings.

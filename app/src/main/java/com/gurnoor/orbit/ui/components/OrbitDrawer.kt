@@ -164,5 +164,5 @@ private fun DrawerItem(label: String, icon: ImageVector, active: Boolean, onClic
 @Preview(widthDp = 412, heightDp = 917, showBackground = true)
 @Composable
 private fun DrawerPreview() = OrbitTheme {
-    OrbitDrawerContent(DrawerDestination.Today, "Gurnoor", "Lv7 · 1,240 XP", {})
+    OrbitDrawerContent(DrawerDestination.Today, "Singh", "Lv7 · 1,240 XP", {})
 }
