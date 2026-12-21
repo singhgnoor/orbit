@@ -160,14 +160,16 @@ object NotionSync {
                     val existing = c.db.tasks().byNotionId(item.id)
                     if (existing == null) {
                         c.db.tasks().insert(
-                            TaskEntity(title = item.title, source = TaskSource.NOTION, externalId = item.id, priority = item.priority, dueAt = item.due, context = meta, createdAt = now),
+                            TaskEntity(title = item.title, source = TaskSource.NOTION, externalId = item.id, priority = item.priority, dueAt = item.due, context = meta, createdAt = now).withGuessedSize(),
                         )
                     } else if (existing.status == TaskStatus.OPEN) {
                         c.db.tasks().update(existing.copy(title = item.title, priority = item.priority, dueAt = item.due, context = meta))
                     }
                 }
-                // Closed in Notion and not planned here: let it go quietly.
-                c.db.tasks().openNotionUnplanned().filter { it.externalId !in seen }.forEach { c.db.tasks().delete(it) }
+                // Closed in Notion and not planned here: let it go quietly (Orbit 3: kept in history, never deleted).
+                c.db.tasks().openNotionUnplanned().filter { it.externalId !in seen }.forEach {
+                    c.db.tasks().update(it.copy(status = TaskStatus.LET_GO, letGoAt = java.time.Instant.now()))
+                }
             }
             if (s.notionHint.isNotEmpty()) c.settings.update { it.copy(notionHint = "") }
             items.size

@@ -22,7 +22,8 @@ enum class EventKind { BLOCK, MARKER, DEADLINE }
 /** What Orbit wrote, in its own ledger (CALENDAR_SPEC §4). */
 enum class OrbitEventKind { BLOCK, MARKER, CONTEST, CLASS }
 
-enum class EventSource { DUMP, BIG3, CONTEST, TIMETABLE }
+/** TASK (Orbit 3): a placed block from Shape your day (`task:<id>`); QUICK: the day's Quick ones (`quick:<date>`). */
+enum class EventSource { DUMP, BIG3, CONTEST, TIMETABLE, TASK, QUICK }
 
 /** The meaning behind a colour; mapped to a Google colour key by [ColourPicker]. */
 enum class ColorKind { FOCUS, EXAM, CONTEST, CLASS, PEOPLE, PERSONAL, DEADLINE }

@@ -134,7 +134,7 @@ class DumpCalendar(private val c: AppContainer) {
     /** DEADLINE: "Make it a task due Fri" — a task with dueAt; it shows up as a Plan candidate. */
     suspend fun makeTask(item: DumpItemEntity, e: OfferEdit): Long {
         val due = e.date.atTime(e.startMinutes?.let { LocalTime.of(it / 60 % 24, it % 60) } ?: LocalTime.of(23, 59))
-        val id = c.db.tasks().insert(TaskEntity(title = e.title, source = TaskSource.DUMP, dueAt = due, createdAt = item.createdAt))
+        val id = c.db.tasks().insert(TaskEntity(title = e.title, source = TaskSource.DUMP, dueAt = due, createdAt = item.createdAt).withGuessedSize())
         c.db.dump().byId(item.id)?.let { c.db.dump().update(it.copy(triagedTo = Triage.TASK)) }
         return id
     }

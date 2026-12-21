@@ -8,13 +8,22 @@ import kotlin.math.max
  * award event. Lifetime XP and level never decrease; treats spend from *spendable* XP.
  */
 object XpRules {
+    /** Before Orbit 3 a Big 3 task gave 30 and any other 10; awards already earned never change. */
     const val BIG_THREE_TASK = 30
     const val OTHER_TASK = 10
+    // Orbit 3 (§4.4): XP follows size, not slot.
+    const val QUICK_TASK = 10
+    const val MEDIUM_TASK = 20
+    const val DEEP_TASK = 40
     const val PLAN_SET = 50
     const val HABIT_CHECK_IN = 15
     const val REFLECTION = 10
 
-    fun taskAward(slot: Int?): Int = if (slot != null) BIG_THREE_TASK else OTHER_TASK
+    fun taskAward(size: TaskSize): Int = when (size) {
+        TaskSize.QUICK -> QUICK_TASK
+        TaskSize.MEDIUM -> MEDIUM_TASK
+        TaskSize.DEEP -> DEEP_TASK
+    }
 
     // Keys make awards idempotent: inserting the same key twice is a no-op.
     fun taskKey(taskId: Long) = "task:$taskId"

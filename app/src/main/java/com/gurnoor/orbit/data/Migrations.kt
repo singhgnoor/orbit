@@ -105,5 +105,31 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4)
+    /**
+     * 4 → 5, Orbit 3 (ORBIT_3_SPEC §11.1). Purely additive: six task columns with safe defaults
+     * and four new tables. Every v4 row survives unchanged; existing tasks have no size yet.
+     */
+    val M4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `size` TEXT")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `sizeConfirmed` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `estimateMin` INTEGER")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `carryCount` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `bigThreeNoteDismissed` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `letGoAt` INTEGER")
+            CREATE_5.forEach(db::execSQL)
+        }
+    }
+
+    /** Filled from schemas/…/5.json so the tables match Room exactly. */
+    private val CREATE_5 = listOf(
+        "CREATE TABLE IF NOT EXISTS `task_reviews` (`taskId` INTEGER NOT NULL, `date` INTEGER NOT NULL, `outcome` TEXT NOT NULL, `reason` TEXT, PRIMARY KEY(`taskId`, `date`))",
+        "CREATE INDEX IF NOT EXISTS `index_task_reviews_date` ON `task_reviews` (`date`)",
+        "CREATE TABLE IF NOT EXISTS `everyday_blocks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `icon` TEXT NOT NULL, `minutes` INTEGER NOT NULL, `windowStart` INTEGER NOT NULL, `windowEnd` INTEGER NOT NULL, `daysMask` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `order` INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS `everyday_overrides` (`blockId` INTEGER NOT NULL, `date` INTEGER NOT NULL, `start` INTEGER, `skipped` INTEGER NOT NULL, PRIMARY KEY(`blockId`, `date`))",
+        "CREATE TABLE IF NOT EXISTS `task_durations` (`taskId` INTEGER NOT NULL, `kind` TEXT NOT NULL, `plannedMin` INTEGER NOT NULL, `estimatedMin` INTEGER NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`taskId`))",
+        "CREATE INDEX IF NOT EXISTS `index_task_durations_kind` ON `task_durations` (`kind`)",
+    )
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5)
 }

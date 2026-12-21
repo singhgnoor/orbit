@@ -49,8 +49,10 @@ class XpRulesTest {
     }
 
     @Test fun `awards`() {
-        assertEquals(30, XpRules.taskAward(1))
-        assertEquals(10, XpRules.taskAward(null))
+        // Orbit 3 §4.4: XP follows size, not slot.
+        assertEquals(10, XpRules.taskAward(TaskSize.QUICK))
+        assertEquals(20, XpRules.taskAward(TaskSize.MEDIUM))
+        assertEquals(40, XpRules.taskAward(TaskSize.DEEP))
     }
 
     @Test fun `spendable never goes negative`() {

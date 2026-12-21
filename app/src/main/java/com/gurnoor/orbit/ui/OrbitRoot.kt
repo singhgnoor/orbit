@@ -82,6 +82,9 @@ import kotlinx.serialization.Serializable
 @Serializable object OnboardingRoute
 @Serializable object CalendarSettingsRoute
 @Serializable object SetUpWeekRoute
+/** Orbit 3 · Shape your day (full screen, no nav bar). [epochDay] = the logical date; [shift] opens Shift the rest. */
+@Serializable data class ShapeRoute(val epochDay: Long, val shift: Boolean = false, val thenWindDown: Boolean = false)
+@Serializable object EverydayRoute
 
 private fun NavDestination?.tab(): NavTab? = when {
     this == null -> null
@@ -233,6 +236,7 @@ fun OrbitRoot(
                         onReveal = { nav.navigate(RevealRoute) },
                         onDump = { nav.goTab(DumpRoute) },
                         onCloseDay = { nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name)) },
+                        onShape = { shift -> nav.navigate(ShapeRoute(container.clock.today().toEpochDay(), shift = shift)) },
                     )
                 }
                 composable<PlanRoute> { back ->
@@ -272,6 +276,8 @@ fun OrbitRoot(
                             onAddTodo = vm::addTodo,
                             onAlreadyDone = vm::alreadyDone,
                             onLetGo = vm::letGo,
+                            onMoveQuick = vm::moveToQuickOnes,
+                            onKeepBig3 = vm::keepInBigThree,
                             undo = undoLine,
                             onUndo = vm::undoLast,
                             onUndoGone = vm::undoGone,

@@ -136,7 +136,22 @@ class MainActivity : ComponentActivity() {
 
     /** Debug only: `am start ... --ez orbit_seed true` recreates the Figma sample data. */
     private fun debugSeed(intent: Intent?) {
-        if (!BuildConfig.DEBUG) return
+        // Orbit dev only: the real app (also a debug build) never accepts these.
+        if (BuildConfig.BUILD_TYPE != "dev") return
+        // V1 timing spike: a short check-in limit and a check-in app, set from adb.
+        if (intent?.hasExtra("orbit_checkin_seconds") == true) {
+            val sec = intent.getIntExtra("orbit_checkin_seconds", -1); intent.removeExtra("orbit_checkin_seconds")
+            container.scope.launch { container.settings.update { it.copy(debugCheckInSeconds = sec.takeIf { v -> v > 0 }) } }
+        }
+        intent?.getStringExtra("orbit_checkin_pkg")?.let { pkg ->
+            intent.removeExtra("orbit_checkin_pkg")
+            container.scope.launch {
+                val w = container.wellbeing
+                w.collect()
+                w.app(pkg)?.let { w.dao.setCheckIn(it.id, true) }
+                com.gurnoor.orbit.wellbeing.CheckIns.tick(applicationContext)
+            }
+        }
         if (intent?.getBooleanExtra("orbit_seed", false) == true) {
             intent.removeExtra("orbit_seed")
             container.scope.launch { com.gurnoor.orbit.data.SeedData.seed(container) }
@@ -161,6 +176,8 @@ class MainActivity : ComponentActivity() {
         container.calendarService.resumeRemovals()
         // Crossing 04:00 while the app sits in the background: quietly roll over on return.
         container.scope.launch { container.rollover() }
+        // Orbit 3: copy usage events on every app open, and re-arm the check-in tick.
+        com.gurnoor.orbit.wellbeing.CheckIns.arm(applicationContext)
     }
 
     private fun shouldPlayIntro(): Boolean {

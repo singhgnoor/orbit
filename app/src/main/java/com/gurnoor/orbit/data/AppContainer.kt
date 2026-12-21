@@ -74,10 +74,34 @@ class AppContainer(context: Context) {
     val contests by lazy { ContestRepository(db, settings) }
     val dumpCalendar by lazy { DumpCalendar(this) }
     val timetable by lazy { TimetableRepository(this) }
+    /** Phone wellbeing (ORBIT_3_SPEC Part E): its own wellbeing.db, never synced, never deleted. */
+    val wellbeing by lazy {
+        com.gurnoor.orbit.wellbeing.Wellbeing(
+            appContext,
+            dayStartMinutes = { settings.current().dayStartMinutes },
+            // The confirmed bedtime of the night after a date (sleep entries are keyed by the wake day).
+            bedtimeFor = { d -> log.sleepOnce(d.plusDays(1))?.takeIf { it.confirmedAt != null }?.bedAt },
+        )
+    }
+
+    /** "Read chapter 4" to "16:00": today's next placed block after now, for the check-in reply. */
+    suspend fun nextBlockLine(): Pair<String, String>? {
+        val now = clock.instant()
+        return db.tasks().plannedForOnce(clock.today())
+            .filter { it.status.name == "OPEN" && it.scheduledStart?.isAfter(now) == true }
+            .minByOrNull { it.scheduledStart!! }
+            ?.let { it.title to com.gurnoor.orbit.ui.Format.time(clock.toLocal(it.scheduledStart!!)) }
+    }
+
     /** Local encrypted backup (ORBIT_3_SPEC §3.3). Each database registers itself here. */
     val backup by lazy {
         com.gurnoor.orbit.backup.BackupManager(this).also { b ->
             b.databases += com.gurnoor.orbit.backup.BackupDb("orbit.db", { appContext.getDatabasePath("orbit.db") }, { db.openHelper.writableDatabase })
+            b.databases += com.gurnoor.orbit.backup.BackupDb(
+                com.gurnoor.orbit.wellbeing.WellbeingDatabase.FILE_NAME,
+                { com.gurnoor.orbit.wellbeing.WellbeingDatabase.file(appContext) },
+                { wellbeing.db.openHelper.writableDatabase },
+            )
         }
     }
 

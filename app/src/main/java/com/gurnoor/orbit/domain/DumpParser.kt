@@ -161,6 +161,23 @@ object DumpParser {
     }
 
     /** The word that set the kind, for the preview card's neutral tag ("Quiz", "Deep work"). */
+    /**
+     * Orbit 3 (TaskSizer): the first explicit duration in [text] using the same rules as [parse]
+     * ("90 min", "1.5h", "an hour", "2h 30m"), or null. Clock ranges don't count here.
+     */
+    fun durationMinutes(text: String): Int? {
+        val t = text.lowercase()
+        var best: Pair<Int, Int>? = null // (position, minutes)
+        for ((re, f) in DURATIONS) {
+            for (m in re.findAll(t)) {
+                val v = f(m)?.takeIf { it in 1..(24 * 60) } ?: continue
+                if (best == null || m.range.first < best.first) best = m.range.first to v
+                break
+            }
+        }
+        return best?.second
+    }
+
     fun kindWord(text: String): String? =
         (MARKER_WORDS.find(text) ?: BLOCK_WORDS.find(text))
             ?.value?.lowercase()?.replace(Regex("\\s+"), " ")?.replaceFirstChar { it.uppercaseChar() }

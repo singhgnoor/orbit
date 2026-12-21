@@ -238,7 +238,7 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
 
     fun snackGone() { _snack.value = null }
 
-    fun triage(item: DumpItemEntity, to: Triage) = viewModelScope.launch { c.dump.triage(item, to) }
+    fun triage(item: DumpItemEntity, to: Triage, size: com.gurnoor.orbit.domain.TaskSize? = null) = viewModelScope.launch { c.dump.triage(item, to, size) }
 
     /** "✓ Done" on a #todo: done today (+10 XP), with Undo. */
     fun done(item: DumpItemEntity) = viewModelScope.launch {
@@ -257,13 +257,14 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
 fun DumpScreen(
     ui: DumpUi,
     onCapture: (String, DumpTag) -> Unit,
-    onTriage: (DumpItemEntity, Triage) -> Unit,
+    onTriage: (DumpItemEntity, Triage, com.gurnoor.orbit.domain.TaskSize?) -> Unit,
     onNotes: () -> Unit,
     overlay: (@Composable () -> Unit)? = null,
     onPending: (Long) -> Unit = {},
     onDone: (DumpItemEntity) -> Unit = {},
 ) {
     var sorting by rememberSaveable { mutableStateOf(false) }
+    val chosenSizes = remember { androidx.compose.runtime.mutableStateMapOf<Long, com.gurnoor.orbit.domain.TaskSize>() }
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     val firstId = ui.inbox.firstOrNull()?.id
 
@@ -307,7 +308,9 @@ fun DumpScreen(
                             InboxItem(
                                 item, ui.today, open, onCal, onPending = { onPending(item.id) },
                                 onClick = { expanded = if (current == item.id) -1L else item.id },
-                                onTriage = { onTriage(item, it) },
+                                // The chips were on screen, so the size shown is the user's choice.
+                                onTriage = { onTriage(item, it, chosenSizes[item.id] ?: com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) },
+                                onSize = { chosenSizes[item.id] = it },
                                 onDone = { onDone(item) },
                             )
                         }
@@ -409,8 +412,9 @@ private fun CaptureCard(onCapture: (String, DumpTag) -> Unit) {
 }
 
 @Composable
-private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit, onDone: () -> Unit = {}) {
+private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit, onDone: () -> Unit = {}, onSize: (com.gurnoor.orbit.domain.TaskSize) -> Unit = {}) {
     val ctx = LocalContext.current
+    var size by rememberSaveable(item.id) { mutableStateOf(com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) }
     val tag = when (item.tag) {
         DumpTag.TODO -> stringResource(R.string.tag_hash_todo)
         DumpTag.IDEA -> stringResource(R.string.tag_hash_idea)
@@ -450,7 +454,13 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
             }
         }
         AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Row(Modifier.padding(top = OrbitTheme.spacing.md), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
+          Column {
+            // Orbit 3 §4.3: the size, guessed and preselected; used if it becomes a task.
+            com.gurnoor.orbit.ui.components.SizeChips(
+                selected = size, onSelect = { size = it; onSize(it) },
+                modifier = Modifier.padding(top = OrbitTheme.spacing.md),
+            )
+            Row(Modifier.padding(top = OrbitTheme.spacing.sm), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
                 TriageButton(stringResource(R.string.triage_tomorrow), primary = true, Modifier.weight(1f)) { onTriage(Triage.TOMORROW) }
                 TriageButton(stringResource(R.string.triage_task), primary = false, Modifier.weight(1f)) { onTriage(Triage.TASK) }
                 TriageButton(stringResource(R.string.triage_note), primary = false, Modifier.weight(1f)) { onTriage(Triage.NOTE) }
@@ -459,6 +469,7 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                     TriageButton(stringResource(R.string.triage_done), primary = false, Modifier.weight(1f)) { onDone() }
                 }
             }
+          }
         }
     }
 }
@@ -488,6 +499,6 @@ private fun DumpPreview() = OrbitTheme {
             ),
             24, now.toLocalDate(),
         ),
-        { _, _ -> }, { _, _ -> }, {},
+        { _, _ -> }, { _, _, _ -> }, {},
     )
 }

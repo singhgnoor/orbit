@@ -8,7 +8,11 @@ enum class Feeling { HEAVY, OKAY, GOOD }
 
 enum class TaskSource { MANUAL, DUMP, NOTION, CALENDAR }
 
-enum class TaskStatus { OPEN, DONE }
+/** LET_GO (Orbit 3): off every list, kept in history. Never deleted. */
+enum class TaskStatus { OPEN, DONE, LET_GO }
+
+/** Orbit 3 · Part A: every task is Quick, Medium or Deep, and looks it. */
+enum class TaskSize(val defaultMinutes: Int) { QUICK(5), MEDIUM(30), DEEP(90) }
 
 enum class DumpTag { TODO, IDEA, WORRY, NONE }
 

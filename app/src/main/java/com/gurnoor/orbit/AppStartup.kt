@@ -24,6 +24,8 @@ object AppStartup {
             NudgeEngine.reschedule(context, container)
             OrbitWidgetUpdater.schedulePeriodic(context)
             com.gurnoor.orbit.backup.BackupWorker.schedule(context)
+            com.gurnoor.orbit.wellbeing.CheckIns.createChannel(context)
+            com.gurnoor.orbit.wellbeing.UsageWorker.schedule(context)
             if (container.settings.current().notionToken.isNotBlank()) com.gurnoor.orbit.data.NotionSync.schedule(context)
         }
         // While the app is alive, any change to plans, tasks or XP refreshes the widget (debounced).

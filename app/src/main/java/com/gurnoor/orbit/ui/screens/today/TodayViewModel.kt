@@ -179,15 +179,34 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
     private fun changed() = c.scope.launch { OrbitWidgetUpdater.update(c.appContext) }
 
     fun toggle(task: TaskEntity) = viewModelScope.launch { c.tasks.toggle(task); changed() }
-    fun edit(task: TaskEntity, title: String, note: String) = viewModelScope.launch { c.tasks.edit(task, title, note) }
+    fun edit(task: TaskEntity, title: String, note: String, size: com.gurnoor.orbit.domain.TaskSize? = null) =
+        viewModelScope.launch { c.tasks.edit(task, title, note, size); changed() }
+
+    private val _undo = MutableStateFlow<com.gurnoor.orbit.ui.UndoLine?>(null)
+    val undo: StateFlow<com.gurnoor.orbit.ui.UndoLine?> = _undo
+    fun undoLast() { val u = _undo.value ?: return; _undo.value = null; c.scope.launch { u.undo(); changed() } }
+    fun undoGone() { _undo.value = null }
+
+    /** "Let it go" (Orbit 3 §7.1): off every list, kept in history. Undo puts it back exactly. */
+    fun letGo(task: TaskEntity) = viewModelScope.launch {
+        val original = c.db.tasks().byId(task.id) ?: return@launch
+        if (original.calendarEventId != null || original.scheduledStart != null) c.calendarService.removeByRef("task:${original.id}")
+        c.tasks.letGo(original)
+        changed()
+        val restored = original.copy(calendarEventId = null, scheduledStart = null, scheduledEnd = null)
+        _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.task_snack_let_go) { c.tasks.restore(restored) }
+    }
+
+    /** §4.3 note on a Quick task in the Big 3. */
+    fun moveToQuickOnes(task: TaskEntity) = viewModelScope.launch { c.tasks.moveOutOfBigThree(task.id); changed() }
+    fun keepInBigThree(task: TaskEntity) = viewModelScope.launch { c.tasks.keepInBigThree(task.id) }
     fun moveToTomorrow(task: TaskEntity) = viewModelScope.launch { c.tasks.moveToTomorrow(task); changed() }
-    fun delete(task: TaskEntity) = viewModelScope.launch { c.tasks.delete(task); changed() }
     fun completeThought(item: DumpItemEntity) = viewModelScope.launch { c.tasks.completeDumpItem(item); changed() }
 
     /** Quick add to today, outside the Big 3 (never pressures the plan). */
-    fun addToday(title: String) {
+    fun addToday(title: String, size: com.gurnoor.orbit.domain.TaskSize? = null) {
         if (title.isBlank()) return
-        viewModelScope.launch { c.tasks.add(title, plannedFor = day.value); changed() }
+        viewModelScope.launch { c.tasks.add(title, plannedFor = day.value, size = size); changed() }
     }
 
     fun takeAsItComes() = viewModelScope.launch { c.settings.update { it.copy(freshStartDismissed = day.value) } }

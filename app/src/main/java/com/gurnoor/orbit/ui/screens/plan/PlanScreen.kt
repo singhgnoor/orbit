@@ -106,6 +106,8 @@ data class PlanListActions(
     val undo: com.gurnoor.orbit.ui.UndoLine? = null,
     val onUndo: () -> Unit = {},
     val onUndoGone: () -> Unit = {},
+    val onMoveQuick: (Int) -> Unit = {},
+    val onKeepBig3: (Int) -> Unit = {},
 )
 
 @Composable
@@ -290,6 +292,17 @@ fun PlanScreen(
                 if (size.total < 3) Spacer(Modifier.weight((3 - size.total).toFloat()))
             }
         }
+        ui.smallNoteSlot?.let { i ->
+            item(key = "small-note-$i") {
+                com.gurnoor.orbit.ui.calendar.GentleNote(
+                    title = stringResource(R.string.small_note_title),
+                    body = stringResource(R.string.small_note_body),
+                    action = stringResource(R.string.small_note_move),
+                    onAction = { listActions.onMoveQuick(i) },
+                )
+                com.gurnoor.orbit.ui.components.CalmLink(stringResource(R.string.small_note_keep), { listActions.onKeepBig3(i) }, Modifier.fillMaxWidth())
+            }
+        }
 
         // ---------- To-dos: their own checklist (ticked = done, tap = make it a Big 3) ----------
         item(key = "todo-header") {
@@ -372,6 +385,7 @@ fun PlanScreen(
                                     tag = cand.task?.priority?.let { stringResource(R.string.tag_priority, it) },
                                     checked = picked,
                                     onLongClick = { candMenu = cand.key },
+                                    size = cand.size, sizeGuess = cand.sizeGuess, sizeMinutes = cand.minutes,
                                 )
                                 CandidateMenu(
                                     expanded = candMenu == cand.key,
@@ -521,7 +535,16 @@ private fun SlotTile(
         m.dashedBorder(c.textMuted.copy(alpha = 0.6f), OrbitTheme.sizes.selectedBorder, OrbitTheme.spacing.md, OrbitTheme.spacing.xxs, OrbitTheme.spacing.xxs)
     }
     Column(m.padding(OrbitTheme.spacing.md), verticalArrangement = Arrangement.SpaceBetween) {
-        Text("${index + 1}", style = OrbitTheme.type.slotNumber, color = if (filled) c.textPowder else c.textMuted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${index + 1}", style = OrbitTheme.type.slotNumber, color = if (filled) c.textPowder else c.textMuted)
+            if (candidate != null) {
+                Spacer(Modifier.weight(1f))
+                com.gurnoor.orbit.ui.components.SizeMark(
+                    candidate.size, guess = candidate.sizeGuess,
+                    description = com.gurnoor.orbit.ui.components.sizeDescription(candidate.size, candidate.minutes, candidate.sizeGuess),
+                )
+            }
+        }
         Spacer(Modifier.height(OrbitTheme.spacing.xs))
         Text(
             label ?: stringResource(if (optional) R.string.slot_optional else R.string.slot_pick),

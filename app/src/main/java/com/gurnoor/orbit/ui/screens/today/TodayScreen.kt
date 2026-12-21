@@ -60,6 +60,10 @@ import com.gurnoor.orbit.ui.components.OrbitTextField
 import com.gurnoor.orbit.ui.components.ProgressBar
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.TaskRow
+import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.sizeIsGuess
+import com.gurnoor.orbit.data.minutes
+import androidx.compose.foundation.background
 import com.gurnoor.orbit.ui.components.TextAction
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -83,15 +87,18 @@ data class TodayActions(
     val onTakeAsItComes: () -> Unit = {},
     val onCompleteThought: (DumpItemEntity) -> Unit = {},
     val onSeeDump: () -> Unit = {},
-    val onAdd: (String) -> Unit = {},
+    val onAdd: (String, com.gurnoor.orbit.domain.TaskSize?) -> Unit = { _, _ -> },
+    val onMoveQuick: (TaskEntity) -> Unit = {},
+    val onShape: (shift: Boolean) -> Unit = {},
+    val onKeepBig3: (TaskEntity) -> Unit = {},
     val onCloseDay: () -> Unit = {},
     val onAddContest: (ContestFeed.Contest) -> Unit = {},
     val onContestMenu: (ContestFeed.Contest) -> Unit = {},
 )
 
 @Composable
-fun TodayScreen(ui: TodayUi, a: TodayActions, day: PlannedDay? = null) {
-    OrbitScreen {
+fun TodayScreen(ui: TodayUi, a: TodayActions, day: PlannedDay? = null, overlay: (@Composable () -> Unit)? = null) {
+    OrbitScreen(overlay = overlay) {
         item(key = "header") { Header(ui, a.onSettings) }
         if (!ui.loaded) return@OrbitScreen
         if (ui.planned) planned(ui, a, day) else fresh(ui, a, day)
@@ -167,10 +174,15 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?
                             onToggle = { a.onToggle(t) },
                             onClick = { a.onOpenTask(t) },
                             tag = stringResource(R.string.tag_priority, t.priority),
+                            size = t.effectiveSize, sizeGuess = t.sizeIsGuess, sizeMinutes = t.minutes,
                         )
                     }
                 }
             }
+        }
+        // §4.3: a Quick task in the Big 3 gets one gentle question, once per task. Never blocks.
+        ui.bigThree.firstOrNull { it.status == TaskStatus.OPEN && it.size == com.gurnoor.orbit.domain.TaskSize.QUICK && !it.bigThreeNoteDismissed }?.let { t ->
+            item(key = "small-note-${t.id}") { SmallTaskNote({ a.onMoveQuick(t) }, { a.onKeepBig3(t) }) }
         }
     }
     item(key = "add") { QuickAdd(a.onAdd) }
@@ -179,6 +191,15 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?
     }
     todos(ui, a)
     day?.let { yourDay(it, a) }
+    item(key = "shape-links") {
+        // §5.1 / §5.7: Shape opens from the day; "Shift the rest →" only once an open block's end has passed. Never a notification.
+        val nowI = java.time.Instant.now()
+        val slipped = ui.tasks.any { it.status == TaskStatus.OPEN && it.scheduledEnd?.isBefore(nowI) == true }
+        Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.md)) {
+            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.shape_title), { a.onShape(false) })
+            if (slipped) com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.shift_link), { a.onShape(true) }, color = OrbitTheme.colors.textSecondary)
+        }
+    }
 }
 
 /**
@@ -304,7 +325,7 @@ private fun LittleSomething(ready: Boolean, onOpen: () -> Unit) {
 @Composable
 private fun taskMeta(t: TaskEntity): String {
     if (t.status == TaskStatus.DONE && t.completedAt != null) {
-        return stringResource(R.string.task_meta_done, Format.time(t.completedAt), XpRules.taskAward(t.slot))
+        return stringResource(R.string.task_meta_done, Format.time(t.completedAt), XpRules.taskAward(t.effectiveSize))
     }
     val parts = buildList {
         t.context?.let(::add)
@@ -316,16 +337,41 @@ private fun taskMeta(t: TaskEntity): String {
 }
 
 @Composable
-private fun QuickAdd(onAdd: (String) -> Unit) {
+private fun QuickAdd(onAdd: (String, com.gurnoor.orbit.domain.TaskSize?) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    OrbitTextField(
-        value = text, onValueChange = { text = it },
-        placeholder = stringResource(R.string.add_task_hint),
-        fill = OrbitTheme.colors.bgBase.copy(alpha = 0f),
-        leadingIcon = OrbitIcons.Plus,
-        onDone = { onAdd(text); text = "" },
-        focusBorder = true,
-    )
+    // The chip follows the words until it's tapped; then it's the user's choice.
+    var picked by rememberSaveable { mutableStateOf<com.gurnoor.orbit.domain.TaskSize?>(null) }
+    val shown = picked ?: com.gurnoor.orbit.domain.TaskSizer.guess(text).size
+    Column {
+        OrbitTextField(
+            value = text, onValueChange = { text = it },
+            placeholder = stringResource(R.string.add_task_hint),
+            fill = OrbitTheme.colors.bgBase.copy(alpha = 0f),
+            leadingIcon = OrbitIcons.Plus,
+            onDone = { onAdd(text, shown); text = ""; picked = null },
+            focusBorder = true,
+        )
+        androidx.compose.animation.AnimatedVisibility(text.isNotBlank()) {
+            com.gurnoor.orbit.ui.components.SizeChips(shown, { picked = it }, Modifier.padding(top = OrbitTheme.spacing.xs))
+        }
+    }
+}
+
+/** §4.3 GentleNote: "This one's small. Keep it with your quick ones?" Move it · Keep it here. */
+@Composable
+private fun SmallTaskNote(onMove: () -> Unit, onKeep: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(OrbitTheme.shapes.note).background(OrbitTheme.colors.accentPowderWash)
+            .padding(horizontal = OrbitTheme.spacing.md, vertical = OrbitTheme.spacing.sm),
+    ) {
+        Text(stringResource(R.string.small_note_title), style = OrbitTheme.type.label, color = OrbitTheme.colors.textPrimary)
+        Text(stringResource(R.string.small_note_body), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+        Spacer(Modifier.height(OrbitTheme.spacing.xs))
+        Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
+            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.small_note_move), onMove)
+            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.small_note_keep), onKeep, color = OrbitTheme.colors.textSecondary)
+        }
+    }
 }
 
 // ---------- 06 · fresh start ----------
@@ -357,6 +403,7 @@ private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions, day: PlannedDay?) 
                     open.distinctBy { it.id }.forEach { t ->
                         key(t.id) {
                             TaskRow(t.title, null, t.status == TaskStatus.DONE, { a.onToggle(t) }, onClick = { a.onOpenTask(t) },
+                                size = t.effectiveSize, sizeGuess = t.sizeIsGuess, sizeMinutes = t.minutes,
                                 tag = stringResource(R.string.tag_priority, t.priority))
                         }
                     }

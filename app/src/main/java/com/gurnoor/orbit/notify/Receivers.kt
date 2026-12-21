@@ -60,5 +60,7 @@ class RescheduleReceiver : BroadcastReceiver() {
         c.rollover()
         NudgeEngine.reschedule(context, c)
         OrbitWidgetUpdater.update(context)
+        // Boot, time change and update clear or shift alarms: tick the check-in now (§8.5).
+        com.gurnoor.orbit.wellbeing.CheckIns.tick(context)
     }
 }

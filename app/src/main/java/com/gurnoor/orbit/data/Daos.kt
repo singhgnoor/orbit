@@ -15,11 +15,19 @@ import java.time.LocalDateTime
 
 @Dao
 interface TaskDao {
-    @Query("SELECT * FROM tasks WHERE plannedFor = :date ORDER BY CASE WHEN slot IS NULL THEN 99 ELSE slot END, createdAt")
+    /** Let-go tasks never show on a day (they're off every list, kept in history). */
+    @Query("SELECT * FROM tasks WHERE plannedFor = :date AND status != 'LET_GO' ORDER BY CASE WHEN slot IS NULL THEN 99 ELSE slot END, createdAt")
     fun plannedFor(date: LocalDate): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE plannedFor = :date ORDER BY CASE WHEN slot IS NULL THEN 99 ELSE slot END, createdAt")
+    @Query("SELECT * FROM tasks WHERE plannedFor = :date AND status != 'LET_GO' ORDER BY CASE WHEN slot IS NULL THEN 99 ELSE slot END, createdAt")
     suspend fun plannedForOnce(date: LocalDate): List<TaskEntity>
+
+    /** Everything ever planned for a day, let-go included (Look back, "Is Orbit helping?"). */
+    @Query("SELECT * FROM tasks WHERE plannedFor = :date OR carriedFrom = :date OR (status = 'DONE' AND completedAt >= :from AND completedAt < :to)")
+    suspend fun touchingDay(date: LocalDate, from: LocalDateTime, to: LocalDateTime): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE status = 'OPEN' ORDER BY createdAt") suspend fun allOpen(): List<TaskEntity>
+    @Query("SELECT * FROM tasks") suspend fun all(): List<TaskEntity>
 
     /** Unscheduled open tasks: Plan candidates ("from earlier", Notion, dump → task). */
     @Query("SELECT * FROM tasks WHERE status = 'OPEN' AND plannedFor IS NULL ORDER BY suggestNext DESC, priority, createdAt DESC")
@@ -42,11 +50,14 @@ interface TaskDao {
     @Delete suspend fun delete(task: TaskEntity)
 
     /** Rollover: open tasks from earlier days move on quietly. Idempotent. */
-    @Query("UPDATE tasks SET carriedFrom = plannedFor, plannedFor = NULL, slot = NULL WHERE status = 'OPEN' AND plannedFor IS NOT NULL AND plannedFor < :today")
+    @Query("UPDATE tasks SET carriedFrom = plannedFor, plannedFor = NULL, slot = NULL, carryCount = carryCount + 1 WHERE status = 'OPEN' AND plannedFor IS NOT NULL AND plannedFor < :today")
     suspend fun rollover(today: LocalDate): Int
 
-    /** Clear the Big 3 of a day before re-saving it (planned tasks go back to unscheduled). */
-    @Query("UPDATE tasks SET plannedFor = NULL, slot = NULL WHERE plannedFor = :date AND status = 'OPEN'")
+    /**
+     * Clear the Big 3 of a day before re-saving it (its tasks go back to unscheduled). Orbit 3:
+     * tasks on the day outside the Big 3 (quick add, "Move it" quick ones) stay on the day.
+     */
+    @Query("UPDATE tasks SET plannedFor = NULL, slot = NULL WHERE plannedFor = :date AND status = 'OPEN' AND slot IS NOT NULL")
     suspend fun unplanOpen(date: LocalDate)
 
     @Query("SELECT COUNT(*) FROM tasks WHERE status = 'DONE' AND completedAt >= :from AND completedAt < :to")
@@ -232,4 +243,25 @@ interface CalendarDao {
     @Query("DELETE FROM semesters") suspend fun clearSemesters()
     @Query("DELETE FROM courses") suspend fun clearCourses()
     @Query("DELETE FROM course_slots") suspend fun clearSlots()
+}
+
+/** Orbit 3 (ORBIT_3_SPEC §5.5, §5.6, §7.1). Nothing here is ever deleted. */
+@Dao
+interface ShapeDao {
+    @Query("SELECT * FROM everyday_blocks ORDER BY `order`, id") fun everyday(): Flow<List<EverydayBlockEntity>>
+    @Query("SELECT * FROM everyday_blocks ORDER BY `order`, id") suspend fun everydayOnce(): List<EverydayBlockEntity>
+    @Insert suspend fun insertEveryday(b: EverydayBlockEntity): Long
+    @Update suspend fun updateEveryday(b: EverydayBlockEntity)
+
+    @Query("SELECT * FROM everyday_overrides WHERE date = :date") fun overrides(date: LocalDate): Flow<List<EverydayOverrideEntity>>
+    @Query("SELECT * FROM everyday_overrides WHERE date = :date") suspend fun overridesOnce(date: LocalDate): List<EverydayOverrideEntity>
+    @Upsert suspend fun upsertOverride(o: EverydayOverrideEntity)
+
+    @Query("SELECT * FROM task_reviews WHERE date = :date") fun reviews(date: LocalDate): Flow<List<TaskReviewEntity>>
+    @Query("SELECT * FROM task_reviews WHERE date = :date") suspend fun reviewsOnce(date: LocalDate): List<TaskReviewEntity>
+    @Query("SELECT * FROM task_reviews") suspend fun allReviews(): List<TaskReviewEntity>
+    @Upsert suspend fun upsertReview(r: TaskReviewEntity)
+
+    @Query("SELECT * FROM task_durations") suspend fun durations(): List<TaskDurationEntity>
+    @Upsert suspend fun upsertDuration(d: TaskDurationEntity)
 }

@@ -6,6 +6,10 @@ import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.DumpItemEntity
 import com.gurnoor.orbit.data.PlanPick
 import com.gurnoor.orbit.data.TaskEntity
+import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.sizeIsGuess
+import com.gurnoor.orbit.data.minutes
+import com.gurnoor.orbit.data.withGuessedSize
 import com.gurnoor.orbit.domain.DumpTag
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.PlanSizing
@@ -48,7 +52,12 @@ data class Candidate(
     val pick: PlanPick,
     val task: TaskEntity? = null,
     val dump: DumpItemEntity? = null,
-)
+) {
+    /** Orbit 3: the task's size, or the guess for thoughts and pre-3.0 tasks (faded). */
+    val size: com.gurnoor.orbit.domain.TaskSize get() = task?.effectiveSize ?: com.gurnoor.orbit.domain.TaskSizer.guess(title).size
+    val sizeGuess: Boolean get() = task?.sizeIsGuess ?: true
+    val minutes: Int get() = task?.minutes ?: com.gurnoor.orbit.domain.TaskSizer.guess(title).let { it.minutes ?: it.size.defaultMinutes }
+}
 
 data class PlanUi(
     val forToday: Boolean,
@@ -60,6 +69,8 @@ data class PlanUi(
     val ready: Boolean,
     /** #todo thoughts: their own checklist, ticked off when done (not mixed into candidates). */
     val todos: List<Candidate> = emptyList(),
+    /** §4.3: the slot whose Quick pick gets the gentle note (one at a time), or null. */
+    val smallNoteSlot: Int? = null,
 ) {
     val size: PlanSizing.Size get() = PlanSizing.sizeFor(energy)
     val pickedKeys: Set<String> get() = slots.filterNotNull().map { it.key }.toSet()
@@ -141,11 +152,11 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         val task = when (val pick = cand.pick) {
             is PlanPick.Existing -> c.db.tasks().byId(pick.taskId)
             is PlanPick.FromDump -> c.db.dump().byId(pick.dumpId)?.let { item ->
-                val id = c.db.tasks().insert(TaskEntity(title = item.text, source = TaskSource.DUMP, createdAt = item.createdAt, suggestNext = true))
+                val id = c.db.tasks().insert(TaskEntity(title = item.text, source = TaskSource.DUMP, createdAt = item.createdAt, suggestNext = true).withGuessedSize())
                 c.db.dump().update(item.copy(triagedTo = Triage.TOMORROW))
                 c.db.tasks().byId(id)
             }
-            is PlanPick.NewText -> c.db.tasks().byId(c.db.tasks().insert(TaskEntity(title = pick.text, createdAt = c.clock.now(), suggestNext = true)))
+            is PlanPick.NewText -> c.db.tasks().byId(c.db.tasks().insert(TaskEntity(title = pick.text, createdAt = c.clock.now(), suggestNext = true).withGuessedSize()))
         } ?: return null
         slots.update { l -> l.toMutableList().also { it[index] = Candidate("t${task.id}", cand.title, PlanPick.Existing(task.id), task = task) } }
         return task
@@ -225,8 +236,16 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         slots.value.forEachIndexed { i, cand -> if (i >= total) cand?.scheduledTaskId()?.let { id -> viewModelScope.launch { unschedule(id) } } }
     }
 
-    val ui: StateFlow<PlanUi> = combine(combine(energy, step) { e, s -> e to s }, slots, candidates, ready, todos) { (e, s), sl, cands, r, td ->
-        PlanUi(forToday, date, e, s, sl, cands, r, td)
+    /** Picks whose small-task note was answered here (thoughts and new text have no task row yet). */
+    private val smallNoteDone = MutableStateFlow<Set<String>>(emptySet())
+
+    val ui: StateFlow<PlanUi> = combine(combine(energy, step, smallNoteDone) { e, s, d -> Triple(e, s, d) }, slots, candidates, ready, todos) { (e, s, done), sl, cands, r, td ->
+        val note = sl.indexOfFirst { cand ->
+            cand != null && cand.key !in done && cand.size == com.gurnoor.orbit.domain.TaskSize.QUICK &&
+                // Pre-3.0 tasks only carry a guess: no note for those. Thoughts and new text are sized now.
+                (cand.task?.let { it.size != null && !it.bigThreeNoteDismissed } ?: true)
+        }.takeIf { it >= 0 }
+        PlanUi(forToday, date, e, s, sl, cands, r, td, note)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlanUi(forToday, date, Energy.STEADY, 1, listOf(null, null, null), emptyList(), false))
 
     init {
@@ -324,7 +343,8 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
             releaseIfPicked(cand)
             val taskId = c.tasks.completeDumpItem(item)
             OrbitWidgetUpdater.update(c.appContext)
-            _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.todo_snack_done, com.gurnoor.orbit.domain.XpRules.OTHER_TASK) {
+            val xp = com.gurnoor.orbit.domain.XpRules.taskAward(com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size)
+            _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.todo_snack_done, xp) {
                 c.tasks.undoCompleteDumpItem(item, taskId)
                 OrbitWidgetUpdater.update(c.appContext)
             }
@@ -365,6 +385,26 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
             c.tasks.letGo(original)
             _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.cand_snack_let_go) { c.tasks.restore(original) }
         }
+    }
+
+    /** §4.3 "Move it": out of the Big 3, kept on this day with the quick ones. */
+    fun moveToQuickOnes(index: Int) = viewModelScope.launch {
+        val cand = slots.value.getOrNull(index) ?: return@launch
+        val task = writeLock.withLock { ensureTask(index) } ?: return@launch
+        releaseIfPicked(slots.value[index] ?: cand)
+        c.db.tasks().byId(task.id)?.let { c.db.tasks().update(it.copy(plannedFor = date, slot = null, suggestNext = false, bigThreeNoteDismissed = true)) }
+        smallNoteDone.update { it + cand.key + "t${task.id}" }
+        OrbitWidgetUpdater.update(c.appContext)
+    }
+
+    /** §4.3 "Keep it here": never asked again for this task. */
+    fun keepInBigThree(index: Int) = viewModelScope.launch {
+        val cand = slots.value.getOrNull(index) ?: return@launch
+        smallNoteDone.update { it + cand.key }
+        // Make it a task now so the answer sticks to it (Today won't ask again).
+        val task = writeLock.withLock { ensureTask(index) } ?: return@launch
+        smallNoteDone.update { it + "t${task.id}" }
+        c.tasks.keepInBigThree(task.id)
     }
 
     fun undoLast() {

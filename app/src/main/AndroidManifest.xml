@@ -23,8 +23,23 @@
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
 
+    <!-- Orbit 3 · the 15-minute check-in only: one non-waking exact alarm (ORBIT_3_SPEC §8.5). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+    </queries>
+
+    <!-- Orbit 3 · Phone: app names and icons on Android 11+ (§8.3, §8.6). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <!-- Android 11+ package visibility: lets SpeechRecognizer find the recognition service. -->
@@ -91,6 +106,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Orbit 3 · check-in tick (one ELAPSED_REALTIME alarm) and its notification buttons. -->
+        <receiver android:name=".wellbeing.CheckInReceiver" android:exported="false" />
+        <receiver android:name=".wellbeing.CheckInReplyReceiver" android:exported="false" />
 
         <!-- Home-screen widget (Glance). -->
         <receiver android:name=".widget.OrbitWidgetReceiver" android:exported="true">

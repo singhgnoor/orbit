@@ -123,6 +123,10 @@ fun TaskRow(
     onLongClick: (() -> Unit)? = null,
     /** A trailing text action instead of a tag (e.g. "+ Big 3" on a to-do). */
     trailing: (@Composable () -> Unit)? = null,
+    /** Orbit 3: the size mark before the title (faded when [sizeGuess]). */
+    size: com.gurnoor.orbit.domain.TaskSize? = null,
+    sizeGuess: Boolean = false,
+    sizeMinutes: Int? = null,
 ) {
     val c = OrbitTheme.colors
     val haptics = LocalHapticFeedback.current
@@ -155,6 +159,13 @@ fun TaskRow(
                 },
             contentAlignment = Alignment.Center,
         ) { OrbitCheckbox(checked) }
+        if (size != null) {
+            SizeMark(
+                size, done = done, guess = sizeGuess,
+                description = sizeDescription(size, sizeMinutes ?: size.defaultMinutes, sizeGuess),
+            )
+            Spacer(Modifier.width(OrbitTheme.spacing.xs))
+        }
         Column(Modifier.weight(1f).padding(vertical = OrbitTheme.spacing.sm)) {
             Text(
                 title,

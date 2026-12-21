@@ -18,6 +18,8 @@ import com.gurnoor.orbit.domain.SleepGuesser
 import com.gurnoor.orbit.domain.SleepSource
 import com.gurnoor.orbit.domain.TaskSource
 import com.gurnoor.orbit.domain.TaskStatus
+import com.gurnoor.orbit.domain.TaskSize
+import com.gurnoor.orbit.domain.TaskSizer
 import com.gurnoor.orbit.domain.Triage
 import com.gurnoor.orbit.domain.XpRules
 import kotlinx.coroutines.flow.Flow
@@ -85,12 +87,12 @@ class PlanRepository(
                     }
                     is PlanPick.FromDump -> db.dump().byId(pick.dumpId)?.let { item ->
                         db.tasks().insert(
-                            TaskEntity(title = item.text, source = TaskSource.DUMP, plannedFor = date, slot = slot, createdAt = item.createdAt),
+                            TaskEntity(title = item.text, source = TaskSource.DUMP, plannedFor = date, slot = slot, createdAt = item.createdAt).withGuessedSize(),
                         )
                         db.dump().update(item.copy(triagedTo = Triage.TOMORROW))
                     }
                     is PlanPick.NewText -> db.tasks().insert(
-                        TaskEntity(title = pick.text.trim(), plannedFor = date, slot = slot, createdAt = now),
+                        TaskEntity(title = pick.text.trim(), plannedFor = date, slot = slot, createdAt = now).withGuessedSize(),
                     )
                 }
             }
@@ -136,7 +138,8 @@ class TaskRepository(
     suspend fun complete(task: TaskEntity) {
         if (task.status == TaskStatus.DONE) return
         db.tasks().update(task.copy(status = TaskStatus.DONE, completedAt = clock.now()))
-        xp.award(XpRules.taskKey(task.id), XpRules.taskAward(task.slot), "Done: ${task.title}")
+        // Orbit 3: XP follows size (Quick 10, Medium 20, Deep 40), whatever the slot.
+        xp.award(XpRules.taskKey(task.id), XpRules.taskAward(task.effectiveSize), "Done: ${task.title}")
         drops.onCompletion(clock.today())
     }
 
@@ -153,18 +156,57 @@ class TaskRepository(
         db.tasks().update(task.copy(plannedFor = null, slot = null, carriedFrom = task.plannedFor ?: clock.today(), suggestNext = true))
     }
 
-    suspend fun edit(task: TaskEntity, title: String, note: String) {
+    /**
+     * [size] non-null = the user chose it in the sheet (confirmed from then on). A new title
+     * re-guesses only a size that was never confirmed.
+     */
+    suspend fun edit(task: TaskEntity, title: String, note: String, size: TaskSize? = null) {
         if (title.isBlank()) return
-        db.tasks().update(task.copy(title = title.trim(), note = note.trim()))
+        val fresh = db.tasks().byId(task.id) ?: task
+        var t = fresh.copy(title = title.trim(), note = note.trim())
+        t = when {
+            size != null -> t.copy(size = size, sizeConfirmed = true, estimateMin = if (size == fresh.size) fresh.estimateMin else null)
+            !fresh.sizeConfirmed && t.title != fresh.title -> TaskSizer.guess(t.title).let { g -> t.copy(size = g.size, estimateMin = g.minutes) }
+            else -> t
+        }
+        db.tasks().update(t)
     }
 
+    /** §4.3 "Move it": a Quick task leaves the Big 3 and stays on its day with the quick ones. */
+    suspend fun moveOutOfBigThree(taskId: Long) {
+        val t = db.tasks().byId(taskId) ?: return
+        db.tasks().update(t.copy(slot = null, bigThreeNoteDismissed = true))
+    }
+
+    /** §4.3 "Keep it here": never asked again for this task. */
+    suspend fun keepInBigThree(taskId: Long) {
+        val t = db.tasks().byId(taskId) ?: return
+        db.tasks().update(t.copy(bigThreeNoteDismissed = true))
+    }
+
+    /**
+     * Only for undoing something just created (an Undo). The user's tasks are never deleted:
+     * "Let it go" keeps them as LET_GO ([letGo]).
+     */
     suspend fun delete(task: TaskEntity) {
         xp.revokeTaskAward(task.id)
         db.tasks().delete(task)
     }
 
-    suspend fun add(title: String, plannedFor: LocalDate? = null, slot: Int? = null): Long =
-        db.tasks().insert(TaskEntity(title = title.trim(), plannedFor = plannedFor, slot = slot, createdAt = clock.now()))
+    /** New tasks get a size: the user's pick ([size] confirmed) or TaskSizer's guess, with any explicit minutes. */
+    /**
+     * New tasks get a size. With [size] (the chips were on screen, preselected or changed) it's
+     * the user's choice; without, TaskSizer's guess, shown faded until confirmed or placed.
+     */
+    suspend fun add(title: String, plannedFor: LocalDate? = null, slot: Int? = null, size: TaskSize? = null): Long {
+        val g = TaskSizer.guess(title)
+        return db.tasks().insert(
+            TaskEntity(
+                title = title.trim(), plannedFor = plannedFor, slot = slot, createdAt = clock.now(),
+                size = size ?: g.size, sizeConfirmed = size != null, estimateMin = g.minutes?.takeIf { size == null || size == g.size },
+            ),
+        )
+    }
 
     /**
      * Completes a dump thought (fresh-start list, a to-do ticked off). It becomes a done task for
@@ -172,7 +214,7 @@ class TaskRepository(
      */
     suspend fun completeDumpItem(item: DumpItemEntity): Long {
         val id = db.tasks().insert(
-            TaskEntity(title = item.text, source = TaskSource.DUMP, plannedFor = clock.today(), createdAt = item.createdAt),
+            TaskEntity(title = item.text, source = TaskSource.DUMP, plannedFor = clock.today(), createdAt = item.createdAt).withGuessedSize(),
         )
         db.dump().update(item.copy(triagedTo = Triage.TASK))
         db.tasks().byId(id)?.let { complete(it) }
@@ -200,8 +242,21 @@ class TaskRepository(
         if (db.tasks().byId(original.id) == null) db.tasks().insert(original) else db.tasks().update(original)
     }
 
-    /** "Let it go": off the list for good (Undo brings it back). */
-    suspend fun letGo(task: TaskEntity) { db.tasks().byId(task.id)?.let { delete(it) } }
+    /**
+     * "Let it go" (Orbit 3 §7.1): off every list, kept in history with status LET_GO. Never a
+     * delete. The XP rule is unchanged: a task that leaves loses its own award (open tasks have none).
+     */
+    suspend fun letGo(task: TaskEntity) {
+        val fresh = db.tasks().byId(task.id) ?: return
+        xp.revokeTaskAward(fresh.id)
+        db.tasks().update(fresh.copy(status = TaskStatus.LET_GO, letGoAt = clock.instant(), plannedFor = null, slot = null, completedAt = null))
+    }
+
+    /** Sets the size the user chose: never guessed over again. [minutes] keeps an exact length. */
+    suspend fun setSize(task: TaskEntity, size: TaskSize, minutes: Int? = task.estimateMin) {
+        val fresh = db.tasks().byId(task.id) ?: return
+        db.tasks().update(fresh.copy(size = size, sizeConfirmed = true, estimateMin = minutes))
+    }
 
     suspend fun rollover(today: LocalDate) = db.tasks().rollover(today)
 }
@@ -220,12 +275,16 @@ class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock)
     /** The Dump screen's list: untriaged thoughts + ones that went on the calendar. */
     val inboxWithCalendar: Flow<List<DumpItemEntity>> = db.dump().inboxWithCalendar()
 
-    suspend fun triage(item: DumpItemEntity, to: Triage) {
+    /** [size]: chosen on the triage chips (Orbit 3 §4.3); null = TaskSizer's guess. */
+    suspend fun triage(item: DumpItemEntity, to: Triage, size: TaskSize? = null) {
         val now = clock.now()
         db.withTransaction {
             when (to) {
                 Triage.TOMORROW, Triage.TASK -> db.tasks().insert(
-                    TaskEntity(title = item.text, source = TaskSource.DUMP, createdAt = item.createdAt, suggestNext = to == Triage.TOMORROW),
+                    TaskEntity(
+                        title = item.text, source = TaskSource.DUMP, createdAt = item.createdAt, suggestNext = to == Triage.TOMORROW,
+                        size = size, sizeConfirmed = size != null,
+                    ).withGuessedSize(),
                 )
                 Triage.NOTE -> db.notes().insert(
                     NoteEntity(

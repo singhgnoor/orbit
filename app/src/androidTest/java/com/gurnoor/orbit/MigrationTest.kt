@@ -99,4 +99,43 @@ class MigrationTest {
             }
         }
     }
+    /** ORBIT_3_SPEC §11.1: every v4 row survives 4 → 5, in every table. */
+    @Test fun v4ToV5KeepsEveryRowAndAddsSafeDefaults() {
+        val d = LocalDate.of(2026, 11, 10).toEpochDay()
+        val tables = listOf(
+            "tasks", "dump_items", "notes", "habits", "habit_checks", "rest_days", "day_plans", "xp_events", "treats",
+            "treat_redemptions", "intentions", "drop_events", "mood_entries", "sleep_entries", "orbit_events", "contest_cache",
+            "semesters", "courses", "course_slots",
+        )
+        val before = mutableMapOf<String, Int>()
+        helper.createDatabase(name, 4).use { db ->
+            db.execSQL("INSERT INTO tasks (id, title, note, source, externalId, priority, dueAt, plannedFor, slot, status, completedAt, createdAt, carriedFrom, context, suggestNext, calendarEventId, scheduledStart, scheduledEnd) VALUES (1, 'Read chapter 4', 'n', 'MANUAL', NULL, 1, NULL, $d, 1, 'OPEN', NULL, 1000, NULL, NULL, 0, 77, 5000, 6000)")
+            db.execSQL("INSERT INTO tasks (id, title, note, source, externalId, priority, dueAt, plannedFor, slot, status, completedAt, createdAt, carriedFrom, context, suggestNext, calendarEventId, scheduledStart, scheduledEnd) VALUES (2, 'Reply to Sam', '', 'DUMP', NULL, 2, NULL, NULL, NULL, 'DONE', 2000, 1000, $d, 'Project', 1, NULL, NULL, NULL)")
+            db.execSQL("INSERT INTO dump_items (id, text, tag, createdAt, triagedTo, calendarEventId, parsedJson, calendarOfferDismissedAt, capturedVia, byVoice, calendarOfferPending) VALUES (1, 'Dentist friday 3pm', 'TODO', 2000, 'NONE', NULL, NULL, NULL, 'WIDGET', 1, 1)")
+            db.execSQL("INSERT INTO notes (id, title, body, tag, pinned, fromDump, createdAt, updatedAt) VALUES (1, 'Project report — notes', 'Start with the results', 'PROJECT', 1, 0, 1000, 2000)")
+            db.execSQL("INSERT INTO habits (id, name, scheduleCaption, daysMask, `order`, archived, kind, target, unit, moment, icon, activeInLog) VALUES (1, 'Read', '', NULL, 0, 0, 'MANUAL', 1, NULL, 'ANY', 'book', 1)")
+            db.execSQL("INSERT INTO habit_checks (habitId, date, source, value, at, overrideAuto) VALUES (1, $d, 'MANUAL', 1, 3000, 0)")
+            db.execSQL("INSERT INTO rest_days (date) VALUES ($d)")
+            db.execSQL("INSERT INTO day_plans (date, energy, setAt, skippedAt, feeling, reflection) VALUES ($d, 'STEADY', 4000, NULL, NULL, NULL)")
+            db.execSQL("INSERT INTO xp_events (id, `key`, amount, reason, at) VALUES (1, 'task:2', 30, 'Done: Reply to Sam', 2000)")
+            db.execSQL("INSERT INTO treats (id, name, icon, cost, archived) VALUES (1, 'Movie night', 'film', 600, 0)")
+            db.execSQL("INSERT INTO treat_redemptions (id, treatId, cost, at) VALUES (1, 1, 600, 5000)")
+            db.execSQL("INSERT INTO mood_entries (date, mood, reasons, note, loggedAt, sealedAt) VALUES ($d, 'HAPPY', 'People', NULL, 6000, 7000)")
+            db.execSQL("INSERT INTO sleep_entries (date, bedAt, wakeAt, source, confirmedAt, isFallback) VALUES ($d, 1000, 2000, 'MANUAL', 3000, 0)")
+            for (t in tables) db.query("SELECT COUNT(*) FROM `$t`").use { c -> c.moveToFirst(); before[t] = c.getInt(0) }
+        }
+        helper.runMigrationsAndValidate(name, 5, true, *Migrations.ALL).use { db ->
+            for (t in tables) db.query("SELECT COUNT(*) FROM `$t`").use { c -> c.moveToFirst(); assertEquals(t, before[t], c.getInt(0)) }
+            db.query("SELECT title, calendarEventId, scheduledStart, size, sizeConfirmed, estimateMin, carryCount, bigThreeNoteDismissed, letGoAt, status FROM tasks ORDER BY id").use { c ->
+                c.moveToFirst()
+                assertEquals("Read chapter 4", c.getString(0)); assertEquals(77, c.getInt(1)); assertEquals(5000L, c.getLong(2))
+                assert(c.isNull(3)); assertEquals(0, c.getInt(4)); assert(c.isNull(5)); assertEquals(0, c.getInt(6)); assertEquals(0, c.getInt(7)); assert(c.isNull(8))
+                c.moveToNext(); assertEquals("DONE", c.getString(9))
+            }
+            db.query("SELECT amount FROM xp_events WHERE `key` = 'task:2'").use { c -> c.moveToFirst(); assertEquals(30, c.getInt(0)) }
+            for (t in listOf("task_reviews", "everyday_blocks", "everyday_overrides", "task_durations")) {
+                db.query("SELECT COUNT(*) FROM `$t`").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+            }
+        }
+    }
 }

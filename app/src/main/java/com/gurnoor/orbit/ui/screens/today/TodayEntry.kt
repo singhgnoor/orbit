@@ -31,6 +31,13 @@ import com.gurnoor.orbit.ui.components.OrbitButton
 import com.gurnoor.orbit.ui.components.OrbitSheet
 import com.gurnoor.orbit.ui.components.OrbitTextField
 import com.gurnoor.orbit.ui.components.TaskRow
+import com.gurnoor.orbit.ui.components.SizeChips
+import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.sizeIsGuess
+import com.gurnoor.orbit.data.minutes
+import com.gurnoor.orbit.domain.TaskSize
+import com.gurnoor.orbit.domain.TaskSizer
+import androidx.compose.foundation.layout.fillMaxSize
 import com.gurnoor.orbit.ui.todayEvents
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 
@@ -43,10 +50,12 @@ fun TodayEntry(
     onReveal: () -> Unit,
     onDump: () -> Unit,
     onCloseDay: () -> Unit = {},
+    onShape: (shift: Boolean) -> Unit = {},
 ) {
     val vm: TodayViewModel = viewModel { TodayViewModel(container, container.todayEvents()) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val day by vm.dayPlan.collectAsStateWithLifecycle()
+    val undo by vm.undo.collectAsStateWithLifecycle()
     var contestMenu by remember { mutableStateOf<com.gurnoor.orbit.domain.ContestFeed.Contest?>(null) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -67,11 +76,19 @@ fun TodayEntry(
             onCompleteThought = { vm.completeThought(it) },
             onSeeDump = onDump,
             onAdd = vm::addToday,
+            onMoveQuick = vm::moveToQuickOnes,
+            onShape = onShape,
+            onKeepBig3 = vm::keepInBigThree,
             onCloseDay = onCloseDay,
             onAddContest = { vm.addContest(it) },
             onContestMenu = { contestMenu = it },
         ),
         day = day,
+        overlay = {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+                com.gurnoor.orbit.ui.calendar.UndoSnackbar(undo?.let { stringResource(it.message) }, onUndo = vm::undoLast, onTimeout = vm::undoGone)
+            }
+        },
     )
 
     contestMenu?.let { contest ->
@@ -91,9 +108,9 @@ fun TodayEntry(
         EditTaskSheet(
             task,
             onDismiss = { editing = null },
-            onSave = { title, note -> vm.edit(task, title, note) },
+            onSave = { title, note, size -> vm.edit(task, title, note, size) },
             onMove = { vm.moveToTomorrow(task) },
-            onDelete = { vm.delete(task) },
+            onLetGo = { vm.letGo(task) },
         )
     }
     if (picking) {
@@ -107,10 +124,14 @@ fun TodayEntry(
 }
 
 @Composable
-private fun EditTaskSheet(task: TaskEntity, onDismiss: () -> Unit, onSave: (String, String) -> Unit, onMove: () -> Unit, onDelete: () -> Unit) {
+private fun EditTaskSheet(task: TaskEntity, onDismiss: () -> Unit, onSave: (String, String, TaskSize?) -> Unit, onMove: () -> Unit, onLetGo: () -> Unit) {
     var title by rememberSaveable(task.id) { mutableStateOf(task.title) }
     var note by rememberSaveable(task.id) { mutableStateOf(task.note) }
-    OrbitSheet(onDismiss = { onSave(title, note); onDismiss() }) {
+    // Null until a chip is tapped: an untouched size stays as it was (or keeps following the words).
+    var picked by rememberSaveable(task.id) { mutableStateOf<TaskSize?>(null) }
+    val shown = picked ?: if (task.sizeConfirmed) task.effectiveSize else (if (title != task.title) TaskSizer.guess(title).size else task.effectiveSize)
+    val save = { onSave(title, note, picked) }
+    OrbitSheet(onDismiss = { save(); onDismiss() }) {
         Text(stringResource(R.string.edit_task_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
         Spacer(Modifier.height(OrbitTheme.spacing.md))
         OrbitTextField(title, { title = it }, stringResource(R.string.edit_task_name_hint), focusBorder = true, style = OrbitTheme.type.bodyLg)
@@ -120,13 +141,18 @@ private fun EditTaskSheet(task: TaskEntity, onDismiss: () -> Unit, onSave: (Stri
             singleLine = false, minLines = 3, focusBorder = true,
             imeAction = androidx.compose.ui.text.input.ImeAction.Default,
         )
+        Spacer(Modifier.height(OrbitTheme.spacing.md))
+        Text(stringResource(R.string.size_label), style = OrbitTheme.type.label, color = OrbitTheme.colors.textSecondary)
+        Spacer(Modifier.height(OrbitTheme.spacing.xs))
+        SizeChips(shown, { picked = it })
         Spacer(Modifier.height(OrbitTheme.spacing.lg))
-        OrbitButton(stringResource(R.string.action_save), { onSave(title, note); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
+        OrbitButton(stringResource(R.string.action_save), { save(); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
         if (task.status == com.gurnoor.orbit.domain.TaskStatus.OPEN) {
             Spacer(Modifier.height(OrbitTheme.spacing.xs))
-            OrbitButton(stringResource(R.string.edit_task_move), { onSave(title, note); onMove(); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Calm)
+            OrbitButton(stringResource(R.string.edit_task_move), { save(); onMove(); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Calm)
+            // Orbit 3: never a delete. Let go = off every list, kept in history.
+            CalmLink(stringResource(R.string.edit_task_let_go), { save(); onLetGo(); onDismiss() }, Modifier.fillMaxWidth())
         }
-        CalmLink(stringResource(R.string.action_delete), { onDelete(); onDismiss() }, Modifier.fillMaxWidth())
     }
 }
 

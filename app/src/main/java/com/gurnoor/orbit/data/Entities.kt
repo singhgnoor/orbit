@@ -20,6 +20,7 @@ import com.gurnoor.orbit.domain.Feeling
 import com.gurnoor.orbit.domain.NoteTag
 import com.gurnoor.orbit.domain.TaskSource
 import com.gurnoor.orbit.domain.TaskStatus
+import com.gurnoor.orbit.domain.TaskSize
 import com.gurnoor.orbit.domain.Triage
 import java.time.Instant
 import java.time.LocalDate
@@ -53,6 +54,76 @@ data class TaskEntity(
     val calendarEventId: Long? = null,
     val scheduledStart: Instant? = null,
     val scheduledEnd: Instant? = null,
+    // Orbit 3 (ORBIT_3_SPEC §11.1).
+    /** Null on tasks from before 3.0: the screens show the guess, faded, until it's confirmed. */
+    val size: TaskSize? = null,
+    /** The user chose the size: it's never guessed over again. */
+    @ColumnInfo(defaultValue = "0") val sizeConfirmed: Boolean = false,
+    /** Exact minutes from the text ("90 min") or the length chip; null = the size's default. */
+    val estimateMin: Int? = null,
+    /** How many times rollover moved it on (Look back asks after three). */
+    @ColumnInfo(defaultValue = "0") val carryCount: Int = 0,
+    /** "This one's small…" was answered for this task: never asked twice. */
+    @ColumnInfo(defaultValue = "0") val bigThreeNoteDismissed: Boolean = false,
+    /** Set with status LET_GO: off the list, kept in history. */
+    val letGoAt: Instant? = null,
+)
+
+/** The size to show and award: the chosen one, or TaskSizer's guess for tasks from before 3.0. */
+val TaskEntity.effectiveSize: TaskSize get() = size ?: com.gurnoor.orbit.domain.TaskSizer.guess(title).size
+
+/** True when the size is only a guess (shown faded until confirmed or placed, §4.3). */
+val TaskEntity.sizeIsGuess: Boolean get() = size == null || (!sizeConfirmed && scheduledStart == null)
+
+/** A new task without a size gets TaskSizer's guess (unconfirmed) and any explicit minutes. */
+fun TaskEntity.withGuessedSize(): TaskEntity {
+    if (size != null) return this
+    val g = com.gurnoor.orbit.domain.TaskSizer.guess(title)
+    return copy(size = g.size, estimateMin = estimateMin ?: g.minutes)
+}
+
+/** Minutes this task takes: the exact estimate, else the size's default. */
+val TaskEntity.minutes: Int get() = estimateMin ?: effectiveSize.defaultMinutes
+
+/** Look back (§7.1): one row per planned task per day. */
+@Entity(tableName = "task_reviews", primaryKeys = ["taskId", "date"], indices = [Index("date")])
+data class TaskReviewEntity(
+    val taskId: Long,
+    val date: LocalDate,
+    /** DONE | NOT_TODAY */
+    val outcome: String,
+    /** DAY_FULL | BIGGER | CAME_UP | DIDNT_FEEL (optional) */
+    val reason: String? = null,
+)
+
+/** Everyday blocks (§5.5): meals, getting ready, the gym. Stay in Orbit, never on Google Calendar. */
+@Entity(tableName = "everyday_blocks")
+data class EverydayBlockEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val icon: String,
+    val minutes: Int,
+    /** Minutes of the day. */
+    val windowStart: Int,
+    val windowEnd: Int,
+    /** Bit 0 = Monday … bit 6 = Sunday. */
+    val daysMask: Int,
+    val enabled: Boolean,
+    val order: Int,
+)
+
+/** One day's change to an everyday block: dragged elsewhere ([start], minutes of day) or taken off. */
+@Entity(tableName = "everyday_overrides", primaryKeys = ["blockId", "date"])
+data class EverydayOverrideEntity(val blockId: Long, val date: LocalDate, val start: Int? = null, val skipped: Boolean = false)
+
+/** DurationLearner samples (§5.6): how long a placed task took, from the tick. */
+@Entity(tableName = "task_durations", indices = [Index("kind")])
+data class TaskDurationEntity(
+    @PrimaryKey val taskId: Long,
+    val kind: String,
+    val plannedMin: Int,
+    val estimatedMin: Int,
+    val at: Instant,
 )
 
 @Entity(tableName = "dump_items")

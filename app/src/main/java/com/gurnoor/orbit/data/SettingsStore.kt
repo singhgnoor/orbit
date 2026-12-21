@@ -92,6 +92,21 @@ data class Settings(
     val tileAddPromptShown: Boolean = false,
     /** Debug only: SAMPLE / NOTHING / NETWORK replaces real speech with a scripted fake. */
     val debugFakeSpeech: String? = null,
+    // Orbit 3 · Phone (ORBIT_3_SPEC §8).
+    /** The 15-minute check-in (§8.5). Which apps is per app in wellbeing.db. */
+    val checkInsOn: Boolean = true,
+    /** §5.5 breathing room between suggested blocks. */
+    val breathingRoom: Boolean = true,
+    /** S4 was opened once (Shape offers it until then). */
+    val everydaySeen: Boolean = false,
+    /** Minutes of one stretch before the check-in (10–60). */
+    val checkInMinutes: Int = 15,
+    /** The first-opening label review (§8.4) was done or skipped. */
+    val phoneLabelsReviewed: Boolean = false,
+    /** The calm screen about exact alarms and battery was shown (§8.5). */
+    val checkInTimingExplained: Boolean = false,
+    /** Orbit dev only (timing spike): check-in limit in seconds. Ignored outside the dev build. */
+    val debugCheckInSeconds: Int? = null,
 ) {
     companion object {
         val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
@@ -177,6 +192,13 @@ class SettingsStore(private val context: Context) {
         val fakeCalendar = booleanPreferencesKey("use_fake_calendar")
         val debugTime = intPreferencesKey("debug_time_of_day")
         val pendingRemovals = stringSetPreferencesKey("pending_removals")
+        val checkInsOn = booleanPreferencesKey("check_ins_on")
+        val breathingRoom = booleanPreferencesKey("breathing_room")
+        val everydaySeen = booleanPreferencesKey("everyday_seen")
+        val checkInMinutes = intPreferencesKey("check_in_minutes")
+        val labelsReviewed = booleanPreferencesKey("phone_labels_reviewed")
+        val timingExplained = booleanPreferencesKey("check_in_timing_explained")
+        val debugCheckInSeconds = intPreferencesKey("debug_check_in_seconds")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -226,6 +248,13 @@ class SettingsStore(private val context: Context) {
             quickCaptureExplained = p[K.qcExplained] ?: false,
             tileAddPromptShown = p[K.tilePrompt] ?: false,
             debugFakeSpeech = p[K.fakeSpeech],
+            checkInsOn = p[K.checkInsOn] ?: true,
+            breathingRoom = p[K.breathingRoom] ?: true,
+            everydaySeen = p[K.everydaySeen] ?: false,
+            checkInMinutes = p[K.checkInMinutes] ?: 15,
+            phoneLabelsReviewed = p[K.labelsReviewed] ?: false,
+            checkInTimingExplained = p[K.timingExplained] ?: false,
+            debugCheckInSeconds = p[K.debugCheckInSeconds],
         )
     }
 
@@ -322,6 +351,14 @@ class SettingsStore(private val context: Context) {
             p[K.tilePrompt] = s.tileAddPromptShown
             val fs = s.debugFakeSpeech
             if (fs == null) p.remove(K.fakeSpeech) else p[K.fakeSpeech] = fs
+            p[K.checkInsOn] = s.checkInsOn
+            p[K.breathingRoom] = s.breathingRoom
+            p[K.everydaySeen] = s.everydaySeen
+            p[K.checkInMinutes] = s.checkInMinutes.coerceIn(10, 60)
+            p[K.labelsReviewed] = s.phoneLabelsReviewed
+            p[K.timingExplained] = s.checkInTimingExplained
+            val dcs = s.debugCheckInSeconds
+            if (dcs == null) p.remove(K.debugCheckInSeconds) else p[K.debugCheckInSeconds] = dcs
         }
     }
 

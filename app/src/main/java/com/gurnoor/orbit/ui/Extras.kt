@@ -21,6 +21,25 @@ import com.gurnoor.orbit.data.AppContainer
 
 /** Screens beyond the evening ritual. */
 fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer) {
+    composable<ShapeRoute> { back ->
+        val r = back.toRoute<ShapeRoute>()
+        val date = java.time.LocalDate.ofEpochDay(r.epochDay)
+        val vm: com.gurnoor.orbit.ui.shape.ShapeViewModel = viewModel(key = "shape-${r.epochDay}") { com.gurnoor.orbit.ui.shape.ShapeViewModel(container, date) }
+        val ui by vm.ui.collectAsStateWithLifecycle()
+        if (r.shift) androidx.compose.runtime.LaunchedEffect(ui.loaded) { if (ui.loaded) vm.previewShift() }
+        com.gurnoor.orbit.ui.shape.ShapeScreen(
+            vm,
+            onDone = {
+                if (r.thenWindDown) nav.navigate(WindDownRoute) { popUpTo<ShapeRoute> { inclusive = true } }
+                else if (!nav.popBackStack()) nav.goTab(TodayRoute)
+            },
+            onEveryday = { nav.navigate(EverydayRoute) },
+        )
+    }
+    composable<EverydayRoute> {
+        val vm: com.gurnoor.orbit.ui.shape.EverydayViewModel = viewModel { com.gurnoor.orbit.ui.shape.EverydayViewModel(container) }
+        com.gurnoor.orbit.ui.shape.EverydayScreen(vm, onDone = { nav.popBackStack() })
+    }
     composable<RevealRoute> {
         val vm: RevealViewModel = viewModel { RevealViewModel(container) }
         val ui by vm.ui.collectAsStateWithLifecycle()
@@ -32,7 +51,7 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         val offer by vm.offer.collectAsStateWithLifecycle()
         val snack by vm.snack.collectAsStateWithLifecycle()
         DumpScreen(
-            ui, onCapture = { t, tag -> vm.capture(t, tag) }, onTriage = { i, t -> vm.triage(i, t) }, onNotes = { nav.navigate(NotesRoute) },
+            ui, onCapture = { t, tag -> vm.capture(t, tag) }, onTriage = { i, t, size -> vm.triage(i, t, size) }, onNotes = { nav.navigate(NotesRoute) },
             onPending = vm::openPending,
             onDone = { vm.done(it) },
             overlay = {
