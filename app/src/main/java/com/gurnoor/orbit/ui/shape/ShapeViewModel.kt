@@ -116,6 +116,15 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
     private val zone: ZoneId get() = c.clock.zone()
     private val isToday = date == c.clock.today()
     private fun dayStart() = date.atStartOfDay(zone)
+
+    /** P4: minutes away from the phone and pickups in a finished block (null without usage data). */
+    suspend fun blockQuiet(span: Span): Pair<Int, Int>? {
+        if (!c.wellbeing.hasAccess()) return null
+        val from = dayStart().plusMinutes(span.start.toLong()).toInstant().toEpochMilli()
+        val to = dayStart().plusMinutes(span.end.toLong()).toInstant().toEpochMilli()
+        if (to > System.currentTimeMillis()) return null
+        return runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.wellbeing.blockQuiet(from, to) } }.getOrNull()
+    }
     private fun toMin(i: Instant): Int = Duration.between(dayStart().toInstant(), i).toMinutes().toInt()
     private fun toInstant(m: Int): Instant = dayStart().plusMinutes(m.toLong()).toInstant()
     private fun nowMin(): Int = toMin(c.clock.instant())
@@ -291,24 +300,43 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
             if (trayItem?.task != null && trayItem.task.plannedFor != date) {
                 val t = c.db.tasks().byId(trayItem.task.id) ?: return@launch
                 c.db.tasks().update(t.copy(plannedFor = date, slot = null, suggestNext = false))
+                // Undo puts it back where it came from, not just off the clock.
+                val restore: suspend () -> Unit = {
+                    c.db.tasks().byId(t.id)?.let { cur ->
+                        c.db.tasks().update(cur.copy(plannedFor = t.plannedFor, slot = t.slot, suggestNext = t.suggestNext, scheduledStart = t.scheduledStart, scheduledEnd = t.scheduledEnd))
+                    }
+                }
                 if (isQuickTask(t.copy(slot = null))) {
                     val q = quickRef()
-                    if (currentSpan(q) == null) placeWithUndo(q, span, null) else want(q, currentSpan(q))
+                    val qBefore = currentSpan(q)
+                    if (qBefore == null) placeWithUndo(q, span, null, restore)
+                    else { want(q, qBefore); _undo.value = UndoLine(R.string.shape_snack_placed) { restore() } }
                     return@launch
                 }
+                placeWithUndo(ref, span, before, restore)
+                return@launch
             }
             placeWithUndo(ref, span, before)
         }
     }
 
-    private fun placeWithUndo(ref: String, span: Span?, before: Span?) {
+    private fun placeWithUndo(ref: String, span: Span?, before: Span?, restore: (suspend () -> Unit)? = null) {
         want(ref, span)
         val msg = when {
             span == null -> R.string.shape_snack_tray
             before == null -> R.string.shape_snack_placed
             else -> R.string.shape_snack_moved
         }
-        _undo.value = UndoLine(msg) { want(ref, before) }
+        _undo.value = UndoLine(msg) {
+            if (restore == null) want(ref, before)
+            else {
+                // Write the old time first, then hand the task back to where it was.
+                synchronized(pending) { pending.remove(ref) }
+                writeLock.withLock { write(ref, before) }
+                optimistic.value = optimistic.value - ref
+                restore()
+            }
+        }
     }
 
     /** Bottom handle: 15 min to 8 h. */

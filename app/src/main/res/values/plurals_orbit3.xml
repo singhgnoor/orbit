@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="evening_all_done">
+        <item quantity="one">%1$s done. That was the day.</item>
+        <item quantity="other">%1$s done. That was the day.</item>
+    </plurals>
+    <plurals name="evening_none_done">
+        <item quantity="one">%1$s moves on. Nothing is lost.</item>
+        <item quantity="other">%1$s move on. Nothing is lost.</item>
+    </plurals>
+    <plurals name="evening_n_done">
+        <item quantity="one">%1$s done</item>
+        <item quantity="other">%1$s done</item>
+    </plurals>
+    <plurals name="evening_n_move">
+        <item quantity="one">%1$s moves on</item>
+        <item quantity="other">%1$s move on</item>
+    </plurals>
+    <plurals name="evening_anchors_open">
+        <item quantity="one">One anchor still open</item>
+        <item quantity="other">%1$d anchors still open</item>
+    </plurals>
+    <plurals name="pickups">
+        <item quantity="one">1 pickup</item>
+        <item quantity="other">%1$d pickups</item>
+    </plurals>
+    <string-array name="number_words">
+        <item>One</item><item>Two</item><item>Three</item><item>Four</item><item>Five</item>
+        <item>Six</item><item>Seven</item><item>Eight</item><item>Nine</item>
+    </string-array>
+</resources>

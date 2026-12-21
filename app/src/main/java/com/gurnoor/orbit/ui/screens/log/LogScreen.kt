@@ -31,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
@@ -95,7 +98,7 @@ fun LazyListScope.modeChips(mode: LogMode?, week: Boolean, onMode: (LogMode) -> 
 
 /** L1 · Close the day (`33:472`). DAY mode drops the Seal button and the sky caption. */
 @Composable
-fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit) {
+fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit, onLookBack: (() -> Unit)? = null) {
     val evening = ui.mode == LogMode.EVENING
     val day = Format.weekday(ui.today)
     var undoFor by remember { mutableStateOf<Long?>(null) }
@@ -111,6 +114,17 @@ fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit) {
             }
         }
         modeChips(ui.mode, false, a.onMode, onWeek)
+        // Orbit 3 · One evening: Look back lives in its step 1 (§7).
+        if (evening && onLookBack != null) item(key = "look-back") {
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth().clip(OrbitTheme.shapes.xl).background(OrbitTheme.colors.bgCard)
+                    .clickable(onClick = onLookBack).padding(OrbitTheme.spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.evening_title_1), style = OrbitTheme.type.bodyStrong, color = OrbitTheme.colors.textPrimary, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.log_look_back), style = OrbitTheme.type.label, color = OrbitTheme.colors.textPowder)
+            }
+        }
         item(key = "hero") { DayHero(ui) }
         item(key = "anchors-header") {
             SectionHeader(stringResource(R.string.log_anchors_header), action = stringResource(R.string.action_edit), onAction = a.onEditAnchors)

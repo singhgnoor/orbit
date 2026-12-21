@@ -15,6 +15,15 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.LocalSize
+import androidx.compose.ui.unit.DpSize
+import androidx.glance.layout.fillMaxWidth
+import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.sizeIsGuess
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -52,95 +61,195 @@ import com.gurnoor.orbit.ui.theme.OrbitColors
 import com.gurnoor.orbit.ui.todayEventsOnce
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
+import java.time.LocalTime
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** What the widget shows, loaded once per refresh. */
-data class WidgetState(
-    val done: Int,
-    val total: Int,
-    val plannedDays: Int,
-    val next: String?,
-    val nextTime: String?,
-    val eveningLine: Boolean,
-)
+/** One of today's three on the widget. */
+data class WidgetTask(val id: Long, val title: String, val done: Boolean, val size: com.gurnoor.orbit.domain.TaskSize, val guess: Boolean)
 
-/** 4×2 home-screen widget (frame 05): ring, planned days, what's next, and a calm evening line. */
+/** A timed thing still ahead today: "Read chapter 4 · 14:00". */
+data class WidgetNext(val title: String, val time: String)
+
+/** What the widget shows, loaded once per refresh. Never phone usage (ORBIT_3_SPEC §6). */
+data class WidgetState(
+    val tasks: List<WidgetTask>,
+    val plannedDays: Int,
+    val next: List<WidgetNext>,
+    val eveningLine: Boolean,
+) {
+    val done: Int get() = tasks.count { it.done }
+    val total: Int get() = tasks.size
+}
+
+/**
+ * The 4×2 widget, extended (ORBIT_3_SPEC §6): today's three with a checkbox and size mark, a small
+ * ring, and "Next · Read chapter 4 · 14:00". At 4×3 and up, the two blocks after that too.
+ */
 class OrbitWidget : GlanceAppWidget() {
 
-    override val sizeMode = SizeMode.Single
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = load(context.container)
-        val ring = ringBitmap(context, state.done, state.total)
-        val headline = textBitmap(context, context.resources.getQuantityString(R.plurals.planned_days, state.plannedDays, state.plannedDays))
-        provideContent { Content(context, state, ring, headline) }
+        val ring = ringBitmap(context, state.done, state.total, 56)
+        val marks = com.gurnoor.orbit.domain.TaskSize.entries.associateWith { sizeBitmap(context, it, false, false) }
+        val marksDone = com.gurnoor.orbit.domain.TaskSize.entries.associateWith { sizeBitmap(context, it, true, false) }
+        val marksGuess = com.gurnoor.orbit.domain.TaskSize.entries.associateWith { sizeBitmap(context, it, false, true) }
+        val boxOn = checkBitmap(context, true)
+        val boxOff = checkBitmap(context, false)
+        provideContent {
+            Content(context, state, ring) { t -> Triple(if (t.done) marksDone[t.size]!! else if (t.guess) marksGuess[t.size]!! else marks[t.size]!!, if (t.done) boxOn else boxOff, Unit) }
+        }
     }
 
     @Composable
-    private fun Content(context: Context, s: WidgetState, ring: Bitmap, headline: Bitmap) {
+    private fun Content(context: Context, s: WidgetState, ring: Bitmap, art: (WidgetTask) -> Triple<Bitmap, Bitmap, Unit>) {
         val c = OrbitColors()
-        Row(
-            GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(ColorProvider(c.bgCard)).padding(16.dp)
-                .clickable(actionStartActivity(MainActivity.intent(context, DeepLink.TODAY))),
-            verticalAlignment = Alignment.CenterVertically,
+        val large = LocalSize.current.height >= LARGE.height
+        val openToday = actionStartActivity(MainActivity.intent(context, DeepLink.TODAY))
+        Column(
+            GlanceModifier.fillMaxSize().cornerRadius(20.dp).background(ColorProvider(c.bgCard)).padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Image(ImageProvider(ring), contentDescription = "${s.done} of ${s.total} done", modifier = GlanceModifier.size(76.dp))
-            Spacer(GlanceModifier.width(16.dp))
-            Column(GlanceModifier.defaultWeight()) {
-                val h = 24
-                Image(
-                    ImageProvider(headline),
-                    contentDescription = context.resources.getQuantityString(R.plurals.planned_days, s.plannedDays, s.plannedDays),
-                    modifier = GlanceModifier.height(h.dp).width((h * headline.width / headline.height.toFloat()).dp),
-                )
-                Spacer(GlanceModifier.height(4.dp))
-                Text(
-                    when {
-                        s.next != null && s.nextTime != null -> context.getString(R.string.widget_next_time, s.next, s.nextTime)
-                        s.next != null -> context.getString(R.string.widget_next, s.next)
-                        else -> context.getString(R.string.widget_nothing_next)
-                    },
-                    maxLines = 1,
-                    style = TextStyle(color = ColorProvider(c.textPrimary), fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                )
-                if (s.eveningLine) {
-                    Spacer(GlanceModifier.height(4.dp))
+            if (s.tasks.isEmpty()) {
+                // Nothing planned, and that's okay.
+                Column(GlanceModifier.defaultWeight().fillMaxWidth().clickable(openToday)) {
+                    Text(context.getString(R.string.widget_nothing_planned), maxLines = 2, style = TextStyle(color = ColorProvider(c.textPrimary), fontSize = 15.sp, fontWeight = FontWeight.Medium))
+                    Spacer(GlanceModifier.height(8.dp))
                     Text(
-                        context.getString(R.string.widget_evening_line),
-                        maxLines = 1,
-                        style = TextStyle(color = ColorProvider(c.textSecondary), fontSize = 12.sp),
-                        modifier = GlanceModifier.clickable(actionStartActivity(MainActivity.intent(context, DeepLink.PLAN))),
+                        context.getString(R.string.fresh_pick_one), maxLines = 1,
+                        style = TextStyle(color = ColorProvider(c.textPowder), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                        modifier = GlanceModifier.cornerRadius(16.dp).background(ColorProvider(c.accentPowderWash)).padding(horizontal = 12.dp, vertical = 6.dp)
+                            .clickable(actionStartActivity(MainActivity.intent(context, DeepLink.PICK_ONE))),
                     )
                 }
+            } else {
+                Row(GlanceModifier.defaultWeight().fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(GlanceModifier.defaultWeight()) {
+                        s.tasks.forEach { t ->
+                            val (mark, box, _) = art(t)
+                            Row(GlanceModifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                                // The checkbox completes through TaskRepository: same XP and surprise as in the app. Tap again to undo.
+                                Image(
+                                    ImageProvider(box),
+                                    contentDescription = context.getString(if (t.done) R.string.widget_untick else R.string.widget_tick, t.title),
+                                    modifier = GlanceModifier.size(30.dp).padding(5.dp)
+                                        .clickable(actionRunCallback<ToggleTaskAction>(actionParametersOf(ToggleTaskAction.TASK to t.id))),
+                                )
+                                Spacer(GlanceModifier.width(4.dp))
+                                Image(ImageProvider(mark), contentDescription = null, modifier = GlanceModifier.size(16.dp))
+                                Spacer(GlanceModifier.width(6.dp))
+                                Text(
+                                    t.title, maxLines = 1,
+                                    style = TextStyle(color = ColorProvider(if (t.done) c.textDone else c.textPrimary), fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                                    modifier = GlanceModifier.defaultWeight().clickable(openToday),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(GlanceModifier.width(8.dp))
+                    Image(ImageProvider(ring), contentDescription = context.getString(R.string.widget_ring_cd, s.done, s.total), modifier = GlanceModifier.size(56.dp).clickable(openToday))
+                }
             }
+            if (large) s.next.drop(1).take(2).forEach { n ->
+                Text(
+                    context.getString(R.string.widget_block_line, n.time, n.title), maxLines = 1,
+                    style = TextStyle(color = ColorProvider(c.textSecondary), fontSize = 12.sp),
+                    modifier = GlanceModifier.padding(top = 2.dp).clickable(openToday),
+                )
+            }
+            Spacer(GlanceModifier.height(4.dp))
+            val bottom = when {
+                s.eveningLine -> context.getString(R.string.widget_evening_line)
+                s.next.isNotEmpty() -> context.getString(R.string.widget_next_line, s.next[0].title, s.next[0].time)
+                s.tasks.any { !it.done } -> context.getString(R.string.widget_next_untimed, s.tasks.first { !it.done }.title)
+                else -> context.getString(R.string.widget_nothing_next)
+            }
+            Text(
+                bottom, maxLines = 1,
+                style = TextStyle(color = ColorProvider(c.textSecondary), fontSize = 12.sp),
+                modifier = GlanceModifier.clickable(actionStartActivity(MainActivity.intent(context, if (s.eveningLine) DeepLink.PLAN else DeepLink.TODAY))),
+            )
         }
     }
 
     companion object {
+        val SMALL = DpSize(250.dp, 110.dp)
+        val LARGE = DpSize(250.dp, 180.dp)
+
         suspend fun load(c: AppContainer): WidgetState {
             c.rollover()
+            // DayClock: after "Set tomorrow" it's still today's three until 04:00.
             val today = c.clock.today()
             val now = c.clock.now()
+            val nowI = c.clock.instant()
             val s = c.settings.current()
-            val tasks = c.db.tasks().plannedForOnce(today).filter { it.slot != null }
-            val nextTask = tasks.firstOrNull { it.status == TaskStatus.OPEN }
-            val event = c.todayEventsOnce().firstOrNull()
+            val three = c.db.tasks().plannedForOnce(today).filter { it.slot != null && it.status != TaskStatus.LET_GO }.sortedBy { it.slot }
+            val events = runCatching { c.todayEventsOnce() }.getOrDefault(emptyList()).map { WidgetNext(it.title, it.time) }
+            // Orbit blocks kept only in Orbit (no calendar) still count as "next".
+            val local = c.db.tasks().plannedForOnce(today)
+                .filter { it.status == TaskStatus.OPEN && it.calendarEventId == null && it.scheduledStart?.isAfter(nowI) == true }
+                .map { t -> WidgetNext(t.title, com.gurnoor.orbit.ui.Format.time(LocalTime.ofInstant(t.scheduledStart!!, c.clock.zone()))) }
+            // "HH:mm" sorts in time order within the day.
+            val merged = (events + local).sortedBy { it.time }
             val tomorrowPlanned = c.db.plans().planOnce(c.clock.tomorrow())?.setAt != null
             return WidgetState(
-                done = tasks.count { it.status == TaskStatus.DONE },
-                total = tasks.size,
+                tasks = three.map { WidgetTask(it.id, it.title, it.status == TaskStatus.DONE, it.effectiveSize, it.sizeIsGuess) },
                 plannedDays = c.plans.plannedDays.first(),
-                next = event?.title ?: nextTask?.title,
-                nextTime = event?.time,
+                next = merged,
                 eveningLine = now.hour >= 18 && !tomorrowPlanned && s.onboardingDone,
             )
         }
 
-        /** The ring drawn natively (Glance has no Canvas): paper track, powder arc, orange moon, Fraunces count. */
-        fun ringBitmap(context: Context, done: Int, total: Int): Bitmap {
+        /** A size mark as a bitmap (§4.1): text/secondary, text/powder once done, faded while a guess. */
+        fun sizeBitmap(context: Context, size: com.gurnoor.orbit.domain.TaskSize, done: Boolean, guess: Boolean): Bitmap {
             val c = OrbitColors()
-            val px = (76 * context.resources.displayMetrics.density).toInt()
+            val d = context.resources.displayMetrics.density
+            val px = (20 * d).toInt()
+            val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val col = (if (done) c.textPowder else c.textSecondary).let { if (guess) it.copy(alpha = 0.4f) else it }.toArgb()
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }
+            val cx = px / 2f
+            when (size) {
+                com.gurnoor.orbit.domain.TaskSize.QUICK -> canvas.drawCircle(cx, cx, 4 * d, p)
+                com.gurnoor.orbit.domain.TaskSize.MEDIUM -> canvas.drawCircle(cx, cx, 7 * d, p)
+                com.gurnoor.orbit.domain.TaskSize.DEEP -> {
+                    canvas.drawCircle(cx, cx, 7 * d, p)
+                    p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d
+                    canvas.save(); canvas.rotate(-20f, cx, cx)
+                    canvas.drawOval(RectF(cx - 10 * d + d, cx - 3.6f * d, cx + 10 * d - d, cx + 3.6f * d), p)
+                    canvas.restore()
+                }
+            }
+            return bmp
+        }
+
+        /** The app's checkbox (22dp, radius 6): powder when ticked. */
+        fun checkBitmap(context: Context, checked: Boolean): Bitmap {
+            val c = OrbitColors()
+            val d = context.resources.displayMetrics.density
+            val px = (22 * d).toInt()
+            val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            val r = RectF(1.5f * d, 1.5f * d, px - 1.5f * d, px - 1.5f * d)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            if (checked) {
+                p.color = c.textPowder.toArgb(); canvas.drawRoundRect(r, 6 * d, 6 * d, p)
+                p.color = c.bgCard.toArgb(); p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; p.strokeCap = Paint.Cap.ROUND
+                val path = android.graphics.Path().apply { moveTo(6.5f * d, 11.5f * d); lineTo(9.5f * d, 14.5f * d); lineTo(15.5f * d, 8f * d) }
+                canvas.drawPath(path, p)
+            } else {
+                p.color = c.textMuted.toArgb(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d
+                canvas.drawRoundRect(r, 6 * d, 6 * d, p)
+            }
+            return bmp
+        }
+
+        /** The ring drawn natively (Glance has no Canvas): paper track, powder arc, orange moon, Fraunces count. */
+        fun ringBitmap(context: Context, done: Int, total: Int, sizeDp: Int = 76): Bitmap {
+            val c = OrbitColors()
+            val px = (sizeDp * context.resources.displayMetrics.density).toInt()
             val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             val stroke = px * 0.11f
@@ -182,6 +291,18 @@ class OrbitWidget : GlanceAppWidget() {
             return bmp
         }
     }
+}
+
+/** Ticks or unticks one of today's three from the home screen. */
+class ToggleTaskAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[TASK] ?: return
+        val c = context.container
+        c.db.tasks().byId(id)?.let { c.tasks.toggle(it) }
+        OrbitWidgetUpdater.update(context)
+    }
+
+    companion object { val TASK = ActionParameters.Key<Long>("task") }
 }
 
 class OrbitWidgetReceiver : GlanceAppWidgetReceiver() {

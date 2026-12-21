@@ -107,6 +107,8 @@ data class Settings(
     val checkInTimingExplained: Boolean = false,
     /** Orbit dev only (timing spike): check-in limit in seconds. Ignored outside the dev build. */
     val debugCheckInSeconds: Int? = null,
+    /** Epoch day Orbit 3.0 first ran (for §7.2 "Is Orbit helping?"). */
+    val v3Since: Long? = null,
 ) {
     companion object {
         val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
@@ -199,6 +201,7 @@ class SettingsStore(private val context: Context) {
         val labelsReviewed = booleanPreferencesKey("phone_labels_reviewed")
         val timingExplained = booleanPreferencesKey("check_in_timing_explained")
         val debugCheckInSeconds = intPreferencesKey("debug_check_in_seconds")
+        val v3Since = longPreferencesKey("v3_since")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -255,6 +258,7 @@ class SettingsStore(private val context: Context) {
             phoneLabelsReviewed = p[K.labelsReviewed] ?: false,
             checkInTimingExplained = p[K.timingExplained] ?: false,
             debugCheckInSeconds = p[K.debugCheckInSeconds],
+            v3Since = p[K.v3Since],
         )
     }
 
@@ -359,6 +363,7 @@ class SettingsStore(private val context: Context) {
             p[K.timingExplained] = s.checkInTimingExplained
             val dcs = s.debugCheckInSeconds
             if (dcs == null) p.remove(K.debugCheckInSeconds) else p[K.debugCheckInSeconds] = dcs
+            s.v3Since?.let { p[K.v3Since] = it }
         }
     }
 

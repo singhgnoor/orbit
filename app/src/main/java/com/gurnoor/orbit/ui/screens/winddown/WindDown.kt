@@ -96,8 +96,9 @@ fun WindDownScreen(
 
     OrbitScreen(
         bottom = {
-            OrbitButton(stringResource(R.string.wind_done), onClick = { onSave(feeling, text); onDone() }, modifier = Modifier.fillMaxWidth())
-            CalmLink(stringResource(R.string.wind_change), onClick = { onSave(feeling, text); onChange() }, modifier = Modifier.fillMaxWidth())
+            // Orbit 3 (§7): how today felt is asked in the evening's step 1, not here.
+            OrbitButton(stringResource(R.string.wind_done), onClick = onDone, modifier = Modifier.fillMaxWidth())
+            CalmLink(stringResource(R.string.wind_change), onClick = onChange, modifier = Modifier.fillMaxWidth())
         },
     ) {
         item(key = "title") {
@@ -120,30 +121,6 @@ fun WindDownScreen(
                 }
             }
         }
-        item(key = "reflect") {
-            OrbitCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.feel_question), style = OrbitTheme.type.bodyEmphasis, color = OrbitTheme.colors.textPrimary)
-                Spacer(Modifier.height(OrbitTheme.spacing.sm))
-                Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
-                    listOf(Feeling.HEAVY to R.string.feel_heavy, Feeling.OKAY to R.string.feel_okay, Feeling.GOOD to R.string.feel_good).forEach { (f, label) ->
-                        OrbitChip(stringResource(label), feeling == f, onClick = {
-                            feeling = if (feeling == f) null else f
-                            onSave(feeling, text)
-                        })
-                    }
-                }
-                Spacer(Modifier.height(OrbitTheme.spacing.md))
-                OrbitTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = stringResource(R.string.feel_hint),
-                    onDone = { onSave(feeling, text) },
-                    focusBorder = true,
-                )
-                Spacer(Modifier.height(OrbitTheme.spacing.xs))
-                Text(stringResource(R.string.feel_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
-            }
-        }
         item(key = "quiet") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = OrbitTheme.spacing.xxs)) {
                 Icon(OrbitIcons.Moon, null, tint = OrbitTheme.colors.textPowder, modifier = Modifier.size(OrbitTheme.sizes.iconSm))
@@ -153,7 +130,7 @@ fun WindDownScreen(
         }
         if (!ui.sealed) {
             item(key = "close-day") {
-                TextAction(stringResource(R.string.wind_close_day), onClick = { onSave(feeling, text); onCloseDay() })
+                TextAction(stringResource(R.string.wind_close_day), onClick = onCloseDay)
             }
         }
     }

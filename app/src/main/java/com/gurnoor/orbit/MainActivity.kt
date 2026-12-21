@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Where the app should open, from a notification or the widget. */
-enum class DeepLink { TODAY, PLAN, LOG, LOG_MORNING, LOG_EVENING }
+enum class DeepLink { TODAY, PLAN, LOG, LOG_MORNING, LOG_EVENING, PICK_ONE }
 
 /** Loads what the first screen needs while the system splash is still up. */
 class StartViewModel(private val container: AppContainer) : ViewModel() {
@@ -198,6 +198,7 @@ class MainActivity : ComponentActivity() {
                 "log" -> DeepLink.LOG
                 "log_morning" -> DeepLink.LOG_MORNING
                 "log_evening" -> DeepLink.LOG_EVENING
+                "pick_one" -> DeepLink.PICK_ONE
                 else -> null
             }
 

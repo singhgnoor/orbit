@@ -126,6 +126,9 @@ fun PlanScreen(
     dayActions: PlanDayActions = PlanDayActions(),
     canWrite: Boolean = false,
     listActions: PlanListActions = PlanListActions(),
+    /** Step 2 of the one evening (§7): its header, "Next: place them", and the short night link. */
+    evening: Boolean = false,
+    onShortNight: (() -> Unit)? = null,
 ) {
     val size = ui.size
     val ctx = LocalContext.current
@@ -164,7 +167,7 @@ fun PlanScreen(
                 Spacer(Modifier.height(OrbitTheme.spacing.xs))
             }
             OrbitButton(
-                text = stringResource(if (ui.forToday) R.string.plan_cta_today else R.string.plan_cta),
+                text = stringResource(if (ui.forToday) R.string.plan_cta_today else if (evening) R.string.evening_next_place else R.string.plan_cta),
                 onClick = onSet,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = ui.ready,
@@ -179,12 +182,14 @@ fun PlanScreen(
             }
             if (!ui.forToday) {
                 CalmLink(stringResource(R.string.plan_not_tonight), onNotTonight, Modifier.fillMaxWidth())
+                if (onShortNight != null) CalmLink(stringResource(R.string.evening_short_link), onShortNight, Modifier.fillMaxWidth())
             } else {
                 Spacer(Modifier.height(OrbitTheme.spacing.xs))
             }
         },
     ) {
-        item(key = "header") {
+        if (evening) item(key = "evening-steps") { com.gurnoor.orbit.ui.evening.EveningSteps(2, stringResource(R.string.evening_title_2)) }
+        if (!evening) item(key = "header") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = OrbitTheme.spacing.xs)) {
                 IconTile(if (ui.forToday) OrbitIcons.Sun else OrbitIcons.Moon, Modifier.size(OrbitTheme.sizes.iconTile + OrbitTheme.spacing.sm))
                 Spacer(Modifier.width(OrbitTheme.spacing.md))
@@ -226,7 +231,8 @@ fun PlanScreen(
             }
         }
 
-        if (day != null) {
+        // In the evening flow, placing is step 3 (Shape), so the day card stays out of step 2.
+        if (day != null && !evening) {
             item(key = "day-header") {
                 YourDayHeader(DayMode.PLAN, ui.date) {
                     ctx.openCalendarAt(day.dayStart.toInstant().toEpochMilli() + 5 * 3_600_000L)
@@ -247,7 +253,7 @@ fun PlanScreen(
             }
         }
 
-        item(key = "steps") { StepBar(ui.step) }
+        if (!evening) item(key = "steps") { StepBar(ui.step) }
 
         item(key = "emptyhead") {
             AnimatedVisibility(ui.step == 1, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {

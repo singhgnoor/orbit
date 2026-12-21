@@ -41,6 +41,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import com.gurnoor.orbit.ui.todayEvents
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 
+/** One-shot requests from outside the screen (the widget). */
+object TodayRequests { val pickOne = kotlinx.coroutines.flow.MutableStateFlow(false) }
+
 /** Today tab: wires [TodayViewModel] to [TodayScreen] plus its two small sheets. */
 @Composable
 fun TodayEntry(
@@ -59,6 +62,9 @@ fun TodayEntry(
     var contestMenu by remember { mutableStateOf<com.gurnoor.orbit.domain.ContestFeed.Contest?>(null) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    // The widget's "Pick one thing" opens the sheet straight away.
+    val pickRequest by TodayRequests.pickOne.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(pickRequest) { if (pickRequest) { picking = true; TodayRequests.pickOne.value = false } }
 
     // Coming back after 04:00 re-keys Today to the new day.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshDay() }

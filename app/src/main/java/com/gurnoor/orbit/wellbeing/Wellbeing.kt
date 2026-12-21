@@ -204,6 +204,42 @@ class Wellbeing(
         return SessionBuilder.currentStretch(events, excludedPackages(), now)
     }
 
+    // ---------- Reading for screens (P1, P4, the evening line) ----------
+
+    /** Day bounds (epoch ms) for a 04:00-boundary date, time zones included. */
+    suspend fun bounds(date: LocalDate): Pair<Long, Long> =
+        DayCutter.bounds(date, dayStartMinutes(), zones(), ZoneId.systemDefault())
+
+    /** One stored session with its app's kind, for the day strip. */
+    data class Piece(val start: Long, val end: Long, val appId: Long, val kind: AppKind, val stretchStart: Long)
+
+    suspend fun pieces(from: Long, to: Long): List<Piece> {
+        val apps = dao.apps().associateBy { it.id }
+        return dao.sessionsBetween(from, to).map { s ->
+            Piece(maxOf(s.start, from), minOf(s.end, to), s.appId, apps[s.appId]?.kind?.let { k -> runCatching { AppKind.valueOf(k) }.getOrNull() } ?: AppKind.NEUTRAL, s.stretchStart)
+        }
+    }
+
+    /** How much of [from, to] Orbit has events for (honest gaps). */
+    suspend fun coveredMs(from: Long, to: Long): Long =
+        SessionBuilder.unionMs(dao.coverage().mapNotNull { c -> (maxOf(c.fromTs, from) to minOf(c.toTs, to)).takeIf { it.second > it.first } })
+
+    /**
+     * P4 · Block quiet: minutes away from the phone during a block and pickups. Time in a Helps app
+     * counts as working time. Null when the block isn't covered by data.
+     */
+    suspend fun blockQuiet(from: Long, to: Long): Pair<Int, Int>? {
+        if (to <= from || coveredMs(from, to) < (to - from) * 9 / 10) return null
+        val events = dao.eventsBetween(from - 6 * HOUR, to + 1).map { RawEvent(it.ts, it.type, it.pkg, it.cls) }
+        val apps = dao.apps().associateBy { it.packageName }
+        val sessions = SessionBuilder.sessions(events, excludedPackages(), now = null)
+            .filter { apps[it.pkg]?.kind != AppKind.HELPS.name }
+            .mapNotNull { s -> (maxOf(s.start, from) to minOf(s.end, to)).takeIf { it.second > it.first } }
+        val used = SessionBuilder.unionMs(sessions)
+        val pickups = events.count { it.type == EventType.KEYGUARD_HIDDEN && it.ts in from until to }
+        return ((to - from - used) / 60_000L).toInt() to pickups
+    }
+
     suspend fun app(pkg: String) = dao.app(pkg)
     suspend fun checkInsSince(from: Long) = dao.checkInsSince(from)
 

@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.TaskEntity
+import com.gurnoor.orbit.data.effectiveSize
 import com.gurnoor.orbit.domain.ShapeMath
 import com.gurnoor.orbit.domain.Span
 import com.gurnoor.orbit.domain.TaskStatus
@@ -251,6 +253,7 @@ fun ShapeScreen(vm: ShapeViewModel, onDone: () -> Unit, onEveryday: () -> Unit) 
                             FixedBlock(f, place(f.key, f.span))
                         }
                         ui.everyday.forEach { e ->
+                            val curE by androidx.compose.runtime.rememberUpdatedState(e)
                             val key = "everyday:${e.blockId}"
                             var pos by remember(key) { mutableStateOf(Offset.Zero) }
                             EverydayBlockView(
@@ -258,7 +261,7 @@ fun ShapeScreen(vm: ShapeViewModel, onDone: () -> Unit, onEveryday: () -> Unit) 
                                 place(key, e.span).onGloballyPositioned { pos = it.positionInRoot() }
                                     .pointerInput(key) {
                                         detectDragGesturesAfterLongPress(
-                                            onDragStart = { o -> startDrag(key, e.name, e.span.minutes, Drag.Kind.EVERYDAY, pos + o, o.y, e.span.start) },
+                                            onDragStart = { o -> startDrag(key, curE.name, curE.span.minutes, Drag.Kind.EVERYDAY, pos + o, o.y, curE.span.start) },
                                             onDrag = { ch, a -> ch.consume(); drag = drag?.copy(pointer = drag!!.pointer + a) },
                                             onDragEnd = { endDrag() }, onDragCancel = { drag = null },
                                         )
@@ -266,7 +269,10 @@ fun ShapeScreen(vm: ShapeViewModel, onDone: () -> Unit, onEveryday: () -> Unit) 
                                 onSkip = { vm.skipEveryday(e.blockId) },
                             )
                         }
-                        ui.blocks.filter { it.key != drag?.key }.forEach { b ->
+                        // The dragged block stays composed (hidden) so its own gesture keeps running.
+                        ui.blocks.forEach { b ->
+                            // Gestures are keyed by block, so they read the latest block through this.
+                            val cur by androidx.compose.runtime.rememberUpdatedState(b)
                             var pos by remember(b.key) { mutableStateOf(Offset.Zero) }
                             var resizePx by remember(b.key) { mutableFloatStateOf(0f) }
                             val liveLen = (b.span.minutes + (resizePx / pxPerMin)).roundToInt().let { ShapeMath.clampLength(ShapeMath.snap(it)) }
@@ -274,9 +280,10 @@ fun ShapeScreen(vm: ShapeViewModel, onDone: () -> Unit, onEveryday: () -> Unit) 
                             OrbitBlock(
                                 b, shown, selected = selected == b.key,
                                 modifier = place(b.key, shown).onGloballyPositioned { pos = it.positionInRoot() }
+                                    .alpha(if (drag?.key == b.key) 0f else 1f)
                                     .pointerInput(b.key) {
                                         detectDragGesturesAfterLongPress(
-                                            onDragStart = { o -> startDrag(b.key, b.title, b.span.minutes, Drag.Kind.TASK, pos + o, o.y, b.span.start) },
+                                            onDragStart = { o -> startDrag(cur.key, cur.title, cur.span.minutes, Drag.Kind.TASK, pos + o, o.y, cur.span.start) },
                                             onDrag = { ch, a -> ch.consume(); drag = drag?.copy(pointer = drag!!.pointer + a) },
                                             onDragEnd = { endDrag() }, onDragCancel = { drag = null },
                                         )
@@ -287,12 +294,15 @@ fun ShapeScreen(vm: ShapeViewModel, onDone: () -> Unit, onEveryday: () -> Unit) 
                                         onDragStart = { resizePx = 0f },
                                         onVerticalDrag = { ch, dy ->
                                             ch.consume()
-                                            val before = liveLen
+                                            fun len() = (cur.span.minutes + (resizePx / pxPerMin)).roundToInt().let { ShapeMath.clampLength(ShapeMath.snap(it)) }
+                                            val before = len()
                                             resizePx += dy
-                                            val after = (b.span.minutes + (resizePx / pxPerMin)).roundToInt().let { ShapeMath.clampLength(ShapeMath.snap(it)) }
-                                            if (after != before) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                            if (len() != before) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                         },
-                                        onDragEnd = { vm.resize(b.key, liveLen); resizePx = 0f },
+                                        onDragEnd = {
+                                            val len = (cur.span.minutes + (resizePx / pxPerMin)).roundToInt().let { ShapeMath.clampLength(ShapeMath.snap(it)) }
+                                            vm.resize(cur.key, len); resizePx = 0f
+                                        },
                                         onDragCancel = { resizePx = 0f },
                                     )
                                 },
@@ -593,13 +603,23 @@ private fun Tray(
             selected != null -> {
                 Text(if (selected.isQuick) pluralQuick(selected.quick.size) else selected.title, style = OrbitTheme.type.bodyEmphasis, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${hhmm(selected.span.start)} – ${hhmm(selected.span.end)}", style = OrbitTheme.type.monoNum, color = c.textSecondary)
+                // P4 · Block quiet: only on a finished Deep block, only on tap, never a score.
+                val quiet by androidx.compose.runtime.produceState<Pair<Int, Int>?>(null, selected.key, selected.done) {
+                    value = if (selected.done && selected.task?.effectiveSize == com.gurnoor.orbit.domain.TaskSize.DEEP) vm.blockQuiet(selected.span) else null
+                }
+                quiet?.let { (away, pickups) ->
+                    Text(
+                        stringResource(R.string.block_quiet, hm(selected.span.minutes), hm(away), androidx.compose.ui.res.pluralStringResource(R.plurals.pickups, pickups, pickups)),
+                        style = OrbitTheme.type.caption, color = c.textSecondary,
+                    )
+                }
                 Spacer(Modifier.height(sp.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(sp.xs)) {
                     selected.task?.let { t ->
-                        OrbitButton(stringResource(R.string.shape_act_done), { vm.complete(t); onDeselect() }, Modifier.weight(1f), style = ButtonStyle.Raised)
+                        com.gurnoor.orbit.ui.components.OrbitChip(stringResource(R.string.shape_act_done), false, { vm.complete(t); onDeselect() }, Modifier.weight(1f), large = true)
                     }
-                    OrbitButton(stringResource(R.string.shape_act_exact), { onExact(selected) }, Modifier.weight(1f), style = ButtonStyle.Raised)
-                    OrbitButton(stringResource(R.string.shape_act_tray), { vm.backToTray(selected.key); onDeselect() }, Modifier.weight(1f), style = ButtonStyle.Raised)
+                    com.gurnoor.orbit.ui.components.OrbitChip(stringResource(R.string.shape_act_exact), false, { onExact(selected) }, Modifier.weight(1f), large = true)
+                    com.gurnoor.orbit.ui.components.OrbitChip(stringResource(R.string.shape_act_tray), false, { vm.backToTray(selected.key); onDeselect() }, Modifier.weight(1f), large = true)
                 }
                 Spacer(Modifier.height(sp.md))
                 OrbitButton(stringResource(R.string.shape_done), onDone, Modifier.fillMaxWidth())
@@ -680,6 +700,7 @@ private fun TrayChip(
     val sp = OrbitTheme.spacing
     val density = LocalDensity.current
     var pos by remember { mutableStateOf(Offset.Zero) }
+    val curItem by androidx.compose.runtime.rememberUpdatedState(item)
     val title = if (item.isQuick) pluralQuick(item.quickCount) else item.title
     val meta = listOfNotNull(minLabel(item.minutes), if (item.bigThree) stringResource(R.string.shape_big3) else null).joinToString(" · ")
     val place = stringResource(R.string.shape_a11y_place)
@@ -692,7 +713,7 @@ private fun TrayChip(
             .pointerInput(item.key) {
                 detectDragGesturesAfterLongPress(
                     // Lift at the block's real height, held near its top.
-                    onDragStart = { o -> onStartDrag(item, pos + o, grabPx) },
+                    onDragStart = { o -> onStartDrag(curItem, pos + o, grabPx) },
                     onDrag = { ch, a -> ch.consume(); onDrag(a) },
                     onDragEnd = onEndDrag, onDragCancel = onCancelDrag,
                 )

@@ -187,4 +187,11 @@ data class OrbitSizes(
     val captureDisc: Dp = 80.dp,
     val captureMicIcon: Dp = 32.dp,
     val captureCheck: Dp = 44.dp,
+    // Orbit 3 · Phone (P1)
+    val phoneStrip: Dp = 18.dp,
+    val phoneStripBlock: Dp = 14.dp,
+    val phoneHeroBar: Dp = 10.dp,
+    val phoneAppIcon: Dp = 40.dp,
+    val phoneAppGlyph: Dp = 24.dp,
+    val phoneHourChart: Dp = 56.dp,
 )

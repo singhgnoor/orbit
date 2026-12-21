@@ -176,6 +176,9 @@ object OrbitIcons {
     val Code by lazy { icon("code-xml", "m18 16 4-4-4-4", "m6 8-4 4 4 4", "m14.5 4-5 16") }
     val Lotus by lazy { icon("person-standing", "M12 3.5a1.25 1.25 0 1 0 0 2.5a1.25 1.25 0 1 0 0-2.5", "m9 20 3-6 3 6", "m6 8 6 2 6-2", "M12 10v4") }
     val Columns by lazy { icon("columns-2", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M12 3v18") }
+    val Grid by lazy {
+        icon("layout-grid", "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z", "M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z", "M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z", "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z")
+    }
     val Droplet by lazy { icon("droplet", "M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z") }
     val PhoneOff by lazy { icon("smartphone-off", "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "m3 3 18 18") }
     val Walk by lazy { icon("walk", "M13 2.75a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3", "m9 21 2.5-6 2.5 2.5V21", "M7 11.5 10 8.5h3l2 3 2.5 1", "M11.5 15l1-6.5") }

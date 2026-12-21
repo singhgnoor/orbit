@@ -69,7 +69,8 @@ import kotlinx.serialization.Serializable
 
 // Type-safe routes.
 @Serializable object TodayRoute
-@Serializable data class PlanRoute(val forToday: Boolean = false)
+/** [evening] = step 2 of the one evening flow (ORBIT_3_SPEC §7). */
+@Serializable data class PlanRoute(val forToday: Boolean = false, val evening: Boolean = false)
 @Serializable object WindDownRoute
 @Serializable object RevealRoute
 @Serializable data class LogRoute(val mode: String? = null)
@@ -85,6 +86,10 @@ import kotlinx.serialization.Serializable
 /** Orbit 3 · Shape your day (full screen, no nav bar). [epochDay] = the logical date; [shift] opens Shift the rest. */
 @Serializable data class ShapeRoute(val epochDay: Long, val shift: Boolean = false, val thenWindDown: Boolean = false)
 @Serializable object EverydayRoute
+/** Orbit 3 · Phone (P1), from the drawer and the evening's phone line. */
+@Serializable object PhoneRoute
+/** The one evening: step 1 (or just step 1 when [alone]); [short] opens the short night. */
+@Serializable data class EveningRoute(val alone: Boolean = false, val short: Boolean = false)
 
 private fun NavDestination?.tab(): NavTab? = when {
     this == null -> null
@@ -126,7 +131,8 @@ internal fun NavHostController.goTop(route: Any) {
 private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     this == null -> null
     hasRoute<TodayRoute>() -> DrawerDestination.Today
-    hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() -> DrawerDestination.Plan
+    hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() || hasRoute<EveningRoute>() || hasRoute<ShapeRoute>() -> DrawerDestination.Plan
+    hasRoute<PhoneRoute>() -> DrawerDestination.Phone
     hasRoute<LogRoute>() || hasRoute<SealedRoute>() || hasRoute<AnchorsRoute>() -> DrawerDestination.Habits
     hasRoute<DumpRoute>() -> DrawerDestination.Dump
     hasRoute<NotesRoute>() || hasRoute<NoteEditorRoute>() -> DrawerDestination.Notes
@@ -150,8 +156,9 @@ fun OrbitRoot(
     LaunchedEffect(deepLink, onboarded) {
         if (deepLink == null || !onboarded) return@LaunchedEffect
         when (deepLink) {
-            DeepLink.PLAN -> nav.goTop(PlanRoute())
+            DeepLink.PLAN -> nav.goTop(EveningRoute())
             DeepLink.TODAY -> nav.goTab(TodayRoute)
+            DeepLink.PICK_ONE -> { com.gurnoor.orbit.ui.screens.today.TodayRequests.pickOne.value = true; nav.goTab(TodayRoute) }
             DeepLink.LOG -> nav.goTop(LogRoute())
             DeepLink.LOG_MORNING -> nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.MORNING.name))
             DeepLink.LOG_EVENING -> nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name))
@@ -193,6 +200,7 @@ fun OrbitRoot(
                             DrawerDestination.Habits -> LogRoute()
                             DrawerDestination.Dump -> DumpRoute
                             DrawerDestination.Notes -> NotesRoute
+                            DrawerDestination.Phone -> PhoneRoute
                             DrawerDestination.Settings -> SettingsRoute
                         },
                     )
@@ -235,13 +243,47 @@ fun OrbitRoot(
                         onPlan = { forToday -> nav.navigate(PlanRoute(forToday)) },
                         onReveal = { nav.navigate(RevealRoute) },
                         onDump = { nav.goTab(DumpRoute) },
-                        onCloseDay = { nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name)) },
+                        onCloseDay = { nav.navigate(EveningRoute(alone = true)) },
                         onShape = { shift -> nav.navigate(ShapeRoute(container.clock.today().toEpochDay(), shift = shift)) },
                     )
                 }
+                composable<PhoneRoute> {
+                    val vm: com.gurnoor.orbit.ui.phone.PhoneViewModel = viewModel { com.gurnoor.orbit.ui.phone.PhoneViewModel(container) }
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    com.gurnoor.orbit.ui.phone.PhoneScreen(vm, onOpenAccess = {
+                        runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    })
+                    // Coming back from usage access settings: read again.
+                    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refresh(collect = true); onPauseOrDispose { } }
+                }
+                composable<EveningRoute> { back ->
+                    val r = back.toRoute<EveningRoute>()
+                    val vm: com.gurnoor.orbit.ui.evening.EveningViewModel = viewModel { com.gurnoor.orbit.ui.evening.EveningViewModel(container) }
+                    val evUi by vm.ui.collectAsStateWithLifecycle()
+                    // After 23:00 the flow opens on the short night, with "Do the full evening" as the link.
+                    val late = remember { container.clock.now().let { it.hour >= 23 || it.hour * 60 + it.minute < 4 * 60 } }
+                    var short by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(r.short || (!r.alone && late)) }
+                    if (short) {
+                        com.gurnoor.orbit.ui.evening.ShortNightScreen(
+                            vm, onDone = { nav.goTab(TodayRoute) }, onFull = if (r.short && !late) null else ({ short = false }),
+                            onNotTonight = { nav.goTab(TodayRoute) },
+                        )
+                    } else {
+                        // Log → Evening (or Today's "Close the day") after tomorrow is planned: step 1 alone (§7).
+                        val alone = r.alone && evUi.tomorrowPlanned
+                        com.gurnoor.orbit.ui.evening.EveningTodayScreen(
+                            vm, alone = alone,
+                            onNext = { if (alone) { if (!nav.popBackStack()) nav.goTab(TodayRoute) } else nav.navigate(PlanRoute(evening = true)) },
+                            onShortNight = { short = true },
+                            onAnchors = { nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name)) },
+                            onPhone = { nav.navigate(PhoneRoute) },
+                        )
+                    }
+                }
                 composable<PlanRoute> { back ->
                     val forToday = back.toRoute<PlanRoute>().forToday
-                    val vm: PlanViewModel = viewModel(key = "plan-$forToday") { PlanViewModel(container, forToday) }
+                    val evening = back.toRoute<PlanRoute>().evening
+                    val vm: PlanViewModel = viewModel(key = "plan-$forToday-$evening") { PlanViewModel(container, forToday) }
                     val ui by vm.ui.collectAsStateWithLifecycle()
                     val day by vm.day.collectAsStateWithLifecycle()
                     val calState by vm.calendarState.collectAsStateWithLifecycle()
@@ -259,9 +301,12 @@ fun OrbitRoot(
                         onSet = {
                             vm.setPlan {
                                 if (forToday) nav.popBackStack()
-                                else nav.navigate(WindDownRoute) { popUpTo<PlanRoute> { inclusive = true } }
+                                // Step 3 · Place: Shape tomorrow, then the wind-down.
+                                else nav.navigate(ShapeRoute(container.clock.tomorrow().toEpochDay(), thenWindDown = true))
                             }
                         },
+                        evening = evening,
+                        onShortNight = if (evening) ({ nav.navigate(EveningRoute(short = true)) }) else null,
                         onNotTonight = { vm.notTonight { if (!nav.popBackStack()) nav.goTab(TodayRoute) } },
                         dayActions = com.gurnoor.orbit.ui.screens.plan.PlanDayActions(
                             onAcceptBig3 = vm::acceptSuggestion,
@@ -290,9 +335,9 @@ fun OrbitRoot(
                     WindDownScreen(
                         ui = ui,
                         onSave = vm::save,
-                        onCloseDay = { nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name)) },
+                        onCloseDay = { nav.navigate(EveningRoute(alone = true)) },
                         onDone = { nav.goTab(TodayRoute) },
-                        onChange = { nav.navigate(PlanRoute()) { popUpTo<WindDownRoute> { inclusive = true } } },
+                        onChange = { nav.navigate(PlanRoute(evening = true)) { popUpTo<WindDownRoute> { inclusive = true } } },
                     )
                 }
                 composable<SettingsRoute> {
@@ -331,7 +376,7 @@ fun OrbitRoot(
             OrbitNavBar(items, tab, onSelect = { t ->
                 when (t) {
                     NavTab.Today -> nav.goTab(TodayRoute)
-                    NavTab.Plan -> nav.goTop(PlanRoute())
+                    NavTab.Plan -> nav.goTop(EveningRoute())
                     NavTab.Habits -> nav.goTab(LogRoute())
                     NavTab.Dump -> nav.goTab(DumpRoute)
                 }

@@ -26,6 +26,11 @@ object AppStartup {
             com.gurnoor.orbit.backup.BackupWorker.schedule(context)
             com.gurnoor.orbit.wellbeing.CheckIns.createChannel(context)
             com.gurnoor.orbit.wellbeing.UsageWorker.schedule(context)
+            // §7.2: remember when 3.0 started, once.
+            if (container.settings.current().v3Since == null) {
+                val today = container.clock.today().toEpochDay()
+                container.settings.update { if (it.v3Since == null) it.copy(v3Since = today) else it }
+            }
             if (container.settings.current().notionToken.isNotBlank()) com.gurnoor.orbit.data.NotionSync.schedule(context)
         }
         // While the app is alive, any change to plans, tasks or XP refreshes the widget (debounced).

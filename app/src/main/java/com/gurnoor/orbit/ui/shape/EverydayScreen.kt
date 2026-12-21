@@ -106,7 +106,7 @@ fun EverydayScreen(vm: EverydayViewModel, onDone: () -> Unit) {
 
     OrbitScreen(
         bottom = {
-            Column(Modifier.padding(horizontal = sp.screen).padding(bottom = sp.md)) {
+            Column {
                 OrbitButton(stringResource(R.string.everyday_done), onDone, Modifier.fillMaxWidth())
             }
         },
@@ -193,7 +193,7 @@ private fun EverydayRow(b: EverydayBlockEntity, open: Boolean, onOpen: () -> Uni
             OrbitSwitch(b.enabled, { onChange(b.copy(enabled = it)) }, b.name)
         }
         AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Column(Modifier.padding(top = sp.sm).fillMaxWidth().clip(OrbitTheme.shapes.lg).background(c.bgCardRaised).padding(sp.md)) {
+            Column(Modifier.padding(top = sp.sm).fillMaxWidth().clip(OrbitTheme.shapes.lg).background(c.bgBase).padding(sp.md)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.everyday_how_long), style = OrbitTheme.type.caption, color = c.textSecondary, modifier = Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(sp.xs)) {
