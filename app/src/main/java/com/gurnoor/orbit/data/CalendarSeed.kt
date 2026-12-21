@@ -51,11 +51,15 @@ object CalendarSeed {
         blockTask?.let { db.tasks().update(it.copy(calendarEventId = blockId, scheduledStart = at(today, 14), scheduledEnd = at(today, 16))) }
 
         // Tomorrow's Big 3 so far: Draft project report (timed), Reply to Sam (gets a suggestion).
-        val report = db.tasks().insert(
-            TaskEntity(title = "Draft project report", priority = 1, plannedFor = tomorrow, slot = 1, createdAt = c.clock.now().minusDays(3),
-                calendarEventId = reportId, scheduledStart = at(tomorrow, 11), scheduledEnd = at(tomorrow, 12, 30)),
-        )
-        db.tasks().insert(TaskEntity(title = "Reply to Sam", priority = 2, plannedFor = tomorrow, slot = 2, createdAt = c.clock.now().minusDays(2)))
+        // Reuse the sample candidates when they exist, so the same task never shows twice.
+        val open = db.tasks().allOpen()
+        val reportRow = open.firstOrNull { it.title == "Draft project report" && it.plannedFor == null }
+        val reportTask = (reportRow ?: TaskEntity(title = "Draft project report", priority = 1, createdAt = c.clock.now().minusDays(3)))
+            .copy(plannedFor = tomorrow, slot = 1, calendarEventId = reportId, scheduledStart = at(tomorrow, 11), scheduledEnd = at(tomorrow, 12, 30))
+        val report = if (reportRow != null) { db.tasks().update(reportTask); reportRow.id } else db.tasks().insert(reportTask)
+        val samRow = open.firstOrNull { it.title == "Reply to Sam" && it.plannedFor == null }
+        val samTask = (samRow ?: TaskEntity(title = "Reply to Sam", priority = 2, createdAt = c.clock.now().minusDays(2))).copy(plannedFor = tomorrow, slot = 2)
+        if (samRow != null) db.tasks().update(samTask) else db.tasks().insert(samTask)
 
         // The quiz came from a dump; it shows "On calendar · Tue 10:00" in the inbox.
         val quizDump = db.dump().insert(

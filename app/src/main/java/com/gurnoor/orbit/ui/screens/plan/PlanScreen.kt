@@ -157,6 +157,7 @@ fun PlanScreen(
     val accept: (Int) -> Unit = openBlock
     val big3Slots = ui.slots.mapIndexedNotNull { i, cand -> cand?.let { Big3Slot(i, it.task?.id, it.title) } }
     OrbitScreen(
+        showMenu = !evening,
         bottom = {
             if (listActions.undo != null) {
                 val u = listActions.undo

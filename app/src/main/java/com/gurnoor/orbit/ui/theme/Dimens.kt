@@ -100,6 +100,8 @@ data class OrbitSizes(
     val menuButton: Dp = 40.dp,
     // Daily log (DAILY_LOG_SPEC §3).
     val anchorIconChip: Dp = 40.dp,
+    /** An anchor row's tag pill wraps past this, so the anchor name keeps its room. */
+    val anchorTagMax: Dp = 120.dp,
     val anchorMark: Dp = 24.dp,
     val dayRing: Dp = 112.dp,
     val moodOrb: Dp = 36.dp,

@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#why-its-built-this-way">Why</a> ·
-  <a href="#new-in-20">New in 2.0</a> ·
+  <a href="#new-in-30">New in 3.0</a> ·
   <a href="#a-day-with-orbit">A day with Orbit</a> ·
   <a href="#features">Features</a> ·
   <a href="#xp-and-levels">XP</a> ·
@@ -23,7 +23,7 @@
 
 ---
 
-Orbit is a personal Android app: one calm place for reminders, thoughts, plans and progress. It replaces Notion, Google Calendar and paper notes, and since 2.0 it works hand in hand with Google Calendar. It's built for one phone and isn't for release.
+Orbit is a personal Android app: one calm place for reminders, thoughts, plans and progress. It replaces Notion, Google Calendar and paper notes, works hand in hand with Google Calendar since 2.0, and since 3.0 helps you shape the day and see where your phone time goes. It's built for one phone and isn't for release.
 
 > [!IMPORTANT]
 > **The one rule: Orbit never makes you feel unproductive.**
@@ -36,8 +36,6 @@ Orbit is a personal Android app: one calm place for reminders, thoughts, plans a
 | **Rest days count** | Mark a rest day and it shows as part of your rhythm, not a gap. |
 | **Two nudges, max** | One at 20:00, one follow-up at 21:30, then silence from 22:00 to 07:30. Every nudge has a "Not tonight". |
 | **The app adapts to you** | The day starts at 04:00, so late nights count as yesterday. Your energy decides how much you plan. |
-
-▶ **Watch the 4-minute walkthrough (v2.0):** [`docs/Orbit-walkthrough.mp4`](docs/Orbit-walkthrough.mp4)
 
 ---
 
@@ -54,9 +52,27 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | **The day ends at 04:00** | `DayClock` treats *now − 4 h* as today. A late night still counts as the day you were living, and midnight doesn't cut it in half. |
 | **Two nudges, then silence** | `NudgePolicy` allows at most two notifications an evening, nothing from 22:00 to 07:30, and every nudge has a "Not tonight" that cancels the follow-up. |
 | **Nothing happens without a tap** | Calendar suggestions stay dashed until you add them. Orbit writes only to its own calendar, and a clash is a note, never a warning. |
-| **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser` and the rest have no Android dependencies and about 170 unit tests. The rules that protect you are exactly the ones that must never regress. |
+| **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser`, `DayShape`, `PatternFinder` and the rest have no Android dependencies and about 260 unit tests. The rules that protect you are exactly the ones that must never regress. |
 | **Small and boring on purpose** | A manual `AppContainer` instead of Hilt, `AlarmManager.setWindow` instead of the exact-alarm permission, and everything on the device. It means fewer moving parts and no permissions the app doesn't need. |
 | **One calm visual language** | Warm paper only. One powder hero per screen, at most one orange element, and never red. The colour budget is enforced through `OrbitTheme`, so screens can't drift. |
+
+---
+
+## New in 3.0
+
+**One evening, three small steps, and a calm look at your phone.**
+
+| | |
+|---|---|
+| 🌙 **One evening flow** | *How did today go?* → *What's for tomorrow?* → *Place them*. The ticks you made today fill in step 1, and each step can be skipped. |
+| 🧩 **Shape your day** | Hold and drag tomorrow's tasks onto a timeline around your classes. Move, resize, send back to the tray; Undo is always one tap. |
+| 🍽️ **Everyday blocks** | Getting ready, meals, the gym: tell Orbit once, and "free" really means free. |
+| 📏 **Task sizes** | Quick, medium or deep. Orbit guesses from the words and learns how long things really take. XP follows size (+10 / +20 / +40). |
+| 😴 **Short night** | Tired after 23:00? Pick one thing for tomorrow and stop. Orbit places it in the first free slot. |
+| 📱 **Phone** | Where your phone time went, by day, week or month, next to your plan. Gentle check-ins after a stretch in an app you pick, and patterns once there's enough history. |
+| 🔐 **Local backup** | An encrypted backup to a folder you choose, with a passphrase only you know. Cloud backup is off. |
+
+Usage data **never leaves the phone and is never deleted**. There's no score, no "too much", and no red: the Phone screen just shows what happened, next to what you planned.
 
 ---
 
@@ -78,9 +94,9 @@ The same rules carry over: Orbit **never writes to your calendar without a tap**
 
 ## A day with Orbit
 
-<p align="center"><img src="docs/readme/day.png" alt="A day with Orbit: morning, today, brain dump, close the day, plan tomorrow, quiet" width="100%"></p>
+<p align="center"><img src="docs/readme/day.png" alt="A day with Orbit: morning, today, brain dump, what's for tomorrow, shape your day, quiet" width="100%"></p>
 
-Two small rituals hold the day together: **close the day** (about 30 seconds) and **plan tomorrow** (about a minute). Everything else is there when you need it. Skip either one on any night, and nothing is lost.
+One small ritual holds the day together: **the evening**, in three steps of about a minute each. Everything else is there when you need it. Skip it on any night, and nothing is lost.
 
 ---
 
@@ -104,7 +120,7 @@ Two small rituals hold the day together: **close the day** (about 30 seconds) an
 **Today tab**
 
 - **The ring** shows the plan you set last night (1/3, 2/3…).
-- **Tick a box** to finish a task: +30 XP for your three, +10 for anything else.
+- **Tick a box** to finish a task: XP follows its size, +10 quick, +20 medium, +40 deep.
 - **Tap a row** to edit it or move it to tomorrow. *"Running behind? Move anything to tomorrow — nothing is lost."*
 - **Your day** sits below your three: a timeline of today's calendar (see below).
 - **A little something:** your first finished task opens a daily surprise. It can be XP, a treat 25% cheaper this week, a note from past you, or just the moment.
@@ -136,7 +152,6 @@ Two small rituals hold the day together: **close the day** (about 30 seconds) an
 <br clear="right">
 
 ### ✍️ Dump → calendar
-<img align="right" src="docs/readme/dumpcal.png" width="46%" alt="Add to your calendar sheet and the edit sheet">
 
 **Dump tab** · when a thought has a time · *new in 2.0*
 
@@ -149,7 +164,6 @@ Two small rituals hold the day together: **close the day** (about 30 seconds) an
 <br clear="right">
 
 ### ⚡ Quick capture: widget, tile and shortcuts
-<img align="right" src="docs/readme/capture.png" width="46%" alt="Dump widget, listening and saved sheets">
 
 **Without opening the app** · *new in 2.0*
 
@@ -162,7 +176,6 @@ Two small rituals hold the day together: **close the day** (about 30 seconds) an
 <br clear="right">
 
 ### 🔒 Dump from the lock screen
-<img align="right" src="docs/readme/locked.png" width="42%" alt="Quick Settings tile and the locked saved sheet">
 
 **Quick Settings → Dump** · the phone stays locked
 
@@ -173,10 +186,20 @@ Two small rituals hold the day together: **close the day** (about 30 seconds) an
 
 <br clear="right">
 
-### 🌙 Close the day, and watch it become a star
-<img align="right" src="docs/readme/close.png" width="58%" alt="Close the day, mood, day sealed">
+### 🌙 The evening, step 1: how did today go?
+<img align="right" src="docs/readme/close.png" width="58%" alt="Short night, how did today go, reasons and mood">
 
-**Log → Evening** · from 17:00, about 30 seconds
+**Plan tab** or the 20:00 nudge · about 30 seconds · *new in 3.0*
+
+- **Already filled in** from what you ticked today: *"Two done. One moves on."*
+- **Not today** on anything left, with an optional *what got in the way?* (Day got full · Bigger than it looked · Something came up · Didn't feel like it). "Bigger than it looked" teaches Orbit that task's real length.
+- A task that keeps moving gets a gentle offer: **make it smaller**, **give it a time**, or **let it go**. Letting go keeps it in history.
+- **Mood** is one tap on an orb. The day seals itself when you go on.
+- **After 23:00** the Plan tab opens on **Short night** instead: one thing for tomorrow, placed for you, and stop.
+
+### 🌙 Close the day, and watch it become a star
+
+**Log → Evening** · any time
 
 - **Anchors fill themselves in.** Codeforces counts your accepted problems through its public API, and "Plan tomorrow" ticks itself once you plan. Tap the rest, or don't.
 - **Mood:** one tap on an orb. Optional "what shaped it?" chips and a one-liner appear after you pick.
@@ -185,16 +208,19 @@ Two small rituals hold the day together: **close the day** (about 30 seconds) an
 
 <br clear="right">
 
-### 🗓️ Plan tomorrow: the core ritual
-<img align="right" src="docs/readme/plan.png" width="46%" alt="Plan tomorrow and evening wind-down">
+### 🗓️ The evening, steps 2 and 3: plan and place
+<img align="right" src="docs/readme/plan.png" width="58%" alt="What's for tomorrow, shape your day, everyday blocks and the wind-down">
 
-**Plan tab**, the 20:00 nudge or the widget · about a minute
+**Step 2 · What's for tomorrow?** · about a minute
 
 1. **Energy check:** Light = 1 slot, Steady = 2 + 1 optional, Full = 3.
-2. **Empty your head** in the capture box first, or skip it.
-3. **See your day:** tomorrow's timeline, e.g. *"About 2 h 30 m free between classes"*.
-4. **Tap candidates** to fill the slots: leftovers from earlier days, dump items, Notion. Each slot gets a **suggested time** in a free gap; tap **+ Add** to put it on your calendar. Long-press a slot to give it a time or remove one.
-5. **Set tomorrow** (+50 XP) and land on the wind-down: *"Tomorrow is set. You can stop now."* Setting tomorrow never writes events on its own.
+2. **See your day:** tomorrow's timeline, e.g. *"About 2 h 30 m free between classes"*.
+3. **Tap candidates** to fill the slots: leftovers from earlier days, to-dos, dump items, Notion.
+
+**Step 3 · Shape your day** · *new in 3.0*
+
+4. **Hold and drag** a task from the tray onto the timeline. Classes stay where they are; everyday blocks are already counted. Drag a block to move it, drag its handle to resize, or send it **back to the tray**. Every change has an **Undo**.
+5. **Done** (+50 XP) lands on the wind-down: *"Tomorrow is set. You can stop now."* Orbit writes to your calendar only once you place something, and only to the Orbit calendar.
 
 Upcoming **Codeforces rounds** (next 48 h, your divisions) show up as dashed suggestions too. They're never added unless you tap.
 
@@ -203,7 +229,6 @@ Not tonight? One tap, and the 21:30 follow-up is cancelled. No guilt.
 <br clear="right">
 
 ### 🔔 Gentle nudges + home widget
-<img align="right" src="docs/readme/nudges.png" width="46%" alt="Notifications and the widget">
 
 | When | What | Only if |
 |---|---|---|
@@ -268,8 +293,10 @@ Calendar events Orbit adds carry **one reminder of their own** (10 min before, 3
   - **Calendar** (above);
   - **Quick capture**: add the tile, mic status, speech language, on-device speech and the speech engine;
   - a Notion token for read-only plan candidates;
+  - **Phone**: usage access, check-ins and which apps they watch;
+  - **Backup**: the encrypted local backup and restore;
   - the treats editor.
-- **Debug builds** also have a Debug panel: fire each nudge now, simulate the next day, seed the sample data, clear everything, use a fake calendar, pretend a time of day, open the capture sheet (voice, typed or as if locked) and fake speech results.
+- **Dev builds** also have a Debug panel: fire each nudge now, simulate the next day, seed the sample data, clear everything, use a fake calendar, pretend a time of day, open the capture sheet (voice, typed or as if locked) and fake speech results.
 
 <br clear="right">
 
@@ -328,11 +355,14 @@ app/src/main/java/com/gurnoor/orbit
 │                  AnchorStatus · AutoRules · CodeforcesCounter · LogRules
 │                  DumpParser · FreeGapFinder · SlotSuggester · OverlapAdvisor
 │                  ColourPicker · ContestFeed · TimelineLayout · QuickCapture
+│                  DayShape · BlockLength · TaskSizer · PatternFinder · HelpingCheck
 ├── data/          Room entities + DAOs, repositories, settings, Notion,
 │                  Health Connect, auto-anchor sync, seed data,
 │                  CalendarRepository/Service (+ fake), DayPlanner, Timetable
 ├── capture/       QuickCaptureActivity, CaptureSheet, DumpWidget,
 │                  DumpTileService, SpeechSource, a narrow CaptureContainer
+├── wellbeing/     usage logging, sessions, check-ins (own database, no backup)
+├── backup/        encrypted local backup and restore
 ├── notify/        channels, NudgeEngine scheduler, boot/time receivers
 ├── widget/        Glance home-screen widget (4×2)
 └── ui/
@@ -341,6 +371,9 @@ app/src/main/java/com/gurnoor/orbit
     │                DayRing, MoodOrbs, SkyStrip, MonthSky, SleepDial…
     ├── calendar/    Timeline, YourDay, CalendarSheet, DumpOffer,
     │                CalendarSettings, SetUpWeek
+    ├── evening/     the three-step evening and Short night
+    ├── shape/       Shape your day and Everyday blocks
+    ├── phone/       the Phone screen and its settings
     └── screens/     today · plan · winddown · reveal · dump · notes
                      log · rhythms · settings · onboarding · intro
 ```
@@ -373,7 +406,7 @@ The **dev** build has its own package and its own data, so it installs alongside
 
 The animated splash plays only when the app is launched from the launcher (or via `monkey`), not from Android Studio's Run button.
 
-**Tests:** about 170 JVM unit tests across the `domain/` rules (including a 39-row `DumpParser` table), plus Compose UI tests, calendar-provider tests and Room migration tests in `androidTest/`.
+**Tests:** about 260 JVM unit tests across the `domain/` rules (including a 39-row `DumpParser` table), plus Compose UI tests, calendar-provider tests and Room migration tests in `androidTest/`.
 
 ---
 
@@ -390,7 +423,9 @@ The animated splash plays only when the app is launched from the launcher (or vi
 | LM5 · Polish + bug pass | ⏳ | The full bug-pass table in `DAILY_LOG_SPEC.md` §9 |
 | CM1–CM5 · Calendar | ✅ | Your day, dump → calendar, Big 3 times, contests, Settings → Calendar, timetable. Bug pass in [`docs/CALENDAR_REPORT.md`](docs/CALENDAR_REPORT.md) |
 | QC0–QC5 · Quick capture | ✅ | Capture sheet, Dump widget, Quick Settings tile, lock screen, shortcuts. A few hand checks are still open (widget taps on the home screen, locked tile re-run, reboot); see [`docs/notes/quick-capture-report.md`](docs/notes/quick-capture-report.md) |
-| **v2.0** | ✅ | `versionCode 2` · installed on the phone |
+| **v2.0** | ✅ | `versionCode 2` |
+| V0–V6 · Orbit 3 | ✅ | Clean public repo, local backup, usage logging + check-ins, task sizes, Shape your day, one evening flow, Phone screen + patterns. Notes in [`docs/ORBIT_3_SPEC.md`](docs/ORBIT_3_SPEC.md) |
+| **v3.0** | ✅ | `versionCode 3` |
 
 ---
 
@@ -399,6 +434,8 @@ The animated splash plays only when the app is launched from the launcher (or vi
 Everything stays on the device. Orbit makes only three network calls, all optional and read-only: the **Notion** pull (the token lives only in the app's DataStore), and the **Codeforces public API** for your accepted problems (`user.status`) and upcoming rounds (`contest.list`). There are no analytics and no crash SDKs.
 
 - **Calendar:** Orbit reads and writes through Android's calendar provider, and Google's own sync uploads the events. There's no OAuth and no new network code. It writes **only** to your Orbit calendar, and **only** when you tap.
+- **Phone usage:** read through Android's usage stats with your permission, stored in a separate on-device database that's excluded from every backup, and never sent anywhere.
+- **Backup:** cloud backup is off. The local backup is encrypted with your passphrase (AES-GCM, key from PBKDF2) and written only to the folder you pick.
 - **Speech:** the system speech service may use the network when on-device recognition isn't available. No audio is ever stored.
 - **Lock screen:** quick capture can only add a thought there. Nothing in Orbit can be read while the phone is locked.
 
@@ -407,6 +444,7 @@ Everything stays on the device. Orbit makes only three network calls, all option
 - [`docs/ORBIT_SPEC.md`](docs/ORBIT_SPEC.md): the product and design spec, and the source of truth.
 - [`docs/DAILY_LOG_SPEC.md`](docs/DAILY_LOG_SPEC.md): the Daily log addendum (L1–L4, sleep score, auto anchors).
 - [`docs/CALENDAR_SPEC.md`](docs/CALENDAR_SPEC.md): the Calendar addendum (C1–C6) · [`docs/CALENDAR_REPORT.md`](docs/CALENDAR_REPORT.md): its milestone report.
+- [`docs/ORBIT_3_SPEC.md`](docs/ORBIT_3_SPEC.md): the Orbit 3 spec (evening flow, Shape, sizes, Phone, backup).
 - [`docs/QUICK_CAPTURE_SPEC.md`](docs/QUICK_CAPTURE_SPEC.md): the Quick capture addendum (Q1–Q6) · [`docs/notes/quick-capture-report.md`](docs/notes/quick-capture-report.md): its report.
 - [`docs/notes/`](docs/notes): design notes · [`docs/TASKS.md`](docs/TASKS.md): milestone checklist.
 - [`brand/`](brand): the mark, launcher icon layers and animated splash.

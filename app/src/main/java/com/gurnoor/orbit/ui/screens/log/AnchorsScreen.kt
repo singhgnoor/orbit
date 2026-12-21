@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -313,7 +314,7 @@ private fun ActiveList(ui: AnchorsUi, onReorder: (List<HabitEntity>) -> Unit, on
                             }
                             Spacer(Modifier.width(OrbitTheme.spacing.xs))
                             Box(
-                                Modifier.clip(OrbitTheme.shapes.pill).background(if (auto) c.accentPowderWash else c.bgCardRaised)
+                                Modifier.widthIn(max = OrbitTheme.sizes.anchorTagMax).clip(OrbitTheme.shapes.pill).background(if (auto) c.accentPowderWash else c.bgCardRaised)
                                     .padding(horizontal = OrbitTheme.spacing.sm, vertical = OrbitTheme.spacing.xxs),
                             ) {
                                 Text(tag, style = OrbitTheme.type.caption, color = if (auto) c.textPowder else c.textSecondary)

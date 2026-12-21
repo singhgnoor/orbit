@@ -180,6 +180,8 @@ fun OrbitRoot(
     val xp by container.xp.lifetime.collectAsState(initial = 0)
     // System back closes the menu first.
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+    // Any navigation (a notification, a widget, a deep link) lands on a closed menu.
+    LaunchedEffect(entry?.id) { if (drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed) }
 
     ModalNavigationDrawer(
         drawerState = drawerState,

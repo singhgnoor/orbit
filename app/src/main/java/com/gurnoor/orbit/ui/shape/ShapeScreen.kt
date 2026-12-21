@@ -488,7 +488,9 @@ private fun FixedBlock(f: FixedItem, modifier: Modifier) {
             .semantics(mergeDescendants = true) {},
     ) {
         Box(Modifier.width(OrbitTheme.sizes.calendarBar).fillMaxSize().background(bar))
-        Column(Modifier.padding(start = sp.sm, end = sp.sm, top = sp.xs)) {
+        // Short blocks centre their one line, so a 15-minute block never clips its title.
+        val short = f.span.minutes < 30
+        Column(Modifier.align(if (short) Alignment.CenterStart else Alignment.TopStart).padding(horizontal = sp.sm).then(if (short) Modifier else Modifier.padding(top = sp.xs))) {
             Row {
                 Text(f.title, style = OrbitTheme.type.label, color = c.textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(hhmm(f.span.start), style = OrbitTheme.type.monoNum, color = c.textSecondary)
@@ -540,7 +542,8 @@ private fun OrbitBlock(
                 .semantics(mergeDescendants = true) { contentDescription = desc; customActions = a11y },
         ) {
             Box(Modifier.width(s.calendarBar).fillMaxSize().background(c.calendar.sage))
-            Column(Modifier.padding(start = sp.sm, end = sp.sm, top = sp.xs)) {
+            val short = span.minutes < 30
+            Column(Modifier.align(if (short) Alignment.CenterStart else Alignment.TopStart).padding(horizontal = sp.sm).then(if (short) Modifier else Modifier.padding(top = sp.xs))) {
                 Row {
                     Text(
                         title, style = OrbitTheme.type.label, color = if (b.done) c.textDone else c.textPrimary,
