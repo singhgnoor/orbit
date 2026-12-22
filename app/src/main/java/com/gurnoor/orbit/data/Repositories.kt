@@ -152,16 +152,18 @@ class TaskRepository(
     suspend fun toggle(task: TaskEntity) = if (task.status == TaskStatus.DONE) uncomplete(task) else complete(task)
 
     /** Running behind? It becomes a candidate for the next plan. Nothing is lost. */
-    suspend fun moveToTomorrow(task: TaskEntity) {
-        db.tasks().update(task.copy(plannedFor = null, slot = null, carriedFrom = task.plannedFor ?: clock.today(), suggestNext = true))
+    suspend fun moveToTomorrow(task: TaskEntity) = db.withTransaction {
+        // The row as it is now, not the screen's copy: the edit sheet saves its words just before this.
+        val fresh = db.tasks().byId(task.id) ?: return@withTransaction
+        db.tasks().update(fresh.copy(plannedFor = null, slot = null, carriedFrom = fresh.plannedFor ?: clock.today(), suggestNext = true))
     }
 
     /**
      * [size] non-null = the user chose it in the sheet (confirmed from then on). A new title
      * re-guesses only a size that was never confirmed.
      */
-    suspend fun edit(task: TaskEntity, title: String, note: String, size: TaskSize? = null, commitmentId: Long? = task.commitmentId) {
-        if (title.isBlank()) return
+    suspend fun edit(task: TaskEntity, title: String, note: String, size: TaskSize? = null, commitmentId: Long? = task.commitmentId) = db.withTransaction {
+        if (title.isBlank()) return@withTransaction
         val fresh = db.tasks().byId(task.id) ?: task
         var t = fresh.copy(title = title.trim(), note = note.trim(), commitmentId = commitmentId)
         t = when {
@@ -246,8 +248,8 @@ class TaskRepository(
      * "Let it go" (Orbit 3 §7.1): off every list, kept in history with status LET_GO. Never a
      * delete. The XP rule is unchanged: a task that leaves loses its own award (open tasks have none).
      */
-    suspend fun letGo(task: TaskEntity) {
-        val fresh = db.tasks().byId(task.id) ?: return
+    suspend fun letGo(task: TaskEntity) = db.withTransaction {
+        val fresh = db.tasks().byId(task.id) ?: return@withTransaction
         xp.revokeTaskAward(fresh.id)
         db.tasks().update(fresh.copy(status = TaskStatus.LET_GO, letGoAt = clock.instant(), plannedFor = null, slot = null, completedAt = null))
     }

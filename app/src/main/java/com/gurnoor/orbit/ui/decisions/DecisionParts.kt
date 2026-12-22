@@ -24,7 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.DecisionEntity
@@ -70,7 +73,13 @@ fun HowSureSlider(value: Int, onChange: (Int) -> Unit) {
                 thumbColor = c.textPowder, activeTrackColor = c.accentPowder, inactiveTrackColor = c.bgCardRaised,
                 activeTickColor = c.accentPowder, inactiveTickColor = c.lineHairline,
             ),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label; stateDescription = state },
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
+                // One node for a screen reader: the question, the answer in words, and swipes in fives.
+                contentDescription = label
+                stateDescription = state
+                progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), HowSure.MIN.toFloat()..HowSure.MAX.toFloat(), (HowSure.MAX - HowSure.MIN) / HowSure.STEP - 1)
+                setProgress { onChange(HowSure.snap(it.roundToInt())); true }
+            },
         )
         Row {
             Text(stringResource(R.string.sure_low_end), style = OrbitTheme.type.caption, color = c.textSecondary, modifier = Modifier.weight(1f))
