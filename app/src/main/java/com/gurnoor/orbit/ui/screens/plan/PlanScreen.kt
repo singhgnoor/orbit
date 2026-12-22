@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import com.gurnoor.orbit.domain.PlanSizing
 import com.gurnoor.orbit.domain.TaskSource
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
+import com.gurnoor.orbit.ui.rows
 import com.gurnoor.orbit.ui.components.CalmLink
 import com.gurnoor.orbit.ui.components.IconTile
 import com.gurnoor.orbit.ui.components.Kicker
@@ -329,36 +329,30 @@ fun PlanScreen(
             }
         }
         if (ui.todos.isNotEmpty()) {
-            item(key = "todo-list") {
-                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-                    ui.todos.forEach { cand ->
-                        key(cand.key) {
-                            val slot = ui.slots.indexOfFirst { it?.key == cand.key }
-                            Box {
-                                TaskRow(
-                                    title = cand.title,
-                                    meta = candidateMeta(cand, today),
-                                    done = false,
-                                    onToggle = { listActions.onCompleteTodo(cand) },
-                                    onClick = { onToggle(cand) },
-                                    toggleLabel = stringResource(R.string.todo_done_cd, cand.title),
-                                    tag = if (slot >= 0) stringResource(R.string.todo_in_slot, slot + 1) else null,
-                                    onLongClick = { candMenu = cand.key },
-                                    trailing = if (slot >= 0) null else ({
-                                        Text(stringResource(R.string.todo_to_big3), style = OrbitTheme.type.label, color = OrbitTheme.colors.textPowder)
-                                    }),
-                                )
-                                CandidateMenu(
-                                    expanded = candMenu == cand.key,
-                                    canLetGo = true,
-                                    onDismiss = { candMenu = null },
-                                    onDone = { candMenu = null; listActions.onCompleteTodo(cand) },
-                                    onLetGo = { candMenu = null; listActions.onLetGo(cand) },
-                                    onPartOf = if (cand.task != null && listActions.commitments.isNotEmpty()) ({ candMenu = null; partOf = cand.key }) else null,
-                                )
-                            }
-                        }
-                    }
+            rows(ui.todos, "todo", { it.key }) { cand ->
+                val slot = ui.slots.indexOfFirst { it?.key == cand.key }
+                Box {
+                    TaskRow(
+                        title = cand.title,
+                        meta = candidateMeta(cand, today),
+                        done = false,
+                        onToggle = { listActions.onCompleteTodo(cand) },
+                        onClick = { onToggle(cand) },
+                        toggleLabel = stringResource(R.string.todo_done_cd, cand.title),
+                        tag = if (slot >= 0) stringResource(R.string.todo_in_slot, slot + 1) else null,
+                        onLongClick = { candMenu = cand.key },
+                        trailing = if (slot >= 0) null else ({
+                            Text(stringResource(R.string.todo_to_big3), style = OrbitTheme.type.label, color = OrbitTheme.colors.textPowder)
+                        }),
+                    )
+                    CandidateMenu(
+                        expanded = candMenu == cand.key,
+                        canLetGo = true,
+                        onDismiss = { candMenu = null },
+                        onDone = { candMenu = null; listActions.onCompleteTodo(cand) },
+                        onLetGo = { candMenu = null; listActions.onLetGo(cand) },
+                        onPartOf = if (cand.task != null && listActions.commitments.isNotEmpty()) ({ candMenu = null; partOf = cand.key }) else null,
+                    )
                 }
             }
         }
@@ -382,35 +376,29 @@ fun PlanScreen(
             }
         }
         if (ui.candidates.isNotEmpty()) {
-            item(key = "cand-list") {
-                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-                    ui.candidates.forEach { cand ->
-                        key(cand.key) {
-                            val picked = cand.key in ui.pickedKeys
-                            Box {
-                                TaskRow(
-                                    title = cand.title,
-                                    meta = candidateMeta(cand, today),
-                                    done = false,
-                                    onToggle = { onToggle(cand) },
-                                    onClick = { onToggle(cand) },
-                                    tag = cand.task?.priority?.let { stringResource(R.string.tag_priority, it) },
-                                    checked = picked,
-                                    onLongClick = { candMenu = cand.key },
-                                    size = cand.size, sizeGuess = cand.sizeGuess, sizeMinutes = cand.minutes,
-                                )
-                                CandidateMenu(
-                                    expanded = candMenu == cand.key,
-                                    canLetGo = cand.task?.source != TaskSource.NOTION,
-                                    onDismiss = { candMenu = null },
-                                    onDone = { candMenu = null; listActions.onAlreadyDone(cand) },
-                                    onLetGo = { candMenu = null; listActions.onLetGo(cand) },
-                                    // A thought becomes a task first; then it can belong somewhere.
-                                    onPartOf = if (cand.task != null && listActions.commitments.isNotEmpty()) ({ candMenu = null; partOf = cand.key }) else null,
-                                )
-                            }
-                        }
-                    }
+            rows(ui.candidates, "cand", { it.key }) { cand ->
+                val picked = cand.key in ui.pickedKeys
+                Box {
+                    TaskRow(
+                        title = cand.title,
+                        meta = candidateMeta(cand, today),
+                        done = false,
+                        onToggle = { onToggle(cand) },
+                        onClick = { onToggle(cand) },
+                        tag = cand.task?.priority?.let { stringResource(R.string.tag_priority, it) },
+                        checked = picked,
+                        onLongClick = { candMenu = cand.key },
+                        size = cand.size, sizeGuess = cand.sizeGuess, sizeMinutes = cand.minutes,
+                    )
+                    CandidateMenu(
+                        expanded = candMenu == cand.key,
+                        canLetGo = cand.task?.source != TaskSource.NOTION,
+                        onDismiss = { candMenu = null },
+                        onDone = { candMenu = null; listActions.onAlreadyDone(cand) },
+                        onLetGo = { candMenu = null; listActions.onLetGo(cand) },
+                        // A thought becomes a task first; then it can belong somewhere.
+                        onPartOf = if (cand.task != null && listActions.commitments.isNotEmpty()) ({ candMenu = null; partOf = cand.key }) else null,
+                    )
                 }
             }
         }

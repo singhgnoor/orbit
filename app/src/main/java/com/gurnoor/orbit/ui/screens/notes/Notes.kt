@@ -1,6 +1,5 @@
 package com.gurnoor.orbit.ui.screens.notes
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,8 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +40,7 @@ import com.gurnoor.orbit.data.NoteEntity
 import com.gurnoor.orbit.domain.NoteTag
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
+import com.gurnoor.orbit.ui.rows
 import com.gurnoor.orbit.ui.components.OrbitCard
 import com.gurnoor.orbit.ui.components.OrbitChip
 import com.gurnoor.orbit.ui.components.OrbitIcons
@@ -80,11 +80,15 @@ fun NotesScreen(notes: List<NoteEntity>?, today: LocalDate, onOpen: (Long) -> Un
     var filter by rememberSaveable { mutableStateOf(NoteFilter.ALL) }
     var byTitle by rememberSaveable { mutableStateOf(false) }
     val all = notes.orEmpty()
-    val shown = all
-        .filter { filter.tag == null || it.tag == filter.tag }
-        .filter { query.isBlank() || it.title.contains(query, true) || it.body.contains(query, true) }
-    val pinned = shown.filter { it.pinned }
-    val recent = shown.filter { !it.pinned }.let { if (byTitle) it.sortedBy { n -> n.title.lowercase() } else it.sortedByDescending { n -> n.updatedAt } }
+    // Sorted and filtered once per change, not on every recomposition.
+    val shown = remember(notes, filter, query) {
+        all.filter { filter.tag == null || it.tag == filter.tag }
+            .filter { query.isBlank() || it.title.contains(query, true) || it.body.contains(query, true) }
+    }
+    val pinned = remember(shown) { shown.filter { it.pinned } }
+    val recent = remember(shown, byTitle) {
+        shown.filter { !it.pinned }.let { if (byTitle) it.sortedBy { n -> n.title.lowercase() } else it.sortedByDescending { n -> n.updatedAt } }
+    }
 
     OrbitScreen(
         overlay = {
@@ -117,7 +121,7 @@ fun NotesScreen(notes: List<NoteEntity>?, today: LocalDate, onOpen: (Long) -> Un
         }
         if (pinned.isNotEmpty()) {
             item(key = "pinned-header") { SectionHeader(stringResource(R.string.section_pinned)) }
-            item(key = "pinned") { NoteList(pinned, today, onOpen) }
+            rows(pinned, "pinned", { it.id }) { NoteCard(it, today, onOpen) }
         }
         if (recent.isNotEmpty()) {
             item(key = "recent-header") {
@@ -127,36 +131,33 @@ fun NotesScreen(notes: List<NoteEntity>?, today: LocalDate, onOpen: (Long) -> Un
                     onAction = { byTitle = !byTitle },
                 )
             }
-            item(key = "recent") { NoteList(recent, today, onOpen) }
+            rows(recent, "recent", { it.id }) { NoteCard(it, today, onOpen) }
         }
         // Room for the floating + so the last card is never hidden.
         item(key = "fab-space") { Spacer(Modifier.height(OrbitTheme.sizes.fab)) }
     }
 }
 
+/** Only two lines show, so a very long note never costs a long text layout. */
+private const val PREVIEW_CHARS = 300
+
 @Composable
-private fun NoteList(notes: List<NoteEntity>, today: LocalDate, onOpen: (Long) -> Unit) {
+private fun NoteCard(n: NoteEntity, today: LocalDate, onOpen: (Long) -> Unit) {
     val ctx = LocalContext.current
-    Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-        notes.forEach { n ->
-            key(n.id) {
-                OrbitCard(Modifier.fillMaxWidth(), onClick = { onOpen(n.id) }) {
-                    Text(n.title.ifBlank { n.body.lineSequence().firstOrNull().orEmpty() }, style = OrbitTheme.type.bodyStrong, color = OrbitTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (n.body.isNotBlank()) {
-                        Spacer(Modifier.height(OrbitTheme.spacing.xxs))
-                        Text(n.body, style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Spacer(Modifier.height(OrbitTheme.spacing.xs))
-                    val meta = listOfNotNull(
-                        tagLabel(n.tag),
-                        if (n.pinned) stringResource(R.string.meta_pinned) else null,
-                        if (n.fromDump && !n.pinned) stringResource(R.string.meta_from_dump) else null,
-                        if (!n.pinned) Format.noteAge(ctx, n.updatedAt, today) else null,
-                    ).joinToString(" · ")
-                    Text(meta, style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
-                }
-            }
+    OrbitCard(Modifier.fillMaxWidth(), onClick = { onOpen(n.id) }) {
+        Text(n.title.ifBlank { n.body.lineSequence().firstOrNull().orEmpty() }, style = OrbitTheme.type.bodyStrong, color = OrbitTheme.colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (n.body.isNotBlank()) {
+            Spacer(Modifier.height(OrbitTheme.spacing.xxs))
+            Text(n.body.take(PREVIEW_CHARS), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        Spacer(Modifier.height(OrbitTheme.spacing.xs))
+        val meta = listOfNotNull(
+            tagLabel(n.tag),
+            if (n.pinned) stringResource(R.string.meta_pinned) else null,
+            if (n.fromDump && !n.pinned) stringResource(R.string.meta_from_dump) else null,
+            if (!n.pinned) Format.noteAge(ctx, n.updatedAt, today) else null,
+        ).joinToString(" · ")
+        Text(meta, style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
     }
 }
 

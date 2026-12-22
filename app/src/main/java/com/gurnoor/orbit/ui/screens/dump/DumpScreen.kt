@@ -5,11 +5,9 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,6 +66,7 @@ import com.gurnoor.orbit.domain.DumpTag
 import com.gurnoor.orbit.domain.Triage
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
+import com.gurnoor.orbit.ui.rows
 import com.gurnoor.orbit.ui.components.OrbitCard
 import com.gurnoor.orbit.ui.components.OrbitChip
 import com.gurnoor.orbit.ui.components.OrbitIcons
@@ -115,7 +113,7 @@ class DumpViewModel(private val c: AppContainer) : ViewModel() {
         val meta = shown.mapNotNull { item ->
             val row = byDump[item.id] ?: return@mapNotNull null
             val start = row.start.atZone(zone)
-            val label = if (row.allDay) com.gurnoor.orbit.ui.calendar.weekday(java.time.LocalDate.ofInstant(row.start, java.time.ZoneOffset.UTC))
+            val label = if (row.allDay) com.gurnoor.orbit.ui.calendar.weekday(row.start.atZone(java.time.ZoneOffset.UTC).toLocalDate())
             else "${com.gurnoor.orbit.ui.calendar.weekday(start.toLocalDate())} ${com.gurnoor.orbit.ui.calendar.hm(start.hour * 60 + start.minute)}"
             item.id to OnCalendar(row.colorKey, label)
         }.toMap()
@@ -300,27 +298,21 @@ fun DumpScreen(
         if (ui.inbox.isEmpty()) {
             item(key = "empty") { Text(stringResource(R.string.empty_inbox), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textSecondary) }
         } else {
-            item(key = "inbox") {
-                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-                    ui.inbox.forEach { item ->
-                        key(item.id) {
-                            val current = expanded ?: firstId
-                            val onCal = ui.onCalendar[item.id]
-                            // Items on the calendar are already sorted: no triage row.
-                            val open = onCal == null && (sorting || current == item.id)
-                            InboxItem(
-                                item, ui.today, open, onCal, onPending = { onPending(item.id) },
-                                onClick = { expanded = if (current == item.id) -1L else item.id },
-                                // The chips were on screen, so the size shown is the user's choice.
-                                onTriage = { onTriage(item, it, chosenSizes[item.id] ?: com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) },
-                                onSize = { chosenSizes[item.id] = it },
-                                onDone = { onDone(item) },
-                                onCommitment = onCommitment?.let { go -> { go(item.id) } },
-                                onDecision = onDecision?.let { go -> { go(item.id) } },
-                            )
-                        }
-                    }
-                }
+            rows(ui.inbox, "inbox", { it.id }) { item ->
+                val current = expanded ?: firstId
+                val onCal = ui.onCalendar[item.id]
+                // Items on the calendar are already sorted: no triage row.
+                val open = onCal == null && (sorting || current == item.id)
+                InboxItem(
+                    item, ui.today, open, onCal, onPending = { onPending(item.id) },
+                    onClick = { expanded = if (current == item.id) -1L else item.id },
+                    // The chips were on screen, so the size shown is the user's choice.
+                    onTriage = { onTriage(item, it, chosenSizes[item.id] ?: com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) },
+                    onSize = { chosenSizes[item.id] = it },
+                    onDone = { onDone(item) },
+                    onCommitment = onCommitment?.let { go -> { go(item.id) } },
+                    onDecision = onDecision?.let { go -> { go(item.id) } },
+                )
             }
         }
     }
@@ -468,7 +460,9 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                 }
             }
         }
-        AnimatedVisibility(open, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        // The card takes its new height at once and the rows below glide (see rows()): one layout pass
+        // instead of one per frame.
+        AnimatedVisibility(open, enter = fadeIn(), exit = ExitTransition.None) {
           Column {
             // Orbit 3 §4.3: the size, guessed and preselected; used if it becomes a task.
             com.gurnoor.orbit.ui.components.SizeChips(

@@ -3,7 +3,6 @@ package com.gurnoor.orbit.ui.screens.today
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,6 +44,7 @@ import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.domain.XpRules
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
+import com.gurnoor.orbit.ui.rows
 import com.gurnoor.orbit.ui.components.ButtonStyle
 import com.gurnoor.orbit.ui.components.CalendarLine
 import com.gurnoor.orbit.ui.components.HeroCard
@@ -163,22 +162,16 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?
         item(key = "quiet") { Text(stringResource(R.string.empty_today), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textSecondary) }
     }
     if (ui.tasks.isNotEmpty()) {
-        item(key = "tasks") {
-            Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-                ui.tasks.forEach { t ->
-                    key(t.id) {
-                        TaskRow(
-                            title = t.title,
-                            meta = taskMeta(t),
-                            done = t.status == TaskStatus.DONE,
-                            onToggle = { a.onToggle(t) },
-                            onClick = { a.onOpenTask(t) },
-                            tag = stringResource(R.string.tag_priority, t.priority),
-                            size = t.effectiveSize, sizeGuess = t.sizeIsGuess, sizeMinutes = t.minutes,
-                        )
-                    }
-                }
-            }
+        rows(ui.tasks, "task", { it.id }) { t ->
+            TaskRow(
+                title = t.title,
+                meta = taskMeta(t),
+                done = t.status == TaskStatus.DONE,
+                onToggle = { a.onToggle(t) },
+                onClick = { a.onOpenTask(t) },
+                tag = stringResource(R.string.tag_priority, t.priority),
+                size = t.effectiveSize, sizeGuess = t.sizeIsGuess, sizeMinutes = t.minutes,
+            )
         }
         // §4.3: a Quick task in the Big 3 gets one gentle question, once per task. Never blocks.
         ui.bigThree.firstOrNull { it.status == TaskStatus.OPEN && it.size == com.gurnoor.orbit.domain.TaskSize.QUICK && !it.bigThreeNoteDismissed }?.let { t ->
@@ -219,20 +212,14 @@ private fun LazyListScope.todos(ui: TodayUi, a: TodayActions) {
             Text(stringResource(R.string.todos_caption_today), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
         }
     }
-    item(key = "todo-list") {
+    rows(todos, "todo", { it.id }) { d ->
         val ctx = LocalContext.current
-        Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-            todos.forEach { d ->
-                key(d.id) {
-                    TaskRow(
-                        d.text,
-                        Format.relative(ctx, d.createdAt, ui.today),
-                        false, { a.onCompleteThought(d) },
-                        toggleLabel = stringResource(R.string.todo_done_cd, d.text),
-                    )
-                }
-            }
-        }
+        TaskRow(
+            d.text,
+            Format.relative(ctx, d.createdAt, ui.today),
+            false, { a.onCompleteThought(d) },
+            toggleLabel = stringResource(R.string.todo_done_cd, d.text),
+        )
     }
 }
 
@@ -393,21 +380,15 @@ private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions, day: PlannedDay?) 
         }
     } else {
         item(key = "open-header") { SectionHeader(stringResource(R.string.section_open_tasks)) }
-        val open = ui.tasks + ui.openTasks
+        val open = (ui.tasks + ui.openTasks).distinctBy { it.id }
         if (open.isEmpty()) {
             item(key = "open-empty") { Text(stringResource(R.string.empty_today), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textSecondary) }
         }
         if (open.isNotEmpty()) {
-            item(key = "open-list") {
-                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-                    open.distinctBy { it.id }.forEach { t ->
-                        key(t.id) {
-                            TaskRow(t.title, null, t.status == TaskStatus.DONE, { a.onToggle(t) }, onClick = { a.onOpenTask(t) },
-                                size = t.effectiveSize, sizeGuess = t.sizeIsGuess, sizeMinutes = t.minutes,
-                                tag = stringResource(R.string.tag_priority, t.priority))
-                        }
-                    }
-                }
+            rows(open, "task", { it.id }) { t ->
+                TaskRow(t.title, null, t.status == TaskStatus.DONE, { a.onToggle(t) }, onClick = { a.onOpenTask(t) },
+                    size = t.effectiveSize, sizeGuess = t.sizeIsGuess, sizeMinutes = t.minutes,
+                    tag = stringResource(R.string.tag_priority, t.priority))
             }
         }
         item(key = "add") { QuickAdd(a.onAdd) }
@@ -420,24 +401,19 @@ private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions, day: PlannedDay?) 
                 action = stringResource(R.string.action_see_all), onAction = a.onSeeDump,
             )
         }
-        item(key = "thoughts") {
+        val thoughts = ui.inbox.take(3)
+        rows(thoughts, "thought", { it.id }) { d ->
             val ctx = LocalContext.current
-            Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.stack)) {
-                ui.inbox.take(3).forEach { d ->
-                    key(d.id) {
-                        TaskRow(
-                            d.text,
-                            stringResource(R.string.task_meta_dump) + " · " + Format.relative(ctx, d.createdAt, ui.today).lowercase(),
-                            false, { a.onCompleteThought(d) },
-                            tag = when (d.tag) {
-                                DumpTag.IDEA -> stringResource(R.string.tag_idea)
-                                DumpTag.WORRY -> stringResource(R.string.tag_worry)
-                                else -> stringResource(R.string.tag_todo)
-                            },
-                        )
-                    }
-                }
-            }
+            TaskRow(
+                d.text,
+                stringResource(R.string.task_meta_dump) + " · " + Format.relative(ctx, d.createdAt, ui.today).lowercase(),
+                false, { a.onCompleteThought(d) },
+                tag = when (d.tag) {
+                    DumpTag.IDEA -> stringResource(R.string.tag_idea)
+                    DumpTag.WORRY -> stringResource(R.string.tag_worry)
+                    else -> stringResource(R.string.tag_todo)
+                },
+            )
         }
     }
     item(key = "nothing-resets") {

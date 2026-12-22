@@ -17,12 +17,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import com.gurnoor.orbit.ui.components.LocalAnimationsOn
+import com.gurnoor.orbit.ui.components.motion
+import com.gurnoor.orbit.ui.theme.OrbitMotion
 import com.gurnoor.orbit.ui.components.LocalOpenDrawer
 import com.gurnoor.orbit.ui.components.MenuButton
 import com.gurnoor.orbit.ui.theme.OrbitTheme
@@ -84,3 +91,37 @@ fun OrbitScreen(
 /** Small vertical gap inside a section (between header and content). */
 @Composable
 fun Gap() = Spacer(Modifier.height(OrbitTheme.spacing.sm))
+
+/**
+ * The rows of one section, each its own lazy item, so only the ones on screen are built (a single
+ * item holding a Column of 300 notes froze the screen for half a second). Rows sit a "stack" gap
+ * apart inside the section gap of [OrbitScreen]; when one leaves, the others glide into place.
+ * [prefix] keeps keys apart from other sections in the same list.
+ */
+fun <T> LazyListScope.rows(
+    list: List<T>,
+    prefix: String,
+    key: (T) -> Any,
+    row: @Composable LazyItemScope.(T) -> Unit,
+) {
+    val last = list.lastOrNull()?.let(key)
+    items(list, key = { "$prefix-${key(it)}" }, contentType = { prefix }) { item ->
+        val on = LocalAnimationsOn.current
+        val gap = if (key(item) == last) null else OrbitTheme.spacing.section - OrbitTheme.spacing.stack
+        Box(
+            Modifier
+                .animateItem(
+                    fadeInSpec = motion(on, OrbitMotion.SHORT),
+                    placementSpec = motion(on, OrbitMotion.MEDIUM),
+                    fadeOutSpec = motion(on, OrbitMotion.SHORT / 2),
+                )
+                .then(if (gap != null) Modifier.pullUpNext(gap) else Modifier),
+        ) { row(item) }
+    }
+}
+
+/** Reports a height [by] shorter than drawn, so the next item sits that much closer. */
+private fun Modifier.pullUpNext(by: Dp): Modifier = layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    layout(p.width, (p.height - by.roundToPx()).coerceAtLeast(0)) { p.place(0, 0) }
+}
