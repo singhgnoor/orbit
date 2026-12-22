@@ -87,7 +87,7 @@ class CommitmentsViewModel(private val c: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun CommitmentsScreen(vm: CommitmentsViewModel, onNew: () -> Unit, onDecision: ((Long) -> Unit)?) {
+fun CommitmentsScreen(vm: CommitmentsViewModel, onNew: () -> Unit, onDecision: (Long) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = OrbitTheme.colors
     val sp = OrbitTheme.spacing
@@ -137,7 +137,7 @@ fun CommitmentsScreen(vm: CommitmentsViewModel, onNew: () -> Unit, onDecision: (
         } } }
     }
 
-    ui.all.firstOrNull { it.id == open }?.let { CommitmentSheet(it, vm, onDismiss = { open = null }, onDecision = onDecision?.let { go -> { id -> open = null; go(id) } }) }
+    ui.all.firstOrNull { it.id == open }?.let { CommitmentSheet(it, vm, onDismiss = { open = null }, onDecision = { id -> open = null; onDecision(id) }) }
 }
 
 /** A section header that opens and closes: caps label and a chevron, 48dp tall. */
@@ -176,7 +176,7 @@ private fun CommitmentList(list: List<CommitmentEntity>, today: LocalDate, modif
 
 /** Change its hours or end date, pause, finish or pick it up again, and see how it went so far. */
 @Composable
-private fun CommitmentSheet(x: CommitmentEntity, vm: CommitmentsViewModel, onDismiss: () -> Unit, onDecision: ((Long) -> Unit)?) {
+private fun CommitmentSheet(x: CommitmentEntity, vm: CommitmentsViewModel, onDismiss: () -> Unit, onDecision: (Long) -> Unit) {
     val c = OrbitTheme.colors
     val sp = OrbitTheme.spacing
     var title by rememberSaveable(x.id) { mutableStateOf(x.title) }
@@ -201,7 +201,7 @@ private fun CommitmentSheet(x: CommitmentEntity, vm: CommitmentsViewModel, onDis
                 Text(stringResource(R.string.commit_placed, aboutHours(it)), style = OrbitTheme.type.bodyMd, color = c.textPrimary)
             }
             x.gaveWay?.let { Text(stringResource(R.string.commit_gave_way, it), style = OrbitTheme.type.bodyMd, color = c.textSecondary) }
-            if (onDecision != null) x.decisionId?.let { id -> TextAction(stringResource(R.string.commit_see_decision), { close(); onDecision(id) }) }
+            x.decisionId?.let { id -> TextAction(stringResource(R.string.commit_see_decision), { close(); onDecision(id) }) }
             details?.first?.takeIf { it.isNotEmpty() }?.let { list ->
                 Spacer(Modifier.height(sp.sm))
                 Text(stringResource(R.string.commit_history).uppercase(), style = OrbitTheme.type.labelCaps, color = c.textSecondary)

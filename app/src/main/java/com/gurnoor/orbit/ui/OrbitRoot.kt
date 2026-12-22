@@ -91,6 +91,10 @@ import kotlinx.serialization.Serializable
 /** Orbit 3.1 · What your week holds, and the gate before a new yes ([dumpId] = the thought it came from). */
 @Serializable object CommitmentsRoute
 @Serializable data class GateRoute(val dumpId: Long = 0)
+/** How your choices turned out; one of them; and the form ([id] = changing one that is still open). */
+@Serializable object DecisionsRoute
+@Serializable data class DecisionRoute(val id: Long)
+@Serializable data class DecisionFormRoute(val id: Long = 0, val dumpId: Long = 0, val commitmentId: Long = 0)
 /** The one evening: step 1 (or just step 1 when [alone]); [short] opens the short night. */
 @Serializable data class EveningRoute(val alone: Boolean = false, val short: Boolean = false)
 
@@ -137,6 +141,7 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() || hasRoute<EveningRoute>() || hasRoute<ShapeRoute>() -> DrawerDestination.Plan
     hasRoute<PhoneRoute>() -> DrawerDestination.Phone
     hasRoute<CommitmentsRoute>() || hasRoute<GateRoute>() -> DrawerDestination.Commitments
+    hasRoute<DecisionsRoute>() || hasRoute<DecisionRoute>() || hasRoute<DecisionFormRoute>() -> DrawerDestination.Decisions
     hasRoute<LogRoute>() || hasRoute<SealedRoute>() || hasRoute<AnchorsRoute>() -> DrawerDestination.Habits
     hasRoute<DumpRoute>() -> DrawerDestination.Dump
     hasRoute<NotesRoute>() || hasRoute<NoteEditorRoute>() -> DrawerDestination.Notes
@@ -208,6 +213,7 @@ fun OrbitRoot(
                             DrawerDestination.Notes -> NotesRoute
                             DrawerDestination.Phone -> PhoneRoute
                             DrawerDestination.Commitments -> CommitmentsRoute
+                            DrawerDestination.Decisions -> DecisionsRoute
                             DrawerDestination.Settings -> SettingsRoute
                         },
                     )

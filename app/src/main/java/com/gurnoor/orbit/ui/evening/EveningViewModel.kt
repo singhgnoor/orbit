@@ -11,12 +11,14 @@ import com.gurnoor.orbit.data.TaskReviewEntity
 import com.gurnoor.orbit.data.effectiveSize
 import com.gurnoor.orbit.data.minutes
 import com.gurnoor.orbit.domain.CommitmentStatus
+import com.gurnoor.orbit.domain.DecisionOutcome
 import com.gurnoor.orbit.domain.DurationLearner
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.EverydayBlock
 import com.gurnoor.orbit.domain.EverydayPlacer
 import com.gurnoor.orbit.domain.Fixed
 import com.gurnoor.orbit.domain.Mood
+import com.gurnoor.orbit.domain.ReviewQueue
 import com.gurnoor.orbit.domain.ShapeMath
 import com.gurnoor.orbit.domain.SleepOnIt
 import com.gurnoor.orbit.domain.Span
@@ -68,7 +70,12 @@ data class EveningUi(
     val tomorrowPlanned: Boolean = false,
     /** 3.1: at most one "Still want to say yes to…?" row an evening. */
     val sleepRow: SleepRow? = null,
+    /** 3.1: and at most one decision to look back at. */
+    val reviewRow: ReviewRow? = null,
 )
+
+/** A decision that is due. [ack] = the calm line once it is answered or put off. */
+data class ReviewRow(val decision: com.gurnoor.orbit.data.DecisionEntity, val madeOn: LocalDate, val outcome: DecisionOutcome? = null, val ack: Int? = null)
 
 /** A commitment slept on. [ack] = the calm line once it's answered. */
 data class SleepRow(val commitment: com.gurnoor.orbit.data.CommitmentEntity, val ack: Int? = null)
@@ -93,16 +100,25 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    /** Picked but not saved yet; leaving step 1 saves it. */
+    private val outcome = MutableStateFlow<DecisionOutcome?>(null)
+    private var learned = ""
+    private val reviewed = MutableStateFlow<ReviewRow?>(null)
+    private val reviewRow = combine(c.decisions.waiting, c.settings.settings, outcome, reviewed) { waiting, s, picked, answered ->
+        answered ?: ReviewQueue.tonight(waiting.map { ReviewQueue.Item(it.id, it.reviewOn, it.createdAt) }, today, s.decisionReviewHandled)
+            ?.let { t -> waiting.first { it.id == t.id } }?.let { ReviewRow(it, c.clock.toLocal(it.createdAt).toLocalDate(), picked) }
+    }
+
     val ui: StateFlow<EveningUi> = combine(
         c.db.tasks().plannedFor(today),
         c.log.mood(today),
         combine(reasons, askedLater) { r, a -> r to a },
-        combine(phone, anchors, sleepRow) { p, a, s -> Triple(p, a, s) },
+        combine(phone, anchors, sleepRow, reviewRow) { p, a, s, r -> Triple(p, a, s to r) },
         c.plans.plan(c.clock.tomorrow()),
     ) { tasks, mood, ra, pa, tomorrow ->
         val (r, asked) = ra
-        val (p, a, sleeping) = pa
-        EveningUi(true, today, rows(tasks), r, asked, mood?.mood, a, p, tomorrow?.setAt != null, sleeping)
+        val (p, a, choices) = pa
+        EveningUi(true, today, rows(tasks), r, asked, mood?.mood, a, p, tomorrow?.setAt != null, choices.first, choices.second)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EveningUi(today = today))
 
     init {
@@ -193,6 +209,25 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
         c.scope.launch { if (yes == null) c.commitments.sleepingHandled() else c.commitments.answerSleeping(row.commitment.id, yes) }
     }
 
+    fun pickOutcome(o: DecisionOutcome?) { outcome.value = o }
+    fun learned(text: String) { learned = text }
+
+    /** Saves the picked outcome, once. */
+    fun saveReview() {
+        val row = ui.value.reviewRow ?: return
+        val o = outcome.value ?: return
+        if (row.ack != null || reviewed.value != null) return
+        reviewed.value = row.copy(ack = R.string.review_ack_saved)
+        c.scope.launch { c.decisions.review(row.decision.id, o, learned); c.decisions.handledTonight() }
+    }
+
+    fun reviewNotTonight() {
+        val row = ui.value.reviewRow ?: return
+        if (row.ack != null || reviewed.value != null) return
+        reviewed.value = row.copy(ack = R.string.review_ack_later)
+        c.scope.launch { c.decisions.handledTonight() }
+    }
+
     fun mood(m: Mood?) = viewModelScope.launch { c.log.setMood(today, m) }
 
     /**
@@ -200,6 +235,7 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
      * day seals itself (+10 XP once a day).
      */
     fun leaveStepOne() = c.scope.launch {
+        saveReview()
         val u = ui.value
         val now = c.clock.instant()
         for (row in u.rows) {

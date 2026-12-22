@@ -121,6 +121,8 @@ fun EveningTodayScreen(vm: EveningViewModel, alone: Boolean, onNext: () -> Unit,
         }
         // 3.1: one thing slept on, after a night. Never a notification.
         ui.sleepRow?.let { row -> item(key = "slept") { SleptOnRow(row, ui.today, vm::answerSleep) } }
+        // 3.1: one decision to look back at, never in Short night.
+        ui.reviewRow?.let { row -> item(key = "decision") { DecisionReviewRow(row, ui.today, vm) } }
         item(key = "mood") {
             Column(Modifier.fillMaxWidth().clip(OrbitTheme.shapes.xl).background(c.bgCard).padding(sp.md)) {
                 Text(stringResource(R.string.evening_and_you), style = OrbitTheme.type.titleSm, color = c.textPrimary)

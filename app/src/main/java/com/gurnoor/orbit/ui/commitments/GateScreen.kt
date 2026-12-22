@@ -113,7 +113,7 @@ class GateViewModel(private val c: AppContainer, private val dumpId: Long) : Vie
 /** The gate (§3.3): about a minute before saying yes. It shows; it never blocks. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun GateScreen(vm: GateViewModel, onClose: () -> Unit, onDecision: ((commitmentId: Long) -> Unit)?) {
+fun GateScreen(vm: GateViewModel, onClose: () -> Unit, onDecision: (commitmentId: Long) -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val ending by vm.ending.collectAsStateWithLifecycle()
     val c = OrbitTheme.colors
@@ -224,7 +224,6 @@ fun GateScreen(vm: GateViewModel, onClose: () -> Unit, onDecision: ((commitmentI
             when (e.status) {
                 CommitmentStatus.ACTIVE -> {
                     Ending(stringResource(R.string.gate_yes_done, e.title), null)
-                    if (onDecision == null) { OrbitButton(stringResource(R.string.action_done), onClose, Modifier.fillMaxWidth(), style = ButtonStyle.Raised); return@OrbitSheet }
                     Text(stringResource(R.string.gate_save_decision), style = OrbitTheme.type.bodyEmphasis, color = c.textPrimary)
                     Text(stringResource(R.string.gate_save_decision_caption), style = OrbitTheme.type.bodyMd, color = c.textSecondary)
                     Spacer(Modifier.height(sp.lg))

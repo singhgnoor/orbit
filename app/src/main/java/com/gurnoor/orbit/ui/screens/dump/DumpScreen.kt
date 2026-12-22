@@ -264,6 +264,7 @@ fun DumpScreen(
     onDone: (DumpItemEntity) -> Unit = {},
     /** 3.1: opens the gate with this thought. The thought stays here until it is answered. */
     onCommitment: ((Long) -> Unit)? = null,
+    onDecision: ((Long) -> Unit)? = null,
 ) {
     var sorting by rememberSaveable { mutableStateOf(false) }
     val chosenSizes = remember { androidx.compose.runtime.mutableStateMapOf<Long, com.gurnoor.orbit.domain.TaskSize>() }
@@ -315,6 +316,7 @@ fun DumpScreen(
                                 onSize = { chosenSizes[item.id] = it },
                                 onDone = { onDone(item) },
                                 onCommitment = onCommitment?.let { go -> { go(item.id) } },
+                                onDecision = onDecision?.let { go -> { go(item.id) } },
                             )
                         }
                     }
@@ -415,7 +417,7 @@ private fun CaptureCard(onCapture: (String, DumpTag) -> Unit) {
 }
 
 @Composable
-private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit, onDone: () -> Unit = {}, onSize: (com.gurnoor.orbit.domain.TaskSize) -> Unit = {}, onCommitment: (() -> Unit)? = null) {
+private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit, onDone: () -> Unit = {}, onSize: (com.gurnoor.orbit.domain.TaskSize) -> Unit = {}, onCommitment: (() -> Unit)? = null, onDecision: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     var size by rememberSaveable(item.id) { mutableStateOf(com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) }
     val tag = when (item.tag) {
@@ -455,11 +457,14 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                     TextAction(stringResource(R.string.qc_pending_add), onPending)
                 }
             }
-            // 3.1: a quiet way on when the words sound like a commitment.
+            // 3.1: a quiet way on when the words sound like a commitment or a choice.
             val hints = remember(item.text) { com.gurnoor.orbit.domain.DumpChips.of(item.text) }
-            if (hints.commitment && onCommitment != null) {
+            val toCommitment = onCommitment.takeIf { hints.commitment }
+            val toDecision = onDecision.takeIf { hints.decision }
+            if (toCommitment != null || toDecision != null) {
                 Row(Modifier.padding(top = OrbitTheme.spacing.sm), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
-                    OrbitChip(stringResource(R.string.chip_to_commitment), false, onCommitment)
+                    if (toCommitment != null) OrbitChip(stringResource(R.string.chip_to_commitment), false, toCommitment)
+                    if (toDecision != null) OrbitChip(stringResource(R.string.chip_to_decision), false, toDecision)
                 }
             }
         }

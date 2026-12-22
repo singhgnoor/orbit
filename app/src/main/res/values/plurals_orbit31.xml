@@ -4,4 +4,16 @@
         <item quantity="one">About %2$s h a week for one\u00A0thing</item>
         <item quantity="other">About %2$s h a week across %1$d\u00A0things</item>
     </plurals>
+    <plurals name="calibration_more">
+        <item quantity="one">%1$d more reviewed and Orbit can show how your confidence compares.</item>
+        <item quantity="other">%1$d more reviewed and Orbit can show how your confidence compares.</item>
+    </plurals>
+    <plurals name="calibration_times">
+        <item quantity="one">about once in 10</item>
+        <item quantity="other">about %1$d times in 10</item>
+    </plurals>
+    <plurals name="calibration_count">
+        <item quantity="one">%1$d\u00A0decision</item>
+        <item quantity="other">%1$d\u00A0decisions</item>
+    </plurals>
 </resources>
