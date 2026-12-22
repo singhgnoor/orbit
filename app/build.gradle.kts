@@ -48,10 +48,22 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("release")
-            optimization {
-                enable = false // R8 here breaks kotlin.sequences at runtime (IllegalAccessError)
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            // R8 over the whole app: 40 MB → 7 MB and about a third off cold start. Don't limit it with
+            // packageScope: with only some packages optimised, kotlin.sequences crashed (IllegalAccessError).
+            optimization { enable = true }
+        }
+        // The release build under Orbit dev's id, to test and measure what users really get.
+        create("devRelease") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
+        // Same but with readable names: scripts/make-profile.sh records the baseline profile from it.
+        create("devProfile") {
+            initWith(getByName("devRelease"))
+            optimization { enable = false }
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {
@@ -65,6 +77,13 @@ android {
     sourceSets {
         // Room schemas are assets for MigrationTestHelper.
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
+        // Orbit dev's name and shortcuts.
+        getByName("devRelease").res.directories.add("$projectDir/src/dev/res")
+        getByName("devProfile").res.directories.add("$projectDir/src/dev/res")
+    }
+    lint {
+        // Calls missing on Android 10–13 must never reach a release again.
+        fatal += "NewApi"
     }
     testOptions {
         unitTests.isReturnDefaultValues = true

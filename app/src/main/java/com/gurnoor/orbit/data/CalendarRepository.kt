@@ -119,7 +119,7 @@ class CalendarRepository(private val context: Context, private val settings: Set
         fun duration(e: CalendarEvent): String {
             val d = Duration.between(e.begin, e.end)
             val h = d.toHours()
-            val m = d.toMinutesPart()
+            val m = d.toMinutes() % 60
             return when {
                 h > 0 && m > 0 -> "${h}h ${m}m"
                 h > 0 -> "${h}h"
