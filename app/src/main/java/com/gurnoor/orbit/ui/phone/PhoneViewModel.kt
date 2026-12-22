@@ -104,7 +104,9 @@ class PhoneViewModel(private val c: AppContainer) : ViewModel() {
         loading = viewModelScope.launch {
             if (!w.hasAccess()) { _ui.value = _ui.value.copy(loaded = true, access = false); return@launch }
             withContext(Dispatchers.IO) {
-                show()
+                // First visit of the day has nothing for today yet: wait for it rather than flash "no data".
+                val today = c.clock.today().toEpochDay()
+                if (!collect || w.dao.days(today, today).isNotEmpty()) show()
                 if (collect) {
                     w.collect()
                     w.refreshLabels()

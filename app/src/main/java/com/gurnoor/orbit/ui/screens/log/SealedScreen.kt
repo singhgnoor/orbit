@@ -52,7 +52,7 @@ import com.gurnoor.orbit.ui.components.OrbitCard
 import com.gurnoor.orbit.ui.components.OrbitIcons
 import com.gurnoor.orbit.ui.components.moodColor
 import com.gurnoor.orbit.ui.components.moodLabel
-import com.gurnoor.orbit.ui.components.todayStar
+import com.gurnoor.orbit.ui.components.starLandsHere
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
 
@@ -153,7 +153,7 @@ fun SealedScreen(
                     today = ui.today,
                     highlightToday = ui.sealed,
                     celebrate = celebrate,
-                    todayModifier = Modifier.todayStar(),
+                    todayModifier = Modifier.starLandsHere(),
                 )
             }
             if (!monthOnly && stars > 0) {

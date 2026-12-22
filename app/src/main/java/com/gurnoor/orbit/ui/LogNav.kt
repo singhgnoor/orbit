@@ -4,7 +4,6 @@ import com.gurnoor.orbit.ui.evening.weekCards
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +19,6 @@ import androidx.navigation.toRoute
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.domain.LogMode
 import com.gurnoor.orbit.domain.XpRules
-import com.gurnoor.orbit.ui.components.LocalNavScope
 import com.gurnoor.orbit.ui.components.LogMotion
 import com.gurnoor.orbit.ui.screens.log.AnchorsScreen
 import com.gurnoor.orbit.ui.screens.log.AnchorsViewModel
@@ -40,16 +38,14 @@ import kotlinx.coroutines.flow.map
 fun NavGraphBuilder.logScreens(nav: NavHostController, container: AppContainer) {
     composable<LogRoute> { back ->
         val initial = back.toRoute<LogRoute>().mode?.let { runCatching { LogMode.valueOf(it) }.getOrNull() }
-        CompositionLocalProvider(LocalNavScope provides this) {
-            LogEntry(nav, container, initial)
-        }
+        TabPage { LogEntry(nav, container, initial) }
     }
     composable<AnchorsRoute> {
         val vm: AnchorsViewModel = viewModel { AnchorsViewModel(container) }
         val ui by vm.ui.collectAsStateWithLifecycle()
         // Permissions may change in system settings while we're away.
         androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { vm.refreshPermissions(); onPauseOrDispose { } }
-        AnchorsScreen(vm, ui)
+        TabPage { AnchorsScreen(vm, ui) }
     }
     composable<SealedRoute>(
         // The star flies first; the rest of the moment fades in after it lands (M5).
@@ -61,7 +57,7 @@ fun NavGraphBuilder.logScreens(nav: NavHostController, container: AppContainer) 
         val xpToday by remember { container.xp.earnedOn(vm.today) }.collectAsState(initial = 0)
         val lifetime by container.xp.lifetime.collectAsState(initial = 0)
         val quiet by remember { container.settings.settings.map { Format.minutes(it.quietEndMinutes) } }.collectAsState(initial = "07:30")
-        CompositionLocalProvider(LocalNavScope provides this) {
+        Page {
             if (ui.loaded) {
                 SealedScreen(
                     ui = ui,
@@ -83,9 +79,12 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
     val vm: LogViewModel = viewModel(key = "log-${initial ?: "auto"}") { LogViewModel(container, initial) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val pop by vm.pop.collectAsStateWithLifecycle()
+    val flight = com.gurnoor.orbit.ui.components.LocalStarFlight.current
     var week by rememberSaveable { mutableStateOf(false) }
     val onMode: (LogMode) -> Unit = { m -> week = false; vm.setMode(m) }
 
+    // Plain paper until the day is read, never a page of zeros.
+    if (!ui.loaded) return
     if (week) {
         val rvm: RhythmsViewModel = viewModel { RhythmsViewModel(container) }
         val rui by rvm.ui.collectAsStateWithLifecycle()
@@ -130,7 +129,12 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
             onRenameReason = vm::renameReason,
             onRemoveReason = vm::removeReason,
             onNote = vm::setNote,
-            onSeal = { vm.seal { nav.navigate(SealedRoute(monthOnly = false, celebrate = true)) } },
+            onSeal = {
+                vm.seal {
+                    flight.begin(com.gurnoor.orbit.ui.components.SkyDay(ui.today, ui.mood?.mood, logged = true, sealed = true))
+                    nav.navigate(SealedRoute(monthOnly = false, celebrate = true))
+                }
+            },
             onUnseal = vm::unseal,
             onEditAnchors = { nav.navigate(AnchorsRoute) },
             onMonth = { nav.navigate(SealedRoute(monthOnly = true)) },

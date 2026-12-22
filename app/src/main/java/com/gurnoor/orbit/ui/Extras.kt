@@ -45,7 +45,7 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         val ui by vm.ui.collectAsStateWithLifecycle()
         RevealScreen(ui, onBack = { nav.popBackStack() })
     }
-    composable<DumpRoute> {
+    composable<DumpRoute> { TabPage {
         val vm: DumpViewModel = viewModel { DumpViewModel(container) }
         val ui by vm.ui.collectAsStateWithLifecycle()
         val offer by vm.offer.collectAsStateWithLifecycle()
@@ -70,7 +70,7 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         if (ui.explainQuickCapture && offer == null) com.gurnoor.orbit.capture.QuickCaptureExplainer(onDone = vm::quickCaptureExplained)
         // Debug entry for C1/C2 screenshots: the dev build can open the offer for the newest dated item.
         DumpDebugHook(vm, ui)
-    }
+    } }
     composable<CalendarSettingsRoute> {
         val vm: com.gurnoor.orbit.ui.calendar.CalendarSettingsViewModel = viewModel { com.gurnoor.orbit.ui.calendar.CalendarSettingsViewModel(container) }
         val ui by vm.ui.collectAsStateWithLifecycle()
@@ -100,13 +100,13 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
     composable<NotesRoute> {
         val vm: NotesViewModel = viewModel { NotesViewModel(container) }
         val notes by vm.notes.collectAsStateWithLifecycle()
-        NotesScreen(notes, vm.today, onOpen = { nav.navigate(NoteEditorRoute(it)) }, onNew = { nav.navigate(NoteEditorRoute()) })
+        TabPage { NotesScreen(notes, vm.today, onOpen = { nav.navigate(NoteEditorRoute(it)) }, onNew = { nav.navigate(NoteEditorRoute()) }) }
     }
     composable<NoteEditorRoute> { back ->
         val id = back.toRoute<NoteEditorRoute>().id
         val vm: NoteEditorViewModel = viewModel { NoteEditorViewModel(container, id) }
         val draft by vm.draft.collectAsStateWithLifecycle()
-        if (draft.loaded) NoteEditorScreen(vm, draft, onBack = { nav.popBackStack() })
+        Page { if (draft.loaded) NoteEditorScreen(vm, draft, onBack = { nav.popBackStack() }) }
     }
 }
 

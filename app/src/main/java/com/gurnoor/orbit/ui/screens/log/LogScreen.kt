@@ -64,7 +64,7 @@ import com.gurnoor.orbit.ui.components.ReasonChip
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.SkyStrip
 import com.gurnoor.orbit.ui.components.motion
-import com.gurnoor.orbit.ui.components.todayStar
+import com.gurnoor.orbit.ui.components.starLeavesHere
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 import kotlinx.coroutines.delay
 
@@ -192,7 +192,7 @@ fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit, onLook
             SkyStrip(
                 ui.strip, ui.today,
                 caption = if (evening) stringResource(R.string.log_sky_caption) else null,
-                todayModifier = Modifier.todayStar(),
+                todayModifier = Modifier.starLeavesHere(),
             )
         }
         if (evening) {

@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import com.gurnoor.orbit.ui.WarmPages
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -62,8 +66,6 @@ fun MoodEntryEntity.toSky() = SkyDay(date, mood, logged = mood != null || sealed
 
 class LogViewModel(private val c: AppContainer, initialMode: LogMode?) : ViewModel() {
     val today: LocalDate = c.clock.today()
-    private val monthStart = today.withDayOfMonth(1)
-    private val stripStart = today.minusDays(13)
 
     private val _pop = MutableStateFlow<XpPop?>(null)
     val pop: StateFlow<XpPop?> = _pop.asStateFlow()
@@ -76,46 +78,12 @@ class LogViewModel(private val c: AppContainer, initialMode: LogMode?) : ViewMod
         viewModelScope.launch { runCatching { c.autoSync.run() } }
     }
 
-    private val anchorData = combine(c.habits.habits, c.habits.rows(today, today)) { hs, rows -> hs to rows }
-
-    val ui: StateFlow<LogUi> = combine(
-        anchorData,
-        c.log.moods(minOf(monthStart, stripStart), today),
-        c.log.sleep(today),
-        c.settings.settings,
-        _mode,
-    ) { (habits, rows), moods, sleep, settings, manual ->
-        val byDate = moods.associateBy { it.date }
-        val now = c.clock.now()
-        val auto = LogModes.mode(
-            now.toLocalTime(), sleepConfirmed = sleep?.confirmedAt != null,
-            morningUntil = settings.logMorningUntil, eveningFrom = settings.logEveningFrom, dayStartMinutes = settings.dayStartMinutes,
+    /** Starts from what was read ahead ([WarmPages]) when it's still today's, so the page never opens empty. */
+    val ui: StateFlow<LogUi> = logUi(c, today, _mode)
+        .stateIn(
+            viewModelScope, SharingStarted.WhileSubscribed(5_000),
+            WarmPages.takeLog(today)?.let { w -> w.copy(mode = _mode.value ?: w.mode) } ?: LogUi(),
         )
-        val month = (0 until today.lengthOfMonth()).map { monthStart.plusDays(it.toLong()) }
-            .associateWith { d -> byDate[d]?.toSky() ?: SkyDay(d, null, logged = false, sealed = false) }
-        LogUi(
-            loaded = true,
-            today = today,
-            mode = manual ?: auto,
-            anchors = habits.filter { it.activeInLog }.map { h -> anchorUi(h, rows.filter { it.habitId == h.id }) },
-            mood = byDate[today],
-            strip = (0..13).map { stripStart.plusDays(it.toLong()) }.map { d -> byDate[d]?.toSky() ?: SkyDay(d, null, false, false) },
-            month = month,
-            reasons = settings.moodReasons,
-            loggedThisMonth = month.values.count { it.logged },
-            cfHandleMissing = settings.codeforcesHandle.isBlank(),
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LogUi())
-
-    private fun anchorUi(h: HabitEntity, rows: List<HabitCheckEntity>): AnchorUi {
-        val day = AnchorStatus.days(rows.map { it.toRow() }, mapOf(h.id to h.target))[h.id to today] ?: AnchorStatus.Day(h.target)
-        return AnchorUi(
-            habit = h,
-            day = day,
-            manualAt = rows.firstOrNull { it.source == CheckSource.MANUAL }?.at?.let(c.clock::toLocal),
-            autoAt = rows.firstOrNull { it.source == CheckSource.AUTO }?.at?.let(c.clock::toLocal),
-        )
-    }
 
     fun setMode(m: LogMode) {
         LogSession.manualMode = m
@@ -163,4 +131,49 @@ class LogViewModel(private val c: AppContainer, initialMode: LogMode?) : ViewMod
         if (!a.day.autoDone) return false
         return LogSession.shimmered.add(a.habit.id to today)
     }
+}
+
+/** Everything the Log shows, from the database. [manual] = the mode the user switched to, or null for the time of day. */
+fun logUi(c: AppContainer, today: LocalDate, manual: Flow<LogMode?>): Flow<LogUi> {
+    val monthStart = today.withDayOfMonth(1)
+    val stripStart = today.minusDays(13)
+    val anchorData = combine(c.habits.habits, c.habits.rows(today, today)) { hs, rows -> hs to rows }
+    return combine(
+        anchorData,
+        c.log.moods(minOf(monthStart, stripStart), today),
+        c.log.sleep(today),
+        c.settings.settings,
+        manual,
+    ) { (habits, rows), moods, sleep, settings, chosen ->
+        val byDate = moods.associateBy { it.date }
+        val now = c.clock.now()
+        val auto = LogModes.mode(
+            now.toLocalTime(), sleepConfirmed = sleep?.confirmedAt != null,
+            morningUntil = settings.logMorningUntil, eveningFrom = settings.logEveningFrom, dayStartMinutes = settings.dayStartMinutes,
+        )
+        val month = (0 until today.lengthOfMonth()).map { monthStart.plusDays(it.toLong()) }
+            .associateWith { d -> byDate[d]?.toSky() ?: SkyDay(d, null, logged = false, sealed = false) }
+        LogUi(
+            loaded = true,
+            today = today,
+            mode = chosen ?: auto,
+            anchors = habits.filter { it.activeInLog }.map { h -> anchorUi(c, today, h, rows.filter { it.habitId == h.id }) },
+            mood = byDate[today],
+            strip = (0..13).map { stripStart.plusDays(it.toLong()) }.map { d -> byDate[d]?.toSky() ?: SkyDay(d, null, false, false) },
+            month = month,
+            reasons = settings.moodReasons,
+            loggedThisMonth = month.values.count { it.logged },
+            cfHandleMissing = settings.codeforcesHandle.isBlank(),
+        )
+    }.flowOn(Dispatchers.Default)
+}
+
+private fun anchorUi(c: AppContainer, today: LocalDate, h: HabitEntity, rows: List<HabitCheckEntity>): AnchorUi {
+    val day = AnchorStatus.days(rows.map { it.toRow() }, mapOf(h.id to h.target))[h.id to today] ?: AnchorStatus.Day(h.target)
+    return AnchorUi(
+        habit = h,
+        day = day,
+        manualAt = rows.firstOrNull { it.source == CheckSource.MANUAL }?.at?.let(c.clock::toLocal),
+        autoAt = rows.firstOrNull { it.source == CheckSource.AUTO }?.at?.let(c.clock::toLocal),
+    )
 }

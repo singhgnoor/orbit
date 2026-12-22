@@ -19,11 +19,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import com.gurnoor.orbit.domain.XpRules
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import com.gurnoor.orbit.ui.components.DrawerDestination
 import com.gurnoor.orbit.ui.components.LocalAnimationsOn
-import com.gurnoor.orbit.ui.components.LocalSharedScope
+import com.gurnoor.orbit.ui.components.LocalStarFlight
+import com.gurnoor.orbit.ui.components.StarFlight
+import com.gurnoor.orbit.ui.components.StarFlightOverlay
 import com.gurnoor.orbit.ui.components.rememberAnimationsOn
 import com.gurnoor.orbit.ui.components.LocalOpenDrawer
 import com.gurnoor.orbit.ui.components.OrbitDrawerContent
@@ -151,7 +159,7 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     else -> null
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OrbitRoot(
     container: AppContainer,
@@ -185,6 +193,7 @@ fun OrbitRoot(
     )
 
     val animationsOn = rememberAnimationsOn()
+    val starFlight = remember { StarFlight() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val name by remember { container.settings.settings.map { it.name }.distinctUntilChanged() }.collectAsState(initial = "")
@@ -196,7 +205,12 @@ fun OrbitRoot(
 
     // The menu is built a moment after the first screen, not with it (or at once when opened early).
     var menuReady by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(MENU_DELAY_MS); menuReady = true }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(MENU_DELAY_MS)
+        menuReady = true
+        // Read the next likely pages while nothing is moving.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { WarmPages.load(container) } }
+    }
     ModalNavigationDrawer(
         drawerState = drawerState,
         // Opens from the menu button only (swiping from the edge is Android's back gesture); swipe closes it.
@@ -233,10 +247,13 @@ fun OrbitRoot(
     // Edge-to-edge means adjustResize no longer shrinks the window, so lift everything above the
     // keyboard here. Inner imePadding() calls see the insets as consumed and add nothing extra.
     val imeOpen = WindowInsets.isImeVisible
-    Column(Modifier.fillMaxSize().background(com.gurnoor.orbit.ui.theme.OrbitTheme.colors.bgBase).imePadding()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            SharedTransitionLayout {
-            CompositionLocalProvider(LocalSharedScope provides this, LocalAnimationsOn provides animationsOn) {
+    // The nav bar floats over the pages and each tab page keeps room for it (TabPage). So when a page
+    // opens, nothing already on screen changes size: the page slides and the bar slips away.
+    val barSpace = if (imeOpen) 0.dp else com.gurnoor.orbit.ui.theme.OrbitTheme.sizes.navBarHeight +
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize().background(com.gurnoor.orbit.ui.theme.OrbitTheme.colors.bgBase).imePadding()) {
+        Box(Modifier.fillMaxSize()) {
+            CompositionLocalProvider(LocalStarFlight provides starFlight, LocalAnimationsOn provides animationsOn, LocalBarSpace provides barSpace) {
             NavHost(
                 navController = nav,
                 startDestination = if (onboardingDone) TodayRoute else OnboardingRoute,
@@ -244,6 +261,9 @@ fun OrbitRoot(
                 exitTransition = NavMotion.exit,
                 popEnterTransition = NavMotion.popEnter,
                 popExitTransition = NavMotion.popExit,
+                // The back gesture drags the same slide (the default shrinks the page to a card).
+                predictivePopEnterTransition = { NavMotion.dragEnter(this) },
+                predictivePopExitTransition = { NavMotion.dragExit(this) },
             ) {
                 composable<OnboardingRoute> {
                     var restoring by remember { mutableStateOf(false) }
@@ -257,7 +277,7 @@ fun OrbitRoot(
                         nav.navigate(TodayRoute) { popUpTo(OnboardingRoute) { inclusive = true } }
                     })
                 }
-                composable<TodayRoute> {
+                composable<TodayRoute> { TabPage {
                     TodayEntry(
                         container = container,
                         onSettings = { nav.navigate(SettingsRoute) },
@@ -267,7 +287,7 @@ fun OrbitRoot(
                         onCloseDay = { nav.navigate(EveningRoute(alone = true)) },
                         onShape = { shift -> nav.navigate(ShapeRoute(container.clock.today().toEpochDay(), shift = shift)) },
                     )
-                }
+                } }
                 composable<PhoneRoute> {
                     val vm: com.gurnoor.orbit.ui.phone.PhoneViewModel = viewModel { com.gurnoor.orbit.ui.phone.PhoneViewModel(container) }
                     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -389,15 +409,22 @@ fun OrbitRoot(
                 logScreens(nav, container)
                 choiceScreens(nav, container)
             }
-            com.gurnoor.orbit.ui.calendar.CalendarGate(
-                container,
-                active = entry?.destination?.let { it.hasRoute<TodayRoute>() || it.hasRoute<PlanRoute>() } == true,
-            )
+            Box(Modifier.fillMaxSize().padding(bottom = if (tab != null) barSpace else 0.dp)) {
+                com.gurnoor.orbit.ui.calendar.CalendarGate(
+                    container,
+                    active = entry?.destination?.let { it.hasRoute<TodayRoute>() || it.hasRoute<PlanRoute>() } == true,
+                )
             }
+            StarFlightOverlay(starFlight)
             }
         }
         // Tucked away while typing so the field keeps the room.
-        if (tab != null && !imeOpen) {
+        AnimatedVisibility(
+            visible = tab != null && !imeOpen,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = if (imeOpen) EnterTransition.None else NavMotion.barEnter,
+            exit = if (imeOpen) ExitTransition.None else NavMotion.barExit,
+        ) {
             OrbitNavBar(items, tab, onSelect = { t ->
                 when (t) {
                     NavTab.Today -> nav.goTab(TodayRoute)

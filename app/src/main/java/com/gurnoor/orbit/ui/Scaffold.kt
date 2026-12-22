@@ -102,6 +102,8 @@ fun <T> LazyListScope.rows(
     list: List<T>,
     prefix: String,
     key: (T) -> Any,
+    /** False while a row is opening or closing: its neighbours then follow its edge instead of chasing it. */
+    glide: Boolean = true,
     row: @Composable LazyItemScope.(T) -> Unit,
 ) {
     val last = list.lastOrNull()?.let(key)
@@ -112,7 +114,7 @@ fun <T> LazyListScope.rows(
             Modifier
                 .animateItem(
                     fadeInSpec = motion(on, OrbitMotion.SHORT),
-                    placementSpec = motion(on, OrbitMotion.MEDIUM),
+                    placementSpec = if (glide) motion(on, OrbitMotion.MEDIUM) else null,
                     fadeOutSpec = motion(on, OrbitMotion.SHORT / 2),
                 )
                 .then(if (gap != null) Modifier.pullUpNext(gap) else Modifier),

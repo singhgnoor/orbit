@@ -102,6 +102,15 @@ class CalendarProviderTest {
         assertTrue(!provider.update(cal, id, EventDraft("CS101 quiz", at(14), at(15), colour = null)))
     }
 
+    /** Reconcile asks for all events at once: same answers as one by one, and a deleted one is simply missing. */
+    @Test fun manyEventTimesInOneQuery() {
+        val ids = (9..12).map { h -> provider.insert(cal, EventDraft("Block $h", at(h), at(h + 1), colour = null))!! }
+        provider.delete(cal, ids[1])
+        val many = provider.eventTimes(ids)!!
+        assertEquals(ids.toSet() - ids[1], many.keys)
+        for (id in ids) assertEquals(provider.eventTimes(id), many[id])
+    }
+
     @Test fun colourKeyIsAppliedWhenTheAccountHasIt() {
         val id = provider.insert(cal, EventDraft("Codeforces Round", at(20, 5), at(22, 20), colour = CalColour.GRAPE))!!
         assertEquals("3", dayInstances().single { it.eventId == id }.colorKey)

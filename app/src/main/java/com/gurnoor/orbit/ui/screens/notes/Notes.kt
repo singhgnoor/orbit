@@ -57,7 +57,7 @@ import java.time.LocalDateTime
 
 class NotesViewModel(c: AppContainer) : ViewModel() {
     val notes: StateFlow<List<NoteEntity>?> = c.notes.all.map { it }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.gurnoor.orbit.ui.WarmPages.takeNotes())
     val today: LocalDate = c.clock.today()
 }
 

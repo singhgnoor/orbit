@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -32,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +76,7 @@ import com.gurnoor.orbit.ui.components.OrbitIcons
 import com.gurnoor.orbit.ui.components.ScreenTitle
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.TextAction
+import com.gurnoor.orbit.ui.theme.OrbitMotion
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 import com.gurnoor.orbit.ui.calendar.OfferActions
 import com.gurnoor.orbit.ui.calendar.OfferUi
@@ -82,6 +86,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -98,27 +105,33 @@ data class DumpUi(
     val onCalendar: Map<Long, OnCalendar> = emptyMap(),
     /** Quick capture: the explainer hasn't been answered yet (shown once, the first time the tab opens). */
     val explainQuickCapture: Boolean = false,
+    /** False only until the first read from the database. */
+    val loaded: Boolean = true,
 )
 
 /** One calm undo line. */
 data class Snack(val message: Int, val undo: suspend () -> Unit)
 
+/** Everything the Dump page shows, from the database. */
+fun dumpUi(c: AppContainer): Flow<DumpUi> = combine(c.dump.inboxWithCalendar, c.notes.all, c.db.calendar().events(), c.settings.settings) { inbox, notes, ledger, s ->
+    val zone = c.clock.zone()
+    val todayStart = c.clock.dayClock().startOf(c.clock.today()).atZone(zone).toInstant()
+    val byDump = ledger.mapNotNull { row -> row.sourceRef?.removePrefix("dump:")?.toLongOrNull()?.let { it to row } }.toMap()
+    // Calendar items stay in the inbox (with their meta) until their event has passed.
+    val shown = inbox.filter { it.triagedTo == Triage.NONE || byDump[it.id]?.let { r -> r.end > todayStart } == true }
+    val meta = shown.mapNotNull { item ->
+        val row = byDump[item.id] ?: return@mapNotNull null
+        val start = row.start.atZone(zone)
+        val label = if (row.allDay) com.gurnoor.orbit.ui.calendar.weekday(row.start.atZone(java.time.ZoneOffset.UTC).toLocalDate())
+        else "${com.gurnoor.orbit.ui.calendar.weekday(start.toLocalDate())} ${com.gurnoor.orbit.ui.calendar.hm(start.hour * 60 + start.minute)}"
+        item.id to OnCalendar(row.colorKey, label)
+    }.toMap()
+    DumpUi(shown, notes.size, c.clock.today(), meta, explainQuickCapture = !s.quickCaptureExplained)
+}.flowOn(Dispatchers.Default)
+
 class DumpViewModel(private val c: AppContainer) : ViewModel() {
-    val ui: StateFlow<DumpUi> = combine(c.dump.inboxWithCalendar, c.notes.all, c.db.calendar().events(), c.settings.settings) { inbox, notes, ledger, s ->
-        val zone = c.clock.zone()
-        val todayStart = c.clock.dayClock().startOf(c.clock.today()).atZone(zone).toInstant()
-        val byDump = ledger.mapNotNull { row -> row.sourceRef?.removePrefix("dump:")?.toLongOrNull()?.let { it to row } }.toMap()
-        // Calendar items stay in the inbox (with their meta) until their event has passed.
-        val shown = inbox.filter { it.triagedTo == Triage.NONE || byDump[it.id]?.let { r -> r.end > todayStart } == true }
-        val meta = shown.mapNotNull { item ->
-            val row = byDump[item.id] ?: return@mapNotNull null
-            val start = row.start.atZone(zone)
-            val label = if (row.allDay) com.gurnoor.orbit.ui.calendar.weekday(row.start.atZone(java.time.ZoneOffset.UTC).toLocalDate())
-            else "${com.gurnoor.orbit.ui.calendar.weekday(start.toLocalDate())} ${com.gurnoor.orbit.ui.calendar.hm(start.hour * 60 + start.minute)}"
-            item.id to OnCalendar(row.colorKey, label)
-        }.toMap()
-        DumpUi(shown, notes.size, c.clock.today(), meta, explainQuickCapture = !s.quickCaptureExplained)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DumpUi())
+    val ui: StateFlow<DumpUi> = dumpUi(c)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), com.gurnoor.orbit.ui.WarmPages.takeDump(c.clock.today()) ?: DumpUi(loaded = false))
 
     private val _offer = MutableStateFlow<OfferUi?>(null)
     val offer: StateFlow<OfferUi?> = _offer
@@ -268,6 +281,9 @@ fun DumpScreen(
     val chosenSizes = remember { androidx.compose.runtime.mutableStateMapOf<Long, com.gurnoor.orbit.domain.TaskSize>() }
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     val firstId = ui.inbox.firstOrNull()?.id
+    // While a card opens or closes, the rows below just follow it.
+    var resizing by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded, sorting) { kotlinx.coroutines.delay(OrbitMotion.LONG + 100L); resizing = false }
 
     OrbitScreen(overlay = overlay) {
         item(key = "title") {
@@ -288,24 +304,25 @@ fun DumpScreen(
                 Text(stringResource(R.string.dump_sort_later), style = OrbitTheme.type.label, color = OrbitTheme.colors.textPowder)
             }
         }
+        if (!ui.loaded) return@OrbitScreen
         item(key = "inbox-header") {
             SectionHeader(
                 if (ui.inbox.isEmpty()) stringResource(R.string.inbox_header_zero) else pluralStringResource(R.plurals.inbox_header, ui.inbox.size, ui.inbox.size),
                 action = if (ui.inbox.isEmpty()) null else stringResource(if (sorting) R.string.sort_done else R.string.sort_now),
-                onAction = { sorting = !sorting },
+                onAction = { resizing = true; sorting = !sorting },
             )
         }
         if (ui.inbox.isEmpty()) {
             item(key = "empty") { Text(stringResource(R.string.empty_inbox), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textSecondary) }
         } else {
-            rows(ui.inbox, "inbox", { it.id }) { item ->
+            rows(ui.inbox, "inbox", { it.id }, glide = !resizing) { item ->
                 val current = expanded ?: firstId
                 val onCal = ui.onCalendar[item.id]
                 // Items on the calendar are already sorted: no triage row.
                 val open = onCal == null && (sorting || current == item.id)
                 InboxItem(
                     item, ui.today, open, onCal, onPending = { onPending(item.id) },
-                    onClick = { expanded = if (current == item.id) -1L else item.id },
+                    onClick = { resizing = true; expanded = if (current == item.id) -1L else item.id },
                     // The chips were on screen, so the size shown is the user's choice.
                     onTriage = { onTriage(item, it, chosenSizes[item.id] ?: com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) },
                     onSize = { chosenSizes[item.id] = it },
@@ -460,9 +477,11 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                 }
             }
         }
-        // The card takes its new height at once and the rows below glide (see rows()): one layout pass
-        // instead of one per frame.
-        AnimatedVisibility(open, enter = fadeIn(), exit = ExitTransition.None) {
+        AnimatedVisibility(
+            open,
+            enter = fadeIn(tween(OrbitMotion.MEDIUM)) + expandVertically(tween(OrbitMotion.MEDIUM, easing = OrbitMotion.Standard)),
+            exit = fadeOut(tween(OrbitMotion.SHORT / 2)) + shrinkVertically(tween(OrbitMotion.SHORT, easing = OrbitMotion.Standard)),
+        ) {
           Column {
             // Orbit 3 §4.3: the size, guessed and preselected; used if it becomes a task.
             com.gurnoor.orbit.ui.components.SizeChips(
