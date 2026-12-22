@@ -113,10 +113,16 @@ class AppContainer(context: Context) {
         scope.launch { settings.settings.collect { clock.apply(it) } }
     }
 
-    /** Runs the quiet 04:00 rollover. Safe to call often. */
+    /** The day the last rollover ran for, so opening the app doesn't repeat it several times. */
+    @Volatile private var rolledFor: java.time.LocalDate? = null
+
+    /** Runs the quiet 04:00 rollover. Safe to call often: once per logical day it does the work. */
     suspend fun rollover() {
         clock.refresh()
-        tasks.rollover(clock.today())
+        val today = clock.today()
+        if (rolledFor == today) return
+        tasks.rollover(today)
+        rolledFor = today
     }
 
     suspend fun ensureClock() {

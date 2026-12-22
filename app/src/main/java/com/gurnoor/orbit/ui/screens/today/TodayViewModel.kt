@@ -24,9 +24,11 @@ import com.gurnoor.orbit.domain.ContestFeed
 import com.gurnoor.orbit.domain.EventSource
 import com.gurnoor.orbit.domain.OrbitEventKind
 import com.gurnoor.orbit.domain.ReminderRule
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -112,7 +114,7 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
             logEveningFrom = s.logEveningFrom,
             dayStartMinutes = s.dayStartMinutes,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi())
 
     // ---------- Your day · today (CALENDAR_SPEC 6.5) ----------
 
@@ -153,7 +155,7 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
                 )
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun addContest(contest: ContestFeed.Contest) = viewModelScope.launch {
         val s = c.settings.current()

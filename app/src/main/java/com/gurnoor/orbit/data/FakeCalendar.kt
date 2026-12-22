@@ -108,6 +108,8 @@ class FakeCalendar(context: Context) : CalendarBackend {
     override fun eventTimes(eventId: Long): EventTimes? =
         state.value.events.firstOrNull { it.id == eventId }?.let { EventTimes(Instant.ofEpochMilli(it.begin), Instant.ofEpochMilli(it.end)) }
 
+    override fun eventTimes(ids: Collection<Long>): Map<Long, EventTimes> = ids.mapNotNull { id -> eventTimes(id)?.let { id to it } }.toMap()
+
     /** Debug: "someone moved it in Google". */
     fun move(eventId: Long, begin: Instant, end: Instant) {
         val s = state.value

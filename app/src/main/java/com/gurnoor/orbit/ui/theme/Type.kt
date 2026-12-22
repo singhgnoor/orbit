@@ -73,3 +73,11 @@ data class OrbitTypography(
     /** The mono date/time line on the event preview card. */
     val monoMd: TextStyle = style(GeistMono, FontWeight.Medium, 15f, 1.3f),
 )
+
+/** Loads the six font files into Compose's shared cache off the main thread. */
+object FontWarmUp {
+    suspend fun run(context: android.content.Context) {
+        val resolver = androidx.compose.ui.text.font.createFontFamilyResolver(context)
+        for (f in listOf(InstrumentSans, Fraunces, GeistMono)) runCatching { resolver.preload(f) }
+    }
+}

@@ -448,7 +448,7 @@ Delete the default Android Studio launcher icons, including the mipmap PNGs and 
 4. **When to skip the intro** and go straight to the destination after the system splash:
    - on a launch from a notification or widget (deep link);
    - when the system animator scale is 0;
-   - when the intro already played in the last 3 hours.
+   - when the intro has played before. It is for the first launch only; after that the mark fades into the day (160 ms). *(Was "in the last 3 hours": the intro was three times longer than the start itself.)*
 
    **Tapping anywhere also skips it.**
 5. Android 10–11 shows the compat static icon. That's fine.

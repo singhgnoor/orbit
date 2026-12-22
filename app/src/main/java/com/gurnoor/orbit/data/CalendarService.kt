@@ -90,6 +90,8 @@ interface CalendarBackend {
     fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft): Boolean
     fun delete(calendar: CalendarSource?, eventId: Long): Boolean
     fun eventTimes(eventId: Long): EventTimes?
+    /** Many at once; an id missing from the map is gone. Null = the calendar couldn't be read. */
+    fun eventTimes(ids: Collection<Long>): Map<Long, EventTimes>?
 }
 
 private class ProviderBackend(val p: CalendarProvider) : CalendarBackend {
@@ -99,6 +101,7 @@ private class ProviderBackend(val p: CalendarProvider) : CalendarBackend {
     override fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft) = p.update(calendar, eventId, draft)
     override fun delete(calendar: CalendarSource?, eventId: Long) = p.delete(calendar, eventId)
     override fun eventTimes(eventId: Long) = p.eventTimes(eventId)
+    override fun eventTimes(ids: Collection<Long>) = p.eventTimes(ids)
 }
 
 /**
@@ -377,17 +380,23 @@ class CalendarService(
     /** Events deleted in Google lose their ledger row (never recreated); moved ones are followed. */
     suspend fun reconcile() = withContext(Dispatchers.IO) {
         reconcileLock.withLock {
-            val fake = settings.current().useFakeCalendar
+            val now = settings.current()
+            val fake = now.useFakeCalendar
             if (!fake && !provider.canRead()) return@withLock
             val b = backend()
             val horizon = Instant.now().minusSeconds(2 * 86_400)
-            for (row in db.calendar().eventsOnce()) {
-                if (row.source != EventSource.TIMETABLE && row.end < horizon) continue
-                // Rows from the other backend (fake vs real) are left alone.
-                if (FakeCalendar.isFakeId(row.calendarEventId) != fake) continue
-                // Rows in a bulk removal are handled by the removal queue.
-                if (row.id in settings.current().pendingRemovals) continue
-                val t = b.eventTimes(row.calendarEventId)
+            val rows = db.calendar().eventsOnce().filter { row ->
+                (row.source == EventSource.TIMETABLE || row.end >= horizon) &&
+                    // Rows from the other backend (fake vs real) are left alone.
+                    FakeCalendar.isFakeId(row.calendarEventId) == fake &&
+                    // Rows in a bulk removal are handled by the removal queue.
+                    row.id !in now.pendingRemovals
+            }
+            if (rows.isEmpty()) return@withLock
+            // One question for all of them; no answer means "leave everything as it is".
+            val times = b.eventTimes(rows.map { it.calendarEventId }) ?: return@withLock
+            for (row in rows) {
+                val t = times[row.calendarEventId]
                 if (t == null) {
                     forget(row)
                 } else if (row.source != EventSource.TIMETABLE && (t.begin != row.start || t.end != row.end)) {

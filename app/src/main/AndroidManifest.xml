@@ -91,6 +91,18 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- WorkManager is started on demand (OrbitApp), so its own start-up step is removed. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <!-- The single inexact nudge alarm fires here. -->
         <receiver android:name=".notify.NudgeReceiver" android:exported="false" />
 

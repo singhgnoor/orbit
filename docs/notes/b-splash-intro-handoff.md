@@ -12,9 +12,9 @@
 **Skipping.** The intro is skipped when any of these is true:
 - the intent carries a deep link (notification or widget);
 - `Settings.Global.ANIMATOR_DURATION_SCALE == 0`;
-- the intro played less than 3 hours ago (`introPlayedAt` in DataStore).
+- the intro has played before (`introPlayedAt` in DataStore). It belongs to the first launch only.
 
-When it's skipped, the exit listener just calls `provider.remove()`, and the start screen is already composed underneath. A tap anywhere on the overlay jumps straight to the crossfade.
+When it's skipped, the exit listener fades the splash out (160 ms) and calls `provider.remove()`, and the start screen is already composed underneath. A tap anywhere on the overlay jumps straight to the crossfade.
 
 **Edge cases.**
 - If the exit listener never runs (process restored, or a configuration change), there is no origin and no overlay is shown.

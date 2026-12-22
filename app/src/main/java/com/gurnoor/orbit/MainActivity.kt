@@ -24,7 +24,9 @@ import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.ui.OrbitRoot
 import com.gurnoor.orbit.ui.screens.intro.IntroOverlay
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import com.gurnoor.orbit.ui.theme.FontWarmUp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -46,10 +48,12 @@ class StartViewModel(private val container: AppContainer) : ViewModel() {
             withContext(Dispatchers.IO) {
                 val s = container.settings.settings.first()
                 container.clock.apply(s)
+                // Fonts are read from the APK on first use; do it here rather than in the first frame.
+                launch { FontWarmUp.run(container.appContext) }
                 onboardingDone = s.onboardingDone
                 introPlayedAt = s.introPlayedAt
                 // Opening Room and running rollover here means Today renders its real state at once.
-                container.tasks.rollover(container.clock.today())
+                container.rollover()
                 container.db.plans().planOnce(container.clock.today())
             }
             ready.value = true
@@ -101,7 +105,8 @@ class MainActivity : ComponentActivity() {
                 showIntro = true
                 startVm.markIntroPlayed()
             } else {
-                provider.remove()
+                // The mark melts into the screen instead of being cut off.
+                provider.view.animate().alpha(0f).setDuration(SPLASH_FADE_MS).withEndAction { provider.remove() }.start()
             }
         }
 
@@ -176,20 +181,26 @@ class MainActivity : ComponentActivity() {
         container.calendarService.resumeRemovals()
         // Crossing 04:00 while the app sits in the background: quietly roll over on return.
         container.scope.launch { container.rollover() }
-        // Orbit 3: copy usage events on every app open, and re-arm the check-in tick.
-        com.gurnoor.orbit.wellbeing.CheckIns.arm(applicationContext)
+        // Orbit 3: copy usage events on every app open, and re-arm the check-in tick. After the screen
+        // has settled: it reads a lot and would compete with the first frames.
+        container.scope.launch {
+            delay(CHECK_IN_DELAY_MS)
+            com.gurnoor.orbit.wellbeing.CheckIns.tick(applicationContext)
+        }
     }
 
     private fun shouldPlayIntro(): Boolean {
         if (deepLink != null) return false
         val animScale = SystemSettings.Global.getFloat(contentResolver, SystemSettings.Global.ANIMATOR_DURATION_SCALE, 1f)
         if (animScale == 0f) return false
-        val threeHours = 3 * 60 * 60 * 1000L
-        return System.currentTimeMillis() - startVm.introPlayedAt > threeHours
+        // Only the very first time: after that, opening Orbit goes straight to the day.
+        return startVm.introPlayedAt == 0L
     }
 
     companion object {
         const val EXTRA_ROUTE = "orbit_route"
+        private const val SPLASH_FADE_MS = 160L
+        private const val CHECK_IN_DELAY_MS = 2_000L
 
         fun parseDeepLink(intent: Intent?): DeepLink? =
             when (intent?.getStringExtra(EXTRA_ROUTE)) {

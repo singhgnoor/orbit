@@ -105,9 +105,9 @@ class AutoAnchorSync(private val c: AppContainer) {
         /** Hourly, when online (Codeforces). Other sources also refresh whenever Log opens. */
         fun schedule(context: Context) {
             val req = PeriodicWorkRequestBuilder<AutoAnchorWorker>(1, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
         }
     }
 }
@@ -116,7 +116,9 @@ class AutoAnchorWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         runCatching { applicationContext.container.autoSync.run() }
         // CALENDAR_SPEC 5.9: contests ride on the same hourly, network-constrained worker.
-        runCatching { applicationContext.container.contests.refresh() }
+        // Only for someone who can see them (they show as calendar suggestions), and a few times a day is plenty.
+        val c = applicationContext.container
+        if (c.calendarService.access.value.write) runCatching { c.contests.refreshIfOlderThan(java.time.Duration.ofHours(6)) }
         return Result.success()
     }
 }

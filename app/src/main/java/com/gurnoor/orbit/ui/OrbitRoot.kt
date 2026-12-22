@@ -1,8 +1,5 @@
 package com.gurnoor.orbit.ui
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
@@ -28,6 +27,7 @@ import com.gurnoor.orbit.ui.components.LocalSharedScope
 import com.gurnoor.orbit.ui.components.rememberAnimationsOn
 import com.gurnoor.orbit.ui.components.LocalOpenDrawer
 import com.gurnoor.orbit.ui.components.OrbitDrawerContent
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,6 +66,8 @@ import com.gurnoor.orbit.ui.screens.winddown.WindDownScreen
 import com.gurnoor.orbit.ui.screens.winddown.WindDownViewModel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+
+private const val MENU_DELAY_MS = 900L
 
 // Type-safe routes.
 @Serializable object TodayRoute
@@ -185,20 +187,26 @@ fun OrbitRoot(
     val animationsOn = rememberAnimationsOn()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val name by container.settings.settings.map { it.name }.collectAsState(initial = "")
+    val name by remember { container.settings.settings.map { it.name }.distinctUntilChanged() }.collectAsState(initial = "")
     val xp by container.xp.lifetime.collectAsState(initial = 0)
     // System back closes the menu first.
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     // Any navigation (a notification, a widget, a deep link) lands on a closed menu.
     LaunchedEffect(entry?.id) { if (drawerState.isOpen) drawerState.snapTo(DrawerValue.Closed) }
 
+    // The menu is built a moment after the first screen, not with it (or at once when opened early).
+    var menuReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(MENU_DELAY_MS); menuReady = true }
     ModalNavigationDrawer(
         drawerState = drawerState,
         // Opens from the menu button only (swiping from the edge is Android's back gesture); swipe closes it.
         gesturesEnabled = drawerState.isOpen,
         scrimColor = com.gurnoor.orbit.ui.theme.OrbitTheme.colors.scrim,
         drawerContent = {
-            OrbitDrawerContent(
+            if (!menuReady && drawerState.targetValue == DrawerValue.Closed) {
+                // Same width, so the drawer already knows how far it slides.
+                Box(Modifier.width(com.gurnoor.orbit.ui.theme.OrbitTheme.sizes.drawerWidth).fillMaxHeight())
+            } else OrbitDrawerContent(
                 selected = entry?.destination.drawerDestination(),
                 name = name,
                 levelLine = stringResource(R.string.drawer_level, XpRules.level(xp), Format.number(xp)),
@@ -232,10 +240,10 @@ fun OrbitRoot(
             NavHost(
                 navController = nav,
                 startDestination = if (onboardingDone) TodayRoute else OnboardingRoute,
-                enterTransition = { fadeIn(tween(220)) },
-                exitTransition = { fadeOut(tween(180)) },
-                popEnterTransition = { fadeIn(tween(220)) },
-                popExitTransition = { fadeOut(tween(180)) },
+                enterTransition = NavMotion.enter,
+                exitTransition = NavMotion.exit,
+                popEnterTransition = NavMotion.popEnter,
+                popExitTransition = NavMotion.popExit,
             ) {
                 composable<OnboardingRoute> {
                     var restoring by remember { mutableStateOf(false) }

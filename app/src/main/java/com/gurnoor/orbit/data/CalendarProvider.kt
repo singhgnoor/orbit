@@ -56,7 +56,7 @@ data class ProviderEvent(
 ) {
     /** All-day rows are UTC-midnight bounds; read them as dates. [start, end). */
     val allDayDates: Pair<LocalDate, LocalDate>
-        get() = LocalDate.ofInstant(begin, ZoneOffset.UTC) to LocalDate.ofInstant(end, ZoneOffset.UTC)
+        get() = begin.atZone(ZoneOffset.UTC).toLocalDate() to end.atZone(ZoneOffset.UTC).toLocalDate()
 
     /** The Orbit cal- colour for our seven keys; null means "use [displayColor]". */
     val calColour: CalColour? get() = CalColour.ofKey(colorKey)
@@ -224,6 +224,31 @@ class CalendarProvider(private val context: Context) {
                 }
             }
         }.getOrNull()
+    }
+
+    /** [eventTimes] for many events in as few queries as possible. Null = couldn't read (never "all gone"). */
+    fun eventTimes(ids: Collection<Long>): Map<Long, EventTimes>? {
+        if (!canRead()) return null
+        val out = HashMap<Long, EventTimes>()
+        for (chunk in ids.distinct().chunked(200)) {
+            val ok = runCatching {
+                resolver.query(
+                    Events.CONTENT_URI,
+                    arrayOf(Events._ID, Events.DTSTART, Events.DTEND, Events.DURATION, Events.DELETED),
+                    "${Events._ID} IN (${chunk.joinToString(",")})", null, null,
+                )?.use { c ->
+                    while (c.moveToNext()) {
+                        if (c.getInt(4) == 1) continue
+                        val start = c.getLong(1)
+                        val end = if (!c.isNull(2)) c.getLong(2) else start + durationMillis(c.getString(3))
+                        out[c.getLong(0)] = EventTimes(Instant.ofEpochMilli(start), Instant.ofEpochMilli(end))
+                    }
+                    true
+                }
+            }.getOrNull() ?: false
+            if (!ok) return null
+        }
+        return out
     }
 
     /** True once the provider no longer holds the row at all (its deletion reached Google). */

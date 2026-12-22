@@ -1,5 +1,7 @@
 package com.gurnoor.orbit.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -189,7 +191,7 @@ class OrbitWidget : GlanceAppWidget() {
             // Orbit blocks kept only in Orbit (no calendar) still count as "next".
             val local = c.db.tasks().plannedForOnce(today)
                 .filter { it.status == TaskStatus.OPEN && it.calendarEventId == null && it.scheduledStart?.isAfter(nowI) == true }
-                .map { t -> WidgetNext(t.title, com.gurnoor.orbit.ui.Format.time(LocalTime.ofInstant(t.scheduledStart!!, c.clock.zone()))) }
+                .map { t -> WidgetNext(t.title, com.gurnoor.orbit.ui.Format.time(t.scheduledStart!!.atZone(c.clock.zone()).toLocalTime())) }
             // "HH:mm" sorts in time order within the day.
             val merged = (events + local).sortedBy { it.time }
             val tomorrowPlanned = c.db.plans().planOnce(c.clock.tomorrow())?.setAt != null
@@ -307,6 +309,10 @@ class ToggleTaskAction : ActionCallback {
 
 class OrbitWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = OrbitWidget()
+
+    /** The first widget was placed / the last one removed: the half-hourly refresh runs only in between. */
+    override fun onEnabled(context: Context) { super.onEnabled(context); OrbitWidgetUpdater.schedulePeriodic(context, placed = true) }
+    override fun onDisabled(context: Context) { super.onDisabled(context); OrbitWidgetUpdater.schedulePeriodic(context, placed = false) }
 }
 
 /** Refreshes the home-screen widget after data changes, and every 30 minutes via WorkManager. */
@@ -317,7 +323,12 @@ object OrbitWidgetUpdater {
         runCatching { OrbitWidget().updateAll(context.applicationContext) }
     }
 
-    fun schedulePeriodic(context: Context) {
+    private fun isPlaced(context: Context): Boolean = runCatching {
+        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, OrbitWidgetReceiver::class.java)).isNotEmpty()
+    }.getOrDefault(true)
+
+    fun schedulePeriodic(context: Context, placed: Boolean = isPlaced(context)) {
+        if (!placed) { WorkManager.getInstance(context).cancelUniqueWork(WORK); return }
         val req = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
     }
