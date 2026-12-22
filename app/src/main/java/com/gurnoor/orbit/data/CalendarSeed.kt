@@ -42,7 +42,13 @@ object CalendarSeed {
             F.event(F.UNI_ID, "CS101 · Lab", at(tomorrow, 14), at(tomorrow, 17), CalColour.BLUEBERRY,
                 rrule = "FREQ=WEEKLY;UNTIL=${tomorrow.plusWeeks(10).toString().replace("-", "")}T235959Z", location = "Lab 2"),
             F.event(F.PERSONAL_ID, "Robotics club sync", at(tomorrow, 18), at(tomorrow, 19), CalColour.PEACOCK),
-        )
+        ) + (2L..7L).map { today.plusDays(it) }.flatMap { d ->
+            // The rest of the week, so "around N h free" has something to read.
+            if (d.dayOfWeek.value <= 5) listOf(
+                F.event(F.UNI_ID, "MA101 · Lecture", at(d, 9), at(d, 12), CalColour.BLUEBERRY),
+                F.event(F.UNI_ID, "Workshop", at(d, 13), at(d, 18), CalColour.BLUEBERRY),
+            ) else listOf(F.event(F.PERSONAL_ID, "Family lunch", at(d, 11), at(d, 16), CalColour.PEACOCK))
+        }
         val ids = c.fakeCalendar.replaceAll(events)
         val (blockId, quizId, reportId) = Triple(ids[2], ids[5], ids[6])
 

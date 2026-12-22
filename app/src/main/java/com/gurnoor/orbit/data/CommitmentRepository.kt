@@ -75,6 +75,9 @@ class CommitmentRepository(
     private suspend fun log(id: Long, at: Instant, field: String, from: String?, to: String?) =
         db.commitments().insertChange(CommitmentChangeEntity(commitmentId = id, at = at, field = field, from = from, to = to))
 
+    /** "Part of" on a task. Null = none. */
+    suspend fun link(taskId: Long, commitmentId: Long?) = db.commitments().linkTask(taskId, commitmentId)
+
     // ---------- Sleep on it (evening step 1) ----------
 
     /** Yes or Not this time. One a night, so this evening asks nothing more. */

@@ -116,10 +116,10 @@ object SeedData {
 
             // Brain dump inbox (frame 04).
             listOf(
-                Triple("Ask bhaiya about the approval chain for the reimbursement portal", DumpTag.TODO, now.minusHours(2)),
+                Triple("Ask the library about booking a group study room for Thursday", DumpTag.TODO, now.minusHours(2)),
                 Triple("Idea: Orbit home widget shows the ring + Big 3", DumpTag.IDEA, now.minusHours(4)),
                 Triple("Order a desk lamp for the study table", DumpTag.TODO, now.minusDays(1)),
-                Triple("Check when quant internship applications open", DumpTag.TODO, now.minusDays(1).minusHours(2)),
+                Triple("Check when the summer lab opens", DumpTag.TODO, now.minusDays(1).minusHours(2)),
                 Triple("Worried the project report will run long", DumpTag.WORRY, now.minusDays(2)),
             ).forEach { (t, tag, at) -> db.dump().insert(DumpItemEntity(text = t, tag = tag, createdAt = at)) }
 

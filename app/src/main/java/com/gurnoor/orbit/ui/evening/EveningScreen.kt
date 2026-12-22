@@ -119,6 +119,8 @@ fun EveningTodayScreen(vm: EveningViewModel, alone: Boolean, onNext: () -> Unit,
                 }
             }
         }
+        // 3.1: one thing slept on, after a night. Never a notification.
+        ui.sleepRow?.let { row -> item(key = "slept") { SleptOnRow(row, ui.today, vm::answerSleep) } }
         item(key = "mood") {
             Column(Modifier.fillMaxWidth().clip(OrbitTheme.shapes.xl).background(c.bgCard).padding(sp.md)) {
                 Text(stringResource(R.string.evening_and_you), style = OrbitTheme.type.titleSm, color = c.textPrimary)

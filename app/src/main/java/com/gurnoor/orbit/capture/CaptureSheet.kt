@@ -486,6 +486,6 @@ private fun LockedPreview() = OrbitTheme {
 
 @Preview(heightDp = 760) @Composable
 private fun TypingPreview() = OrbitTheme {
-    CaptureScreen(State.Typing("Ask bhaiya about the approval chain for the reimbursement portal", TypingReason.NOTHING_HEARD), false, true, 0f, ChipState(), false, onExited = {}, actions = CaptureActions())
+    CaptureScreen(State.Typing("Ask the library about booking a group study room for Thursday", TypingReason.NOTHING_HEARD), false, true, 0f, ChipState(), false, onExited = {}, actions = CaptureActions())
 }
 

@@ -2,6 +2,7 @@ package com.gurnoor.orbit.ui.evening
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.PlanPick
 import com.gurnoor.orbit.data.TaskDurationEntity
@@ -9,6 +10,7 @@ import com.gurnoor.orbit.data.TaskEntity
 import com.gurnoor.orbit.data.TaskReviewEntity
 import com.gurnoor.orbit.data.effectiveSize
 import com.gurnoor.orbit.data.minutes
+import com.gurnoor.orbit.domain.CommitmentStatus
 import com.gurnoor.orbit.domain.DurationLearner
 import com.gurnoor.orbit.domain.Energy
 import com.gurnoor.orbit.domain.EverydayBlock
@@ -16,6 +18,7 @@ import com.gurnoor.orbit.domain.EverydayPlacer
 import com.gurnoor.orbit.domain.Fixed
 import com.gurnoor.orbit.domain.Mood
 import com.gurnoor.orbit.domain.ShapeMath
+import com.gurnoor.orbit.domain.SleepOnIt
 import com.gurnoor.orbit.domain.Span
 import com.gurnoor.orbit.domain.TaskSize
 import com.gurnoor.orbit.domain.TaskSizer
@@ -63,7 +66,12 @@ data class EveningUi(
     val openAnchors: Int = 0,
     val phone: PhoneLine? = null,
     val tomorrowPlanned: Boolean = false,
+    /** 3.1: at most one "Still want to say yes to…?" row an evening. */
+    val sleepRow: SleepRow? = null,
 )
+
+/** A commitment slept on. [ack] = the calm line once it's answered. */
+data class SleepRow(val commitment: com.gurnoor.orbit.data.CommitmentEntity, val ack: Int? = null)
 
 /**
  * One evening (ORBIT_3_SPEC §7): step 1 is Look back, mood and one phone line. Leaving step 1 seals
@@ -75,17 +83,26 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
     private val askedLater = MutableStateFlow<Set<String>>(emptySet())
     private val phone = MutableStateFlow<PhoneLine?>(null)
     private val anchors = MutableStateFlow(0)
+    /** Answered here: the row stays as a calm line instead of jumping to the next one. */
+    private val slept = MutableStateFlow<SleepRow?>(null)
+    private val sleepRow = combine(c.commitments.all, c.settings.settings, slept) { all, s, answered ->
+        answered ?: run {
+            val dc = c.clock.dayClock()
+            val waiting = all.filter { it.status == CommitmentStatus.SLEEPING }.map { SleepOnIt.Item(it.id, dc.today(c.clock.toLocal(it.statusChangedAt))) }
+            SleepOnIt.tonight(waiting, today, s.sleepOnItHandled)?.let { t -> SleepRow(all.first { it.id == t.id }) }
+        }
+    }
 
     val ui: StateFlow<EveningUi> = combine(
         c.db.tasks().plannedFor(today),
         c.log.mood(today),
         combine(reasons, askedLater) { r, a -> r to a },
-        combine(phone, anchors) { p, a -> p to a },
+        combine(phone, anchors, sleepRow) { p, a, s -> Triple(p, a, s) },
         c.plans.plan(c.clock.tomorrow()),
     ) { tasks, mood, ra, pa, tomorrow ->
         val (r, asked) = ra
-        val (p, a) = pa
-        EveningUi(true, today, rows(tasks), r, asked, mood?.mood, a, p, tomorrow?.setAt != null)
+        val (p, a, sleeping) = pa
+        EveningUi(true, today, rows(tasks), r, asked, mood?.mood, a, p, tomorrow?.setAt != null, sleeping)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EveningUi(today = today))
 
     init {
@@ -167,6 +184,13 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
         val t = c.db.tasks().byId(row.tasks.single().id) ?: return@launch
         c.db.tasks().update(t.copy(suggestNext = true))
         askedLater.value = askedLater.value + row.key
+    }
+
+    /** Yes, Not this time, or (null) Ask me tomorrow. */
+    fun answerSleep(row: SleepRow, yes: Boolean?) {
+        if (row.ack != null || slept.value != null) return
+        slept.value = row.copy(ack = when (yes) { true -> R.string.sleep_ack_yes; false -> R.string.gate_declined; null -> R.string.sleep_ack_later })
+        c.scope.launch { if (yes == null) c.commitments.sleepingHandled() else c.commitments.answerSleeping(row.commitment.id, yes) }
     }
 
     fun mood(m: Mood?) = viewModelScope.launch { c.log.setMood(today, m) }

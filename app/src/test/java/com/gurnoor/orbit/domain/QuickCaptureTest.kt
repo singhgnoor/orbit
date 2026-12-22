@@ -48,8 +48,8 @@ class CaptureMachineTest {
     }
 
     @Test fun noMatchKeepsPartial() {
-        val r = voice().send(Event.Partial("ask bhaiya"), Event.NothingHeard)
-        assertEquals(State.Typing("ask bhaiya", TypingReason.NOTHING_HEARD), r.state)
+        val r = voice().send(Event.Partial("ask the library"), Event.NothingHeard)
+        assertEquals(State.Typing("ask the library", TypingReason.NOTHING_HEARD), r.state)
         assertTrue(r.saves.isEmpty())
     }
 

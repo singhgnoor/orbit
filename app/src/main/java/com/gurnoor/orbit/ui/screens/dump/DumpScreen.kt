@@ -262,6 +262,8 @@ fun DumpScreen(
     overlay: (@Composable () -> Unit)? = null,
     onPending: (Long) -> Unit = {},
     onDone: (DumpItemEntity) -> Unit = {},
+    /** 3.1: opens the gate with this thought. The thought stays here until it is answered. */
+    onCommitment: ((Long) -> Unit)? = null,
 ) {
     var sorting by rememberSaveable { mutableStateOf(false) }
     val chosenSizes = remember { androidx.compose.runtime.mutableStateMapOf<Long, com.gurnoor.orbit.domain.TaskSize>() }
@@ -312,6 +314,7 @@ fun DumpScreen(
                                 onTriage = { onTriage(item, it, chosenSizes[item.id] ?: com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) },
                                 onSize = { chosenSizes[item.id] = it },
                                 onDone = { onDone(item) },
+                                onCommitment = onCommitment?.let { go -> { go(item.id) } },
                             )
                         }
                     }
@@ -412,7 +415,7 @@ private fun CaptureCard(onCapture: (String, DumpTag) -> Unit) {
 }
 
 @Composable
-private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit, onDone: () -> Unit = {}, onSize: (com.gurnoor.orbit.domain.TaskSize) -> Unit = {}) {
+private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onCal: OnCalendar?, onPending: () -> Unit = {}, onClick: () -> Unit, onTriage: (Triage) -> Unit, onDone: () -> Unit = {}, onSize: (com.gurnoor.orbit.domain.TaskSize) -> Unit = {}, onCommitment: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     var size by rememberSaveable(item.id) { mutableStateOf(com.gurnoor.orbit.domain.TaskSizer.guess(item.text).size) }
     val tag = when (item.tag) {
@@ -450,6 +453,13 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                 if (item.calendarOfferPending) {
                     Spacer(Modifier.width(OrbitTheme.spacing.xs))
                     TextAction(stringResource(R.string.qc_pending_add), onPending)
+                }
+            }
+            // 3.1: a quiet way on when the words sound like a commitment.
+            val hints = remember(item.text) { com.gurnoor.orbit.domain.DumpChips.of(item.text) }
+            if (hints.commitment && onCommitment != null) {
+                Row(Modifier.padding(top = OrbitTheme.spacing.sm), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
+                    OrbitChip(stringResource(R.string.chip_to_commitment), false, onCommitment)
                 }
             }
         }
@@ -493,7 +503,7 @@ private fun DumpPreview() = OrbitTheme {
     DumpScreen(
         DumpUi(
             listOf(
-                DumpItemEntity(1, "Ask bhaiya about the approval chain for the reimbursement portal", DumpTag.TODO, now.withHour(14).withMinute(2)),
+                DumpItemEntity(1, "Ask the library about booking a group study room for Thursday", DumpTag.TODO, now.withHour(14).withMinute(2)),
                 DumpItemEntity(2, "Idea: Orbit home widget shows the ring + Big 3", DumpTag.IDEA, now.withHour(11).withMinute(40)),
                 DumpItemEntity(3, "Order a desk lamp for the study table", DumpTag.TODO, now.minusDays(1)),
             ),

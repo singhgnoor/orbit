@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="commit_hero">
+        <item quantity="one">About %2$s h a week for one\u00A0thing</item>
+        <item quantity="other">About %2$s h a week across %1$d\u00A0things</item>
+    </plurals>
+</resources>

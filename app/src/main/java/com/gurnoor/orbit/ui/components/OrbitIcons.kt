@@ -182,6 +182,13 @@ object OrbitIcons {
     val Droplet by lazy { icon("droplet", "M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z") }
     val PhoneOff by lazy { icon("smartphone-off", "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "m3 3 18 18") }
     val Walk by lazy { icon("walk", "M13 2.75a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3", "m9 21 2.5-6 2.5 2.5V21", "M7 11.5 10 8.5h3l2 3 2.5 1", "M11.5 15l1-6.5") }
+    /** Commitments: what's stacked on the week. */
+    val Layers by lazy {
+        icon("layers", "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z",
+            "m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65", "m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65")
+    }
+    /** Decisions: one path becoming two. */
+    val Split by lazy { icon("split", "M16 3h5v5", "M8 3H3v5", "M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3", "m15 9 6-6") }
     val Notebook by lazy {
         icon("file-text", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z", "M14 2v4a2 2 0 0 0 2 2h4", "M10 9H8", "M16 13H8", "M16 17H8")
     }

@@ -480,8 +480,8 @@ private fun FreshPreview() = OrbitTheme {
         TodayUi(
             loaded = true, today = LocalDate.of(2026, 11, 9), now = previewNow.plusDays(1).withHour(9), name = "Singh", lifetimeXp = 1240, plannedDays = 23,
             inbox = listOf(
-                DumpItemEntity(1, "Ask bhaiya about the approval chain", DumpTag.TODO, previewNow),
-                DumpItemEntity(2, "Check when quant applications open", DumpTag.TODO, previewNow.minusDays(1)),
+                DumpItemEntity(1, "Ask the library about a study room", DumpTag.TODO, previewNow),
+                DumpItemEntity(2, "Check when the summer lab opens", DumpTag.TODO, previewNow.minusDays(1)),
             ),
             events = listOf(EventLine("10:00", "MA101 lecture", "L3 · 1h"), EventLine("14:00", "Deep work: login page", "Focus block · 2h")),
         ),

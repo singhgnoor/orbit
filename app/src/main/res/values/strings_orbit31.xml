@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orbit 3.1 · Commitments and decisions (docs/ORBIT_3_1_SPEC.md). Plain words; nothing here judges. -->
+<resources>
+    <string name="drawer_commitments">Commitments</string>
+    <string name="drawer_decisions">Decisions</string>
+
+    <!-- Shared -->
+    <string name="week_hours">%1$s h a week</string>
+    <string name="week_until">until %1$s</string>
+    <string name="week_open_ended">open-ended</string>
+    <string name="week_open_ended_chip">Open-ended</string>
+    <string name="week_until_chip">Until %1$s</string>
+    <string name="week_pick_date">Pick a date</string>
+    <string name="week_until_title">Until when?</string>
+    <string name="week_free">Your calendar has around %1$d h free next week.</string>
+    <string name="week_free_none">Your calendar looks full next week.</string>
+    <string name="week_more_than">That\'s more than the week has. Still your call.</string>
+    <string name="week_bar_cd">About %1$s hours held out of around %2$d free</string>
+    <string name="hours_less_cd">Half an hour less</string>
+    <string name="hours_more_cd">Half an hour more</string>
+    <string name="part_of">Part of</string>
+
+    <!-- The gate -->
+    <string name="gate_kicker">Something new</string>
+    <string name="gate_title">Before you say yes</string>
+    <string name="gate_what">What is it?</string>
+    <string name="gate_what_hint">A club, a course, a favour…</string>
+    <string name="gate_how_much">How much of your week?</string>
+    <string name="gate_carrying">You\'re already carrying</string>
+    <string name="gate_carrying_none">Nothing regular yet</string>
+    <string name="gate_about">About %1$s h a week.</string>
+    <string name="gate_new_item">With this one</string>
+    <string name="gate_give_way">What would give way?</string>
+    <string name="gate_give_way_caption">Only if something would. Pick any that fit.</string>
+    <string name="gate_sleep">Sleep</string>
+    <string name="gate_rest">Rest</string>
+    <string name="gate_coursework">Coursework</string>
+    <string name="gate_nothing">Nothing, there\'s room</string>
+    <string name="gate_question">If it started tomorrow, would you still say yes?</string>
+    <string name="gate_needs_name">It only needs a name first.</string>
+    <string name="gate_yes">Yes</string>
+    <string name="gate_sleep_on_it">Let me sleep on it</string>
+    <string name="gate_not_this_time">Not this time</string>
+    <string name="gate_yes_done">%1$s is part of your week now.</string>
+    <string name="gate_save_decision">Save this as a decision too?</string>
+    <string name="gate_save_decision_caption">In a month, Orbit asks how it went. It\'s already filled in.</string>
+    <string name="gate_save_decision_yes">Save it as a decision</string>
+    <string name="gate_skip">Not needed</string>
+    <string name="gate_slept">It comes back tomorrow evening.</string>
+    <string name="gate_slept_caption">Nothing to do until then.</string>
+    <string name="gate_declined">Kept, in case you want it later.</string>
+    <string name="gate_declined_caption">You\'ll find it under Not this time.</string>
+
+    <!-- Commitments screen -->
+    <string name="commit_kicker">Commitments</string>
+    <string name="commit_title">What your week holds</string>
+    <string name="commit_hero_none">Nothing regular on your week yet.</string>
+    <string name="commit_new">+ Something new</string>
+    <string name="commit_active">Active</string>
+    <string name="commit_paused">Paused</string>
+    <string name="commit_finished">Finished</string>
+    <string name="commit_sleeping">Sleeping on it</string>
+    <string name="commit_declined">Not this time</string>
+    <string name="commit_empty">Clubs, courses, roles and favours: anything that takes hours every week.</string>
+    <string name="commit_pause">Pause</string>
+    <string name="commit_finish">Finish</string>
+    <string name="commit_make_active">Make it active</string>
+    <string name="commit_make_active_again">Make it active again</string>
+    <string name="commit_name_hint">Name</string>
+    <string name="commit_placed">About %1$s placed for it in the last 4 weeks.</string>
+    <string name="commit_gave_way">What would give way: %1$s</string>
+    <string name="commit_history">So far</string>
+    <string name="commit_change_line">%1$s · %2$s</string>
+    <string name="commit_change_yes">Said yes</string>
+    <string name="commit_change_again">Active again</string>
+    <string name="commit_change_paused">Paused</string>
+    <string name="commit_change_finished">Finished</string>
+    <string name="commit_change_declined">Not this time</string>
+    <string name="commit_change_sleeping">Slept on it</string>
+    <string name="commit_change_hours">%1$s h → %2$s h a week</string>
+    <string name="commit_change_until">Now until %1$s</string>
+    <string name="commit_change_open">Now open-ended</string>
+    <string name="commit_change_title">Renamed from %1$s</string>
+    <string name="commit_see_decision">See the decision →</string>
+    <string name="section_open_cd">Show %1$s</string>
+    <string name="section_close_cd">Hide %1$s</string>
+
+    <!-- Evening step 1 -->
+    <string name="sleep_row">Still want to say yes to %1$s?</string>
+    <string name="sleep_yes">Yes</string>
+    <string name="sleep_ask_tomorrow">Ask me tomorrow</string>
+    <string name="sleep_ack_yes">%1$s is part of your week now.</string>
+    <string name="sleep_ack_later">It\'ll ask again tomorrow.</string>
+
+    <!-- Week view -->
+    <string name="worth_question">Still worth its %1$s h a week?</string>
+    <string name="worth_ended">Its end date has passed. Finish it?</string>
+    <string name="worth_keep">Keep</string>
+    <string name="worth_keep_going">Keep going</string>
+    <string name="worth_ack_keep">Still part of your week.</string>
+    <string name="worth_ack_pause">Paused. It\'s under Commitments whenever you want it.</string>
+    <string name="worth_ack_finish">Finished, and kept in your history.</string>
+
+    <!-- Dump and Plan -->
+    <string name="chip_to_commitment">→ Commitment</string>
+    <string name="chip_to_decision">→ Decision</string>
+    <string name="cand_part_of">Part of…</string>
+    <string name="part_of_caption">Its time on Shape counts towards the one you pick.</string>
+</resources>

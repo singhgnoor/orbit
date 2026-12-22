@@ -179,8 +179,11 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
     private fun changed() = c.scope.launch { OrbitWidgetUpdater.update(c.appContext) }
 
     fun toggle(task: TaskEntity) = viewModelScope.launch { c.tasks.toggle(task); changed() }
-    fun edit(task: TaskEntity, title: String, note: String, size: com.gurnoor.orbit.domain.TaskSize? = null) =
-        viewModelScope.launch { c.tasks.edit(task, title, note, size); changed() }
+    fun edit(task: TaskEntity, title: String, note: String, size: com.gurnoor.orbit.domain.TaskSize? = null, commitmentId: Long? = task.commitmentId) =
+        viewModelScope.launch { c.tasks.edit(task, title, note, size, commitmentId); changed() }
+
+    /** 3.1 "Part of": what a task can belong to. */
+    val commitments = c.commitments.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _undo = MutableStateFlow<com.gurnoor.orbit.ui.UndoLine?>(null)
     val undo: StateFlow<com.gurnoor.orbit.ui.UndoLine?> = _undo

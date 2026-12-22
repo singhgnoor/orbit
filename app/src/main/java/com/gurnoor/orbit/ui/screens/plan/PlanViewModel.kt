@@ -96,6 +96,10 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         inbox.filter { it.tag == DumpTag.TODO }.map { Candidate("d${it.id}", it.text, PlanPick.FromDump(it.id), dump = it) }
     }
 
+    /** 3.1 "Part of": links a candidate to a commitment (or to none). */
+    val commitments = c.commitments.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    fun partOf(cand: Candidate, id: Long?) { cand.task?.let { t -> viewModelScope.launch { c.commitments.link(t.id, id) } } }
+
     private val _undo = MutableStateFlow<com.gurnoor.orbit.ui.UndoLine?>(null)
     val undo: StateFlow<com.gurnoor.orbit.ui.UndoLine?> = _undo
 

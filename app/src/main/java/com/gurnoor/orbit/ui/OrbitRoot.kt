@@ -88,6 +88,9 @@ import kotlinx.serialization.Serializable
 @Serializable object EverydayRoute
 /** Orbit 3 · Phone (P1), from the drawer and the evening's phone line. */
 @Serializable object PhoneRoute
+/** Orbit 3.1 · What your week holds, and the gate before a new yes ([dumpId] = the thought it came from). */
+@Serializable object CommitmentsRoute
+@Serializable data class GateRoute(val dumpId: Long = 0)
 /** The one evening: step 1 (or just step 1 when [alone]); [short] opens the short night. */
 @Serializable data class EveningRoute(val alone: Boolean = false, val short: Boolean = false)
 
@@ -133,6 +136,7 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     hasRoute<TodayRoute>() -> DrawerDestination.Today
     hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() || hasRoute<EveningRoute>() || hasRoute<ShapeRoute>() -> DrawerDestination.Plan
     hasRoute<PhoneRoute>() -> DrawerDestination.Phone
+    hasRoute<CommitmentsRoute>() || hasRoute<GateRoute>() -> DrawerDestination.Commitments
     hasRoute<LogRoute>() || hasRoute<SealedRoute>() || hasRoute<AnchorsRoute>() -> DrawerDestination.Habits
     hasRoute<DumpRoute>() -> DrawerDestination.Dump
     hasRoute<NotesRoute>() || hasRoute<NoteEditorRoute>() -> DrawerDestination.Notes
@@ -203,6 +207,7 @@ fun OrbitRoot(
                             DrawerDestination.Dump -> DumpRoute
                             DrawerDestination.Notes -> NotesRoute
                             DrawerDestination.Phone -> PhoneRoute
+                            DrawerDestination.Commitments -> CommitmentsRoute
                             DrawerDestination.Settings -> SettingsRoute
                         },
                     )
@@ -290,6 +295,7 @@ fun OrbitRoot(
                     val day by vm.day.collectAsStateWithLifecycle()
                     val calState by vm.calendarState.collectAsStateWithLifecycle()
                     val undoLine by vm.undo.collectAsStateWithLifecycle()
+                    val commitments by vm.commitments.collectAsStateWithLifecycle()
                     PlanScreen(
                         ui = ui,
                         day = day,
@@ -328,6 +334,8 @@ fun OrbitRoot(
                             undo = undoLine,
                             onUndo = vm::undoLast,
                             onUndoGone = vm::undoGone,
+                            commitments = commitments,
+                            onPartOf = vm::partOf,
                         ),
                     )
                 }
@@ -365,6 +373,7 @@ fun OrbitRoot(
                 }
                 extraScreens(nav, container)
                 logScreens(nav, container)
+                choiceScreens(nav, container)
             }
             com.gurnoor.orbit.ui.calendar.CalendarGate(
                 container,

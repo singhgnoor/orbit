@@ -72,9 +72,9 @@ class CaptureUiTest {
     @Test fun typeInsteadKeepsWordsAndEnterSaves() {
         val h = Host(CaptureMode.VOICE)
         show(h)
-        h.send(Event.Partial("ask bhaiya"))
+        h.send(Event.Partial("ask the library"))
         rule.onNodeWithTag("qc-type-instead").performClick()
-        rule.onNodeWithText("ask bhaiya").assertIsDisplayed()
+        rule.onNodeWithText("ask the library").assertIsDisplayed()
         rule.onNodeWithTag("qc-input").performTextInput(" about the portal")
         rule.onNodeWithTag("qc-save").performClick()
         assertEquals(1, h.saves.size)

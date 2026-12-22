@@ -1,6 +1,7 @@
 package com.gurnoor.orbit.ui.evening
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.domain.HelpingCheck
 import com.gurnoor.orbit.domain.TaskStatus
+import com.gurnoor.orbit.ui.commitments.WorthItCard
 import com.gurnoor.orbit.ui.components.Kicker
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +27,14 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** §7.2 in the Week view: only when due and when the counts are big enough. */
-fun LazyListScope.helpingCard(c: AppContainer) {
-    item(key = "helping") { HelpingCard(c) }
+/** One item for both cards, so an empty one leaves no gap (3.1 adds "Still worth it?"). */
+fun LazyListScope.weekCards(c: AppContainer) {
+    item(key = "helping") {
+        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.md)) {
+            WorthItCard(c)
+            HelpingCard(c)
+        }
+    }
 }
 
 suspend fun helpingResult(c: AppContainer): HelpingCheck.Result? = withContext(Dispatchers.IO) {

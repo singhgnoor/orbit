@@ -1,6 +1,6 @@
 package com.gurnoor.orbit.ui
 
-import com.gurnoor.orbit.ui.evening.helpingCard
+import com.gurnoor.orbit.ui.evening.weekCards
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.runtime.Composable
@@ -99,7 +99,7 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
                 onSaveIntention = { t, n, r -> rvm.saveIntention(t, n, r) },
                 onRedeem = { rvm.redeem(it) },
             ),
-            afterHeader = { modeChips(ui.mode, true, onMode, onWeek = {}); helpingCard(container) },
+            afterHeader = { modeChips(ui.mode, true, onMode, onWeek = {}); weekCards(container) },
         )
         return
     }

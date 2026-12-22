@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -61,6 +62,7 @@ fun TodayEntry(
     val undo by vm.undo.collectAsStateWithLifecycle()
     var contestMenu by remember { mutableStateOf<com.gurnoor.orbit.domain.ContestFeed.Contest?>(null) }
     var editing by remember { mutableStateOf<TaskEntity?>(null) }
+    val commitments by vm.commitments.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf(false) }
     // The widget's "Pick one thing" opens the sheet straight away.
     val pickRequest by TodayRequests.pickOne.collectAsStateWithLifecycle()
@@ -114,7 +116,8 @@ fun TodayEntry(
         EditTaskSheet(
             task,
             onDismiss = { editing = null },
-            onSave = { title, note, size -> vm.edit(task, title, note, size) },
+            commitments = commitments,
+            onSave = { title, note, size, part -> vm.edit(task, title, note, size, part) },
             onMove = { vm.moveToTomorrow(task) },
             onLetGo = { vm.letGo(task) },
         )
@@ -130,27 +133,32 @@ fun TodayEntry(
 }
 
 @Composable
-private fun EditTaskSheet(task: TaskEntity, onDismiss: () -> Unit, onSave: (String, String, TaskSize?) -> Unit, onMove: () -> Unit, onLetGo: () -> Unit) {
+private fun EditTaskSheet(task: TaskEntity, commitments: List<com.gurnoor.orbit.data.CommitmentEntity>, onDismiss: () -> Unit, onSave: (String, String, TaskSize?, Long?) -> Unit, onMove: () -> Unit, onLetGo: () -> Unit) {
     var title by rememberSaveable(task.id) { mutableStateOf(task.title) }
     var note by rememberSaveable(task.id) { mutableStateOf(task.note) }
     // Null until a chip is tapped: an untouched size stays as it was (or keeps following the words).
     var picked by rememberSaveable(task.id) { mutableStateOf<TaskSize?>(null) }
     val shown = picked ?: if (task.sizeConfirmed) task.effectiveSize else (if (title != task.title) TaskSizer.guess(title).size else task.effectiveSize)
-    val save = { onSave(title, note, picked) }
+    var part by rememberSaveable(task.id) { mutableStateOf(task.commitmentId) }
+    val save = { onSave(title, note, picked, part) }
     OrbitSheet(onDismiss = { save(); onDismiss() }) {
-        Text(stringResource(R.string.edit_task_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
-        Spacer(Modifier.height(OrbitTheme.spacing.md))
-        OrbitTextField(title, { title = it }, stringResource(R.string.edit_task_name_hint), focusBorder = true, style = OrbitTheme.type.bodyLg)
-        Spacer(Modifier.height(OrbitTheme.spacing.sm))
-        OrbitTextField(
-            note, { note = it }, stringResource(R.string.edit_task_note_hint),
-            singleLine = false, minLines = 3, focusBorder = true,
-            imeAction = androidx.compose.ui.text.input.ImeAction.Default,
-        )
-        Spacer(Modifier.height(OrbitTheme.spacing.md))
-        Text(stringResource(R.string.size_label), style = OrbitTheme.type.label, color = OrbitTheme.colors.textSecondary)
-        Spacer(Modifier.height(OrbitTheme.spacing.xs))
-        SizeChips(shown, { picked = it })
+        // The fields scroll, so Save stays in reach with the keyboard open or larger text.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.edit_task_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
+            Spacer(Modifier.height(OrbitTheme.spacing.md))
+            OrbitTextField(title, { title = it }, stringResource(R.string.edit_task_name_hint), focusBorder = true, style = OrbitTheme.type.bodyLg)
+            Spacer(Modifier.height(OrbitTheme.spacing.sm))
+            OrbitTextField(
+                note, { note = it }, stringResource(R.string.edit_task_note_hint),
+                singleLine = false, minLines = 3, focusBorder = true,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Default,
+            )
+            Spacer(Modifier.height(OrbitTheme.spacing.md))
+            Text(stringResource(R.string.size_label), style = OrbitTheme.type.label, color = OrbitTheme.colors.textSecondary)
+            Spacer(Modifier.height(OrbitTheme.spacing.xs))
+            SizeChips(shown, { picked = it })
+            com.gurnoor.orbit.ui.commitments.PartOfChips(commitments, part, { part = it }, Modifier.padding(top = OrbitTheme.spacing.md))
+        }
         Spacer(Modifier.height(OrbitTheme.spacing.lg))
         OrbitButton(stringResource(R.string.action_save), { save(); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
         if (task.status == com.gurnoor.orbit.domain.TaskStatus.OPEN) {

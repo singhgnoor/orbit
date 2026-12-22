@@ -108,6 +108,9 @@ data class PlanListActions(
     val onUndoGone: () -> Unit = {},
     val onMoveQuick: (Int) -> Unit = {},
     val onKeepBig3: (Int) -> Unit = {},
+    /** 3.1: active commitments a candidate can be part of. */
+    val commitments: List<com.gurnoor.orbit.data.CommitmentEntity> = emptyList(),
+    val onPartOf: (Candidate, Long?) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -137,6 +140,7 @@ fun PlanScreen(
     var blockFor by remember { mutableStateOf<BlockRequest?>(null) }
     var contestMenu by remember { mutableStateOf<ContestFeed.Contest?>(null) }
     var candMenu by remember { mutableStateOf<String?>(null) }
+    var partOf by remember { mutableStateOf<String?>(null) }
     // Every way of giving a slot a time opens the block sheet: start + any length, then one tap to add.
     val openBlock: (Int) -> Unit = { i ->
         val cand = ui.slots.getOrNull(i)
@@ -350,6 +354,7 @@ fun PlanScreen(
                                     onDismiss = { candMenu = null },
                                     onDone = { candMenu = null; listActions.onCompleteTodo(cand) },
                                     onLetGo = { candMenu = null; listActions.onLetGo(cand) },
+                                    onPartOf = if (cand.task != null && listActions.commitments.isNotEmpty()) ({ candMenu = null; partOf = cand.key }) else null,
                                 )
                             }
                         }
@@ -400,6 +405,8 @@ fun PlanScreen(
                                     onDismiss = { candMenu = null },
                                     onDone = { candMenu = null; listActions.onAlreadyDone(cand) },
                                     onLetGo = { candMenu = null; listActions.onLetGo(cand) },
+                                    // A thought becomes a task first; then it can belong somewhere.
+                                    onPartOf = if (cand.task != null && listActions.commitments.isNotEmpty()) ({ candMenu = null; partOf = cand.key }) else null,
                                 )
                             }
                         }
@@ -430,6 +437,16 @@ fun PlanScreen(
             },
             onRemove = { dayActions.onRemoveTime(req.index); blockFor = null },
         )
+    }
+    ui.candidates.firstOrNull { it.key == partOf }?.let { cand ->
+        OrbitSheet(onDismiss = { partOf = null }) {
+            Text(cand.title, style = OrbitTheme.type.titleSm, color = OrbitTheme.colors.textPrimary)
+            Text(stringResource(R.string.part_of_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+            Spacer(Modifier.height(OrbitTheme.spacing.md))
+            com.gurnoor.orbit.ui.commitments.PartOfChips(listActions.commitments, cand.task?.commitmentId, { listActions.onPartOf(cand, it) })
+            Spacer(Modifier.height(OrbitTheme.spacing.lg))
+            OrbitButton(stringResource(R.string.action_done), { partOf = null }, Modifier.fillMaxWidth(), style = ButtonStyle.Raised)
+        }
     }
     contestMenu?.let { contest ->
         OrbitSheet(onDismiss = { contestMenu = null }) {
@@ -575,12 +592,18 @@ private fun SlotTile(
 }
 
 @Composable
-private fun CandidateMenu(expanded: Boolean, canLetGo: Boolean, onDismiss: () -> Unit, onDone: () -> Unit, onLetGo: () -> Unit) {
+private fun CandidateMenu(expanded: Boolean, canLetGo: Boolean, onDismiss: () -> Unit, onDone: () -> Unit, onLetGo: () -> Unit, onPartOf: (() -> Unit)? = null) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = OrbitTheme.colors.bgCard, shape = OrbitTheme.shapes.md) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.cand_already_done), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },
             onClick = onDone,
         )
+        if (onPartOf != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.cand_part_of), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },
+                onClick = onPartOf,
+            )
+        }
         if (canLetGo) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.cand_let_go), style = OrbitTheme.type.bodyMd, color = OrbitTheme.colors.textPrimary) },

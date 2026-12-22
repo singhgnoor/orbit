@@ -226,7 +226,7 @@ If `ANIMATOR_DURATION_SCALE == 0`, everything snaps.
 
 ## 8. Seed and debug data
 - No seed data is needed. For screenshot comparisons use the fake speech source with the sample sentence "CS101 quiz tomorrow at 10 — revise the lab slides before", the fake calendar from CALENDAR_SPEC §8 (so Q3 shows the Banana chip for Tue 10:00), and "Open capture as if locked" for Q6.
-- For Q4, type "Ask bhaiya about the approval chain for the reimbursement portal" with reason NOTHING_HEARD.
+- For Q4, type "Ask the library about booking a group study room for Thursday" with reason NOTHING_HEARD.
 
 ---
 

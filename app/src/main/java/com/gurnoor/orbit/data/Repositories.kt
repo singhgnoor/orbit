@@ -160,10 +160,10 @@ class TaskRepository(
      * [size] non-null = the user chose it in the sheet (confirmed from then on). A new title
      * re-guesses only a size that was never confirmed.
      */
-    suspend fun edit(task: TaskEntity, title: String, note: String, size: TaskSize? = null) {
+    suspend fun edit(task: TaskEntity, title: String, note: String, size: TaskSize? = null, commitmentId: Long? = task.commitmentId) {
         if (title.isBlank()) return
         val fresh = db.tasks().byId(task.id) ?: task
-        var t = fresh.copy(title = title.trim(), note = note.trim())
+        var t = fresh.copy(title = title.trim(), note = note.trim(), commitmentId = commitmentId)
         t = when {
             size != null -> t.copy(size = size, sizeConfirmed = true, estimateMin = if (size == fresh.size) fresh.estimateMin else null)
             !fresh.sizeConfirmed && t.title != fresh.title -> TaskSizer.guess(t.title).let { g -> t.copy(size = g.size, estimateMin = g.minutes) }
