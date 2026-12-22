@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#why-its-built-this-way">Why</a> ·
-  <a href="#new-in-31">New in 3.1</a> ·
+  <a href="#new-in-32">New in 3.2</a> ·
   <a href="#a-day-with-orbit">A day with Orbit</a> ·
   <a href="#features">Features</a> ·
   <a href="#xp-and-levels">XP</a> ·
@@ -55,6 +55,23 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser`, `DayShape`, `PatternFinder` and the rest have no Android dependencies and about 260 unit tests. The rules that protect you are exactly the ones that must never regress. |
 | **Small and boring on purpose** | A manual `AppContainer` instead of Hilt, `AlarmManager.setWindow` instead of the exact-alarm permission, and everything on the device. It means fewer moving parts and no permissions the app doesn't need. |
 | **One calm visual language** | Warm paper only. One powder hero per screen, at most one orange element, and never red. The colour budget is enforced through `OrbitTheme`, so screens can't drift. |
+
+---
+
+## New in 3.2
+
+**The same calm app, now quick and smooth, on older phones too.**
+
+| | |
+|---|---|
+| ⚡ **Opens fast** | About 0.35 s from cold instead of 1.8 s, and a thought can be typed 0.3 s after the tap. |
+| 🧈 **Scrolls smoothly** | About 2% of frames arrive late while scrolling Today, down from 19%. Lists build only the rows you can see. |
+| 👆 **Pages follow your finger** | Opening something slides it in. On Android 14+ the back gesture drags the page with your thumb. |
+| 📱 **Phone screen** | Changing an app's label takes a moment, not over a minute, however long your history is. Nothing is ever deleted. |
+| 🔋 **Quieter in the background** | The widget refreshes on a timer only when you have placed one, and large downloads are rarer. |
+| 📦 **Smaller** | A 7 MB download instead of 40 MB. |
+
+Measured on a Galaxy M33 with invented data (300 notes, 107 thoughts, six months of phone history), against the unoptimised development build of 3.1. Nothing about how Orbit treats you has changed.
 
 ---
 
@@ -429,7 +446,9 @@ adb install -r app/build/outputs/apk/dev/app-dev.apk          # installs com.gur
 adb shell monkey -p com.gurnoor.orbit.dev -c android.intent.category.LAUNCHER 1
 ```
 
-The **dev** build has its own package and its own data, so it installs alongside the regular build (`./gradlew assembleDebug`). Sample data and the Debug panel are meant for dev.
+The **dev** build has its own package and its own data, so it installs alongside the regular build. Sample data and the Debug panel are meant for dev.
+
+Debug builds are several times slower than what users get. To judge speed, use `./gradlew assembleDevRelease`: the real release build (R8, baseline profile) under the dev package. [`scripts/make-profile.sh`](scripts/make-profile.sh) records the profile again after larger UI changes.
 
 The animated splash plays only when the app is launched from the launcher (or via `monkey`), not from Android Studio's Run button.
 
@@ -455,6 +474,8 @@ The animated splash plays only when the app is launched from the launcher (or vi
 | **v3.0** | ✅ | `versionCode 3` |
 | W0–W3 · Commitments and decisions | ✅ | The gate, sleep on it, task linking, decisions with a 24-hour lock, evening reviews. Notes in [`docs/ORBIT_3_1_SPEC.md`](docs/ORBIT_3_1_SPEC.md) |
 | **v3.1** | ✅ | `versionCode 4` |
+| Speed and smoothness | ✅ | R8, baseline and startup profiles, lazy lists, linear-time phone history, sliding pages. Not yet tried on phones with 2–3 GB of memory or on Android 10–11 |
+| **v3.2** | ✅ | `versionCode 5` |
 
 ---
 
