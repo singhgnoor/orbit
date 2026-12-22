@@ -115,8 +115,11 @@ class Wellbeing(
         val r = UsageCollector(source, store).collect(now)
         if (r.noAccess) return@withLock CollectResult(0, false, true)
         db.withTransaction { store.flush(now) }
-        val from = r.coveredFrom?.let { minOf(it, store.lastTs ?: it) } ?: now
-        rebuild(from - 6 * HOUR, now)
+        // Nothing new happened: the stored days are already right (a check-in tick every 10 minutes lands here often).
+        if (store.inserted > 0) {
+            val from = r.coveredFrom?.let { minOf(it, store.lastTs ?: it) } ?: now
+            rebuild(from - 6 * HOUR, now)
+        }
         CollectResult(store.inserted, r.gap != null, false)
     }
 
@@ -149,16 +152,25 @@ class Wellbeing(
         val dayStart = dayStartMinutes()
         val zones = zones()
         val fallback = ZoneId.systemDefault()
-        val firstDate = DayCutter.dateOf(from, dayStart, zones, fallback)
-        val lastDate = DayCutter.dateOf(to, dayStart, zones, fallback)
+        rebuildDays(DayCutter.dateOf(from, dayStart, zones, fallback), DayCutter.dateOf(to, dayStart, zones, fallback))
+    }
+
+    private suspend fun rebuildDays(firstDate: LocalDate, lastDate: LocalDate) {
+        val dayStart = dayStartMinutes()
+        val zones = zones()
+        val fallback = ZoneId.systemDefault()
         val (rangeStart, _) = DayCutter.bounds(firstDate, dayStart, zones, fallback)
         val (_, rangeEnd) = DayCutter.bounds(lastDate, dayStart, zones, fallback)
-        // Read a little before, so an app opened before the range is seen.
-        val events = dao.eventsBetween(rangeStart - 6 * HOUR, minOf(rangeEnd, to + 1)).map { RawEvent(it.ts, it.type, it.pkg, it.cls) }
-        val excluded = excludedPackages()
         val now = System.currentTimeMillis()
-        val sessions = SessionBuilder.sessions(events, excluded, now = if (to >= now - HOUR) now else null)
+        // Read a little before and after, so an app opened before the range or closed after it is seen whole.
+        val readTo = minOf(rangeEnd + 6 * HOUR, now + 1)
+        val events = dao.eventsBetween(rangeStart - 6 * HOUR, readTo).map { RawEvent(it.ts, it.type, it.pkg, it.cls) }
+        val excluded = excludedPackages()
+        val sessions = SessionBuilder.sessions(events, excluded, now = if (readTo > now) now else null)
         val stretches = SessionBuilder.stretches(sessions)
+        val stretchOf = SessionBuilder.StretchIndex(stretches)
+        // How far back a day must look for something still running at its start.
+        val longest = maxOf(sessions.maxOfOrNull { it.ms } ?: 0L, stretches.maxOfOrNull { it.end - it.start } ?: 0L)
         val apps = dao.apps().associateBy { it.packageName }
         val kinds: (String) -> AppKind = { p -> apps[p]?.kind?.let { k -> runCatching { AppKind.valueOf(k) }.getOrNull() } ?: AppKind.NEUTRAL }
         val chatting = dao.checkInsSince(rangeStart - 6 * HOUR).filter { it.reply == "CHATTING" }.map { it.sessionStart }.toSet()
@@ -169,14 +181,21 @@ class Wellbeing(
             dao.deleteSessions(rangeStart, rangeEnd)
             dao.insertSessions(sessions.filter { it.start in rangeStart until rangeEnd && !it.open }.mapNotNull { s ->
                 val appId = apps[s.pkg]?.id ?: return@mapNotNull null
-                val st = stretches.firstOrNull { it.pkg == s.pkg && s.start >= it.start && s.start <= it.end }
+                val st = stretchOf.of(s)
                 UsageSessionEntity(appId = appId, start = s.start, end = s.end, stretchStart = st?.start ?: s.start)
             })
             var d = firstDate
             while (!d.isAfter(lastDate)) {
                 val (ds, de) = DayCutter.bounds(d, dayStart, zones, fallback)
                 val bed = bedtimeFor(d)?.toEpochMilli() ?: DayCutter.bounds(d.plusDays(1), 0, zones, fallback).first
-                val sum = SessionBuilder.day(ds, de, sessions, stretches, unlocks, kinds, chatting, bed)
+                // Each day gets only its own part: handing it everything made a rebuild quadratic (81 s for six months).
+                val sum = SessionBuilder.day(
+                    ds, de,
+                    SessionBuilder.between(sessions, ds - longest, de) { it.start },
+                    SessionBuilder.between(stretches, ds - longest, de) { it.start },
+                    SessionBuilder.between(unlocks, ds, de) { it },
+                    kinds, chatting, bed,
+                )
                 val covered = SessionBuilder.unionMs(coverage.mapNotNull { (a, b) -> (maxOf(a, ds) to minOf(b, de)).takeIf { it.second > it.first } })
                 dao.upsertDay(UsageDayEntity(
                     date = d.toEpochDay(), screenMs = sum.screenMs, unlocks = sum.unlocks, longestStretchMs = sum.longestStretchMs,
@@ -190,10 +209,38 @@ class Wellbeing(
         }
     }
 
-    /** Rebuild every derived row from the raw history (after a label change or a better algorithm). */
+    /** Rebuild every derived row from the raw history (after a better algorithm), two weeks at a time to keep memory flat. */
     suspend fun rebuildAll() = mutex.withLock {
         val first = dao.firstTs() ?: return@withLock
-        rebuild(first, System.currentTimeMillis())
+        val dayStart = dayStartMinutes()
+        val zones = zones()
+        val fallback = ZoneId.systemDefault()
+        val last = DayCutter.dateOf(System.currentTimeMillis(), dayStart, zones, fallback)
+        var d = DayCutter.dateOf(first, dayStart, zones, fallback)
+        while (!d.isAfter(last)) {
+            val end = minOf(d.plusDays(13), last)
+            rebuildDays(d, end)
+            d = end.plusDays(1)
+        }
+    }
+
+    /** After a label change: every day's drift / helps, from what is already stored. The raw history isn't read. */
+    suspend fun relabel() = mutex.withLock {
+        val kinds = dao.apps().associate { a -> a.id to (runCatching { AppKind.valueOf(a.kind) }.getOrNull() ?: AppKind.NEUTRAL) }
+        val dayStart = dayStartMinutes()
+        val zones = zones()
+        val fallback = ZoneId.systemDefault()
+        val chatting = dao.allCheckIns().filter { it.reply == "CHATTING" }.map { it.sessionStart }.distinct().flatMap { dao.sessionsOfStretch(it) }.flatMap { s ->
+            // A session across 04:00 counts on both days, each its own part.
+            val first = DayCutter.dateOf(s.start, dayStart, zones, fallback)
+            listOf(first, first.plusDays(1)).mapNotNull { d ->
+                val (ds, de) = DayCutter.bounds(d, dayStart, zones, fallback)
+                (minOf(s.end, de) - maxOf(s.start, ds)).takeIf { it > 0 }?.let { SessionBuilder.ChattingPiece(d.toEpochDay(), s.appId, it) }
+            }
+        }
+        val rows = dao.appDays(0, Long.MAX_VALUE).map { SessionBuilder.AppMs(it.date, it.appId, it.ms) }
+        val totals = SessionBuilder.relabel(rows, chatting) { kinds[it] ?: AppKind.NEUTRAL }
+        db.withTransaction { for ((day, t) in totals) dao.setDayKinds(day, t.driftMs, t.helpsMs) }
     }
 
     // ---------- Now ----------
@@ -209,6 +256,14 @@ class Wellbeing(
     /** Day bounds (epoch ms) for a 04:00-boundary date, time zones included. */
     suspend fun bounds(date: LocalDate): Pair<Long, Long> =
         DayCutter.bounds(date, dayStartMinutes(), zones(), ZoneId.systemDefault())
+
+    /** The same as a plain function, for reading many days without asking for the settings each time. */
+    suspend fun dayBounds(): (LocalDate) -> Pair<Long, Long> {
+        val dayStart = dayStartMinutes()
+        val zones = zones()
+        val fallback = ZoneId.systemDefault()
+        return { DayCutter.bounds(it, dayStart, zones, fallback) }
+    }
 
     /** One stored session with its app's kind, for the day strip. */
     data class Piece(val start: Long, val end: Long, val appId: Long, val kind: AppKind, val stretchStart: Long)

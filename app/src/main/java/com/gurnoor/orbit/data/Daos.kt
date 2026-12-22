@@ -29,6 +29,9 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE status = 'OPEN' ORDER BY createdAt") suspend fun allOpen(): List<TaskEntity>
     @Query("SELECT * FROM tasks") suspend fun all(): List<TaskEntity>
+    /** Tasks planned in [from, to] or finished since [doneFrom], for patterns over the last weeks. */
+    @Query("SELECT * FROM tasks WHERE (plannedFor >= :from AND plannedFor <= :to) OR completedAt >= :doneFrom")
+    suspend fun inDays(from: LocalDate, to: LocalDate, doneFrom: LocalDateTime): List<TaskEntity>
 
     /** Unscheduled open tasks: Plan candidates ("from earlier", Notion, dump → task). */
     @Query("SELECT * FROM tasks WHERE status = 'OPEN' AND plannedFor IS NULL ORDER BY suggestNext DESC, priority, createdAt DESC")
@@ -215,6 +218,7 @@ interface CalendarDao {
     // Contests.
     @Query("SELECT * FROM contest_cache ORDER BY startAt") fun contests(): Flow<List<ContestCacheEntity>>
     @Query("SELECT * FROM contest_cache WHERE contestId = :id") suspend fun contest(id: Long): ContestCacheEntity?
+    @Query("SELECT MAX(fetchedAt) FROM contest_cache") suspend fun contestsFetchedAt(): Instant?
     @Upsert suspend fun upsertContests(c: List<ContestCacheEntity>)
     @Query("UPDATE contest_cache SET dismissedAt = :at WHERE contestId = :id") suspend fun dismissContest(id: Long, at: Instant)
     @Query("DELETE FROM contest_cache WHERE startAt < :before") suspend fun pruneContests(before: Instant)

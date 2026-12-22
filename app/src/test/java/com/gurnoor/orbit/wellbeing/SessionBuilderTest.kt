@@ -142,4 +142,76 @@ class SessionBuilderTest {
         assertEquals(15L, SessionBuilder.unionMs(listOf(0L to 10L, 5L to 12L, 20L to 23L)))
         assertTrue(SessionBuilder.unionMs(emptyList()) == 0L)
     }
+
+    // ---------- Fast paths must equal the plain ones ----------
+
+    /** Twenty invented days of five apps, with glances, short breaks and screen-offs. */
+    private fun history(): List<RawEvent> {
+        val r = java.util.Random(11)
+        val apps = listOf(A, B, "com.example.mail", "com.example.maps", home)
+        var ts = t(0)
+        return buildList {
+            repeat(4_000) {
+                val app = apps[r.nextInt(apps.size)]
+                add(res(ts, app))
+                ts += 5_000L + r.nextInt(400_000)
+                if (r.nextInt(9) == 0) add(ev(ts, EventType.SCREEN_NON_INTERACTIVE)) else add(pau(ts, app))
+                ts += r.nextInt(130_000)
+            }
+        }
+    }
+
+    @Test fun stretchIndexFindsWhatAScanFinds() {
+        val s = SessionBuilder.sessions(history(), setOf(home))
+        val stretches = SessionBuilder.stretches(s)
+        val index = SessionBuilder.StretchIndex(stretches)
+        for (x in s) assertEquals(stretches.firstOrNull { it.pkg == x.pkg && x.start >= it.start && x.start <= it.end }, index.of(x))
+        assertNull(index.of(Session("com.example.none", t(0), t(1))))
+    }
+
+    @Test fun aDayFromItsOwnPartEqualsADayFromEverything() {
+        val s = SessionBuilder.sessions(history(), setOf(home))
+        val stretches = SessionBuilder.stretches(s)
+        val chatting = stretches.filter { it.pkg == B }.take(40).map { it.start }.toSet()
+        val kinds: (String) -> AppKind = { if (it == B) AppKind.DRIFT else if (it == A) AppKind.HELPS else AppKind.NEUTRAL }
+        val longest = maxOf(s.maxOf { it.ms }, stretches.maxOf { it.end - it.start })
+        val day = 86_400_000L
+        for (d in -1L..20L) {
+            val ds = t(0) + d * day; val de = ds + day
+            val unlocks = s.map { it.start }
+            val all = SessionBuilder.day(ds, de, s, stretches, unlocks, kinds, chatting, ds + day / 2)
+            val part = SessionBuilder.day(
+                ds, de, SessionBuilder.between(s, ds - longest, de) { it.start }, SessionBuilder.between(stretches, ds - longest, de) { it.start },
+                SessionBuilder.between(unlocks, ds, de) { it }, kinds, chatting, ds + day / 2,
+            )
+            assertEquals("day $d", all, part)
+        }
+    }
+
+    @Test fun relabelEqualsARebuildWithTheNewLabels() {
+        val s = SessionBuilder.sessions(history(), setOf(home))
+        val stretches = SessionBuilder.stretches(s)
+        val index = SessionBuilder.StretchIndex(stretches)
+        val ids = s.map { it.pkg }.distinct().withIndex().associate { it.value to it.index.toLong() }
+        val names = ids.entries.associate { it.value to it.key }
+        val chatting = stretches.filter { it.pkg == B }.take(40).map { it.start }.toSet()
+        val day = 86_400_000L
+        val new: (String) -> AppKind = { if (it == B || it == A) AppKind.DRIFT else AppKind.HELPS }
+        val rebuilt = (0L..20L).associateWith { d -> SessionBuilder.day(t(0) + d * day, t(0) + (d + 1) * day, s, stretches, emptyList(), new, chatting) }
+        val appMs = rebuilt.flatMap { (d, r) -> r.apps.map { SessionBuilder.AppMs(d, ids[it.pkg]!!, it.ms) } }
+        val pieces = s.filter { index.of(it)!!.start in chatting }.flatMap { x ->
+            (0L..20L).mapNotNull { d ->
+                (minOf(x.end, t(0) + (d + 1) * day) - maxOf(x.start, t(0) + d * day)).takeIf { it > 0 }?.let { SessionBuilder.ChattingPiece(d, ids[x.pkg]!!, it) }
+            }
+        }
+        val got = SessionBuilder.relabel(appMs, pieces) { new(names[it]!!) }
+        for ((d, r) in rebuilt) if (r.apps.isNotEmpty()) assertEquals("day $d", SessionBuilder.KindTotals(r.driftMs, r.helpsMs), got[d])
+    }
+
+    @Test fun betweenIsHalfOpen() {
+        val l = listOf(1L, 3L, 3L, 5L, 9L)
+        assertEquals(listOf(3L, 3L, 5L), SessionBuilder.between(l, 3, 9) { it })
+        assertEquals(emptyList<Long>(), SessionBuilder.between(l, 6, 9) { it })
+        assertEquals(l, SessionBuilder.between(l, Long.MIN_VALUE, Long.MAX_VALUE) { it })
+    }
 }

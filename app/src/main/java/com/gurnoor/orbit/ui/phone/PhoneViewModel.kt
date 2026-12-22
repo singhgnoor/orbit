@@ -10,8 +10,12 @@ import com.gurnoor.orbit.domain.PatternFinder
 import com.gurnoor.orbit.domain.TaskSize
 import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.wellbeing.AppKind
+import com.gurnoor.orbit.wellbeing.SessionBuilder
 import com.gurnoor.orbit.wellbeing.UsageAppEntity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -84,7 +88,7 @@ class PhoneViewModel(private val c: AppContainer) : ViewModel() {
     private val _detail = MutableStateFlow<AppDetail?>(null)
     val detail: StateFlow<AppDetail?> = _detail
 
-    init { refresh(collect = true) }
+    private var loading: kotlinx.coroutines.Job? = null
 
     fun setMode(m: PhoneMode) { _ui.value = _ui.value.copy(mode = m); refresh() }
 
@@ -94,19 +98,30 @@ class PhoneViewModel(private val c: AppContainer) : ViewModel() {
         _ui.value = _ui.value.copy(date = d); refresh()
     }
 
-    fun refresh(collect: Boolean = false) = viewModelScope.launch {
-        val access = w.hasAccess()
-        if (!access) { _ui.value = _ui.value.copy(loaded = true, access = false); return@launch }
-        withContext(Dispatchers.IO) {
-            if (collect) {
-                w.collect()
-                w.refreshLabels()
-                val now = System.currentTimeMillis()
-                w.rebuild(now - 2 * 86_400_000L, now)
-                if (w.dao.days(0, Long.MAX_VALUE).size < 3) w.rebuildAll()
+    /** Shows what is stored straight away; with [collect] it then copies new events and shows the result. */
+    fun refresh(collect: Boolean = false) {
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            if (!w.hasAccess()) { _ui.value = _ui.value.copy(loaded = true, access = false); return@launch }
+            withContext(Dispatchers.IO) {
+                show()
+                if (collect) {
+                    w.collect()
+                    w.refreshLabels()
+                    val now = System.currentTimeMillis()
+                    // Yesterday too: a bedtime confirmed since then changes its "after bed" minutes.
+                    w.rebuild(now - 2 * 86_400_000L, now)
+                    if (w.dao.days(0, Long.MAX_VALUE).size < 3) w.rebuildAll()
+                    show()
+                }
             }
-            _ui.value = build(_ui.value.mode, _ui.value.date).copy(review = if (c.settings.current().phoneLabelsReviewed) null else suggestions())
         }
+    }
+
+    private suspend fun show() {
+        val next = build(_ui.value.mode, _ui.value.date).copy(review = if (c.settings.current().phoneLabelsReviewed) null else suggestions())
+        currentCoroutineContext().ensureActive()
+        _ui.value = next
     }
 
     private suspend fun build(mode: PhoneMode, date: LocalDate): PhoneUi {
@@ -171,8 +186,8 @@ class PhoneViewModel(private val c: AppContainer) : ViewModel() {
             val facts = row?.let {
                 Facts(
                     it.unlocks, (it.longestStretchMs / 60_000L).toInt(),
-                    it.firstUse?.let { t -> com.gurnoor.orbit.ui.Format.time(LocalTime.ofInstant(Instant.ofEpochMilli(t), zone)) },
-                    it.lastUse?.let { t -> com.gurnoor.orbit.ui.Format.time(LocalTime.ofInstant(Instant.ofEpochMilli(t), zone)) },
+                    it.firstUse?.let { t -> com.gurnoor.orbit.ui.Format.time(Instant.ofEpochMilli(t).atZone(zone).toLocalTime()) },
+                    it.lastUse?.let { t -> com.gurnoor.orbit.ui.Format.time(Instant.ofEpochMilli(t).atZone(zone).toLocalTime()) },
                     (it.afterBedMs / 60_000L).toInt(), dayCheckIns.size, dayCheckIns.count { ci -> ci.reply == "CHATTING" },
                 )
             }
@@ -209,24 +224,33 @@ class PhoneViewModel(private val c: AppContainer) : ViewModel() {
         if (days.isEmpty()) return emptyList()
         val apps = w.dao.apps().associateBy { it.id }
         val zone = c.clock.zone()
-        val tasks = c.db.tasks().all()
-        val events = w.dao.eventsBetween(w.bounds(from).first, System.currentTimeMillis())
-        val unlocks = events.filter { it.type == com.gurnoor.orbit.wellbeing.EventType.KEYGUARD_HIDDEN }.map { it.ts }
+        val bounds = w.dayBounds()
+        // Everything for the 90 days in a handful of queries, then only lookups.
+        val (start, _) = bounds(from)
+        val end = System.currentTimeMillis()
+        val tasks = c.db.tasks().inDays(from, today, from.atStartOfDay())
+        val byPlanned = tasks.groupBy { it.plannedFor }
+        val doneOn = tasks.filter { it.status == TaskStatus.DONE && it.completedAt != null }.groupingBy { it.completedAt!!.toLocalDate() }.eachCount()
+        val unlocks = w.dao.eventTimes(com.gurnoor.orbit.wellbeing.EventType.KEYGUARD_HIDDEN, start, end)
+        val pieces = w.pieces(start, end)
+        val sleeps = c.db.log().sleepBetween(from, today).first().associateBy { it.date }
+        val moods = c.db.log().moodsBetween(from, today).first().associateBy { it.date }
         return days.map { row ->
             val d = LocalDate.ofEpochDay(row.date)
-            val (ds, de) = w.bounds(d)
+            val (_, de) = bounds(d)
             val elevenPm = d.atTime(23, 0).atZone(zone).toInstant().toEpochMilli()
-            val late = w.pieces(elevenPm, de).filter { it.kind == AppKind.DRIFT }
+            val late = SessionBuilder.between(pieces, elevenPm - 172_800_000L, de) { it.start }
+                .filter { it.end > elevenPm && it.kind == AppKind.DRIFT }
+                .map { it.copy(start = maxOf(it.start, elevenPm), end = minOf(it.end, de)) }
             val lateMin = (late.sumOf { it.end - it.start } / 60_000L).toInt()
             val lateApp = late.groupBy { it.appId }.maxByOrNull { (_, l) -> l.sumOf { it.end - it.start } }?.key?.let { apps[it]?.label }
-            val sleep = c.db.log().sleepOnce(d.plusDays(1))
-            val sleepMin = sleep?.let { ((it.wakeAt.toEpochMilli() - it.bedAt.toEpochMilli()) / 60_000L).toInt() }?.takeIf { it in 120..900 }
-            val mood = c.db.log().moodOnce(d)?.mood
-            val deepBlocks = tasks.filter { it.plannedFor == d && it.effectiveSize == TaskSize.DEEP && it.scheduledStart != null && it.scheduledEnd != null && it.status != TaskStatus.LET_GO }
-            val deepUnlocks = if (deepBlocks.isEmpty()) null else deepBlocks.sumOf { t -> unlocks.count { u -> u in t.scheduledStart!!.toEpochMilli() until t.scheduledEnd!!.toEpochMilli() } }
-            val wake = c.db.log().sleepOnce(d)?.wakeAt?.toEpochMilli()
+            val sleepMin = sleeps[d.plusDays(1)]?.let { ((it.wakeAt.toEpochMilli() - it.bedAt.toEpochMilli()) / 60_000L).toInt() }?.takeIf { it in 120..900 }
+            val mood = moods[d]?.mood
+            val deepBlocks = byPlanned[d].orEmpty().filter { it.effectiveSize == TaskSize.DEEP && it.scheduledStart != null && it.scheduledEnd != null && it.status != TaskStatus.LET_GO }
+            val deepUnlocks = if (deepBlocks.isEmpty()) null else deepBlocks.sumOf { t -> SessionBuilder.between(unlocks, t.scheduledStart!!.toEpochMilli(), t.scheduledEnd!!.toEpochMilli()) { it }.size }
+            val wake = sleeps[d]?.wakeAt?.toEpochMilli()
             val firstLook = if (wake != null && row.firstUse != null) ((row.firstUse - wake) / 60_000L).toInt().takeIf { it in 0..600 } else null
-            val done = tasks.count { it.status == TaskStatus.DONE && it.completedAt?.toLocalDate() == d }
+            val done = doneOn[d] ?: 0
             PatternFinder.Day(
                 d, covered = row.coveredMs >= 20 * 3_600_000L,
                 lateDriftMin = lateMin, lateDriftApp = lateApp, sleepMin = sleepMin, driftMin = (row.driftMs / 60_000L).toInt(),
@@ -261,7 +285,7 @@ class PhoneViewModel(private val c: AppContainer) : ViewModel() {
     fun confirmLabels(choices: Map<Long, AppKind>) = viewModelScope.launch(Dispatchers.IO) {
         choices.forEach { (id, k) -> w.dao.setKind(id, k.name) }
         c.settings.update { it.copy(phoneLabelsReviewed = true) }
-        w.rebuildAll()
+        w.relabel()
         _ui.value = build(_ui.value.mode, _ui.value.date).copy(review = null)
     }
 
@@ -271,7 +295,7 @@ class PhoneViewModel(private val c: AppContainer) : ViewModel() {
 
     fun setKind(app: AppRow, k: AppKind) = viewModelScope.launch(Dispatchers.IO) {
         w.dao.setKind(app.appId, k.name)
-        w.rebuildAll()
+        w.relabel()
         _ui.value = build(_ui.value.mode, _ui.value.date).copy(review = null)
         _detail.value?.let { if (it.app.appId == app.appId) _detail.value = it.copy(app = it.app.copy(kind = k)) }
     }

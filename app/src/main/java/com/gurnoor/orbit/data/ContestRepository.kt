@@ -43,6 +43,12 @@ class ContestRepository(private val db: OrbitDatabase, private val settings: Set
         save(parsed, at)
     }
 
+    /** For the hourly worker: the list is large and changes slowly. */
+    suspend fun refreshIfOlderThan(age: java.time.Duration) {
+        val last = db.calendar().contestsFetchedAt()
+        if (last == null || last.isBefore(Instant.now().minus(age))) refresh()
+    }
+
     /** Upserts while keeping each contest's dismissedAt. */
     suspend fun save(list: List<ContestFeed.Contest>, at: Instant) {
         val dao = db.calendar()

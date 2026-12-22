@@ -179,6 +179,47 @@ object SessionBuilder {
         )
     }
 
+    /** The part of [sorted] (ascending by [key]) with [from] <= key < [to], found by binary search. */
+    fun <T> between(sorted: List<T>, from: Long, to: Long, key: (T) -> Long): List<T> {
+        fun firstAtLeast(x: Long): Int {
+            var lo = 0; var hi = sorted.size
+            while (lo < hi) { val mid = (lo + hi) ushr 1; if (key(sorted[mid]) < x) lo = mid + 1 else hi = mid }
+            return lo
+        }
+        val a = firstAtLeast(from)
+        return sorted.subList(a, maxOf(a, firstAtLeast(to)))
+    }
+
+    /** Finds the stretch a session belongs to without scanning them all (a year holds tens of thousands). */
+    class StretchIndex(stretches: List<Stretch>) {
+        private val byPkg = stretches.groupBy { it.pkg }.mapValues { (_, l) -> l.sortedBy { it.start } }
+
+        fun of(s: Session): Stretch? {
+            val list = byPkg[s.pkg] ?: return null
+            // The last one starting at or before the session; stretches of one app never overlap.
+            val upTo = between(list, Long.MIN_VALUE, s.start + 1) { it.start }
+            return upTo.lastOrNull()?.takeIf { s.start <= it.end }
+        }
+    }
+
+    /** One stored session of a check-in answered "Chatting", for [relabel]. */
+    data class ChattingPiece(val day: Long, val appId: Long, val ms: Long)
+    data class AppMs(val day: Long, val appId: Long, val ms: Long)
+    data class KindTotals(val driftMs: Long, val helpsMs: Long)
+
+    /**
+     * New drift / helps totals per day after a label change, from the stored per-app minutes. The raw
+     * events don't change when a label does, so nothing needs rebuilding.
+     */
+    fun relabel(appMs: List<AppMs>, chatting: List<ChattingPiece>, kindOf: (Long) -> AppKind): Map<Long, KindTotals> {
+        val chat = chatting.groupBy { it.day }
+        return appMs.groupBy { it.day }.mapValues { (day, rows) ->
+            val drift = rows.filter { kindOf(it.appId) == AppKind.DRIFT }.sumOf { it.ms } -
+                chat[day].orEmpty().filter { kindOf(it.appId) == AppKind.DRIFT }.sumOf { it.ms }
+            KindTotals(drift.coerceAtLeast(0), rows.filter { kindOf(it.appId) == AppKind.HELPS }.sumOf { it.ms })
+        }
+    }
+
     /** The stretch of [pkg] that is open at [now], if that app is in front right now. */
     fun currentStretch(events: List<RawEvent>, excluded: Set<String>, now: Long): Stretch? =
         stretches(sessions(events, excluded, now)).filter { it.open }.maxByOrNull { it.start }

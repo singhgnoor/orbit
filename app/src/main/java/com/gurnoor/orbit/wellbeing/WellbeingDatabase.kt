@@ -134,6 +134,8 @@ interface WellbeingDao {
             "WHERE e.ts >= :from AND e.ts < :to ORDER BY e.ts, e.id",
     )
     suspend fun eventsBetween(from: Long, to: Long): List<EventRow>
+    /** Only the times of one kind of event (unlocks = 18): answered from the index, no rows or names loaded. */
+    @Query("SELECT ts FROM usage_events WHERE type = :type AND ts >= :from AND ts < :to ORDER BY ts") suspend fun eventTimes(type: Int, from: Long, to: Long): List<Long>
 
     // Coverage and offsets
     @Query("SELECT * FROM usage_coverage ORDER BY fromTs") suspend fun coverage(): List<UsageCoverageEntity>
@@ -146,7 +148,10 @@ interface WellbeingDao {
     // Derived: sessions and days (rebuildable from events at any time)
     @Query("DELETE FROM usage_sessions WHERE start >= :from AND start < :to") suspend fun deleteSessions(from: Long, to: Long)
     @Insert suspend fun insertSessions(s: List<UsageSessionEntity>)
-    @Query("SELECT * FROM usage_sessions WHERE `end` > :from AND start < :to ORDER BY start") suspend fun sessionsBetween(from: Long, to: Long): List<UsageSessionEntity>
+    /** Sessions touching [from, to). No session lasts two days, so older history is never read. */
+    @Query("SELECT * FROM usage_sessions WHERE `end` > :from AND start < :to AND start >= :from - 172800000 ORDER BY start") suspend fun sessionsBetween(from: Long, to: Long): List<UsageSessionEntity>
+    @Query("SELECT * FROM usage_sessions WHERE stretchStart = :stretchStart") suspend fun sessionsOfStretch(stretchStart: Long): List<UsageSessionEntity>
+    @Query("UPDATE usage_days SET driftMs = :driftMs, helpsMs = :helpsMs WHERE date = :date") suspend fun setDayKinds(date: Long, driftMs: Long, helpsMs: Long)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertDay(d: UsageDayEntity)
     @Query("DELETE FROM usage_app_days WHERE date = :date") suspend fun clearAppDays(date: Long)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAppDays(d: List<UsageAppDayEntity>)
