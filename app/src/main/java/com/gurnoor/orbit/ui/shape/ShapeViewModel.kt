@@ -13,6 +13,7 @@ import com.gurnoor.orbit.data.TaskEntity
 import com.gurnoor.orbit.data.effectiveSize
 import com.gurnoor.orbit.data.minutes
 import com.gurnoor.orbit.domain.ColorKind
+import com.gurnoor.orbit.domain.CalColour
 import com.gurnoor.orbit.domain.ColourPicker
 import com.gurnoor.orbit.domain.DayShifter
 import com.gurnoor.orbit.domain.EventSource
@@ -60,6 +61,7 @@ data class BlockItem(
     val slot: Int? = null,
     /** Kept only in Orbit (no calendar to write to). */
     val local: Boolean = false,
+    val colour: CalColour = CalColour.SAGE,
 ) {
     val isQuick: Boolean get() = key.startsWith("quick:")
     val done: Boolean get() = if (isQuick) quick.isNotEmpty() && quick.all { it.status == TaskStatus.DONE } else task?.status == TaskStatus.DONE
@@ -146,17 +148,20 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
         c.calendarService.day(date),
         c.calendarService.state,
         combine(c.db.shape().everyday(), c.db.shape().overrides(date), c.settings.settings) { e, o, s -> Triple(e, o, s) },
-    ) { planned, cands, view, state, ev -> Inputs(planned, cands, view, state, ev.first, ev.second, ev.third.breathingRoom) }
+    ) { planned, cands, view, state, ev -> Inputs(planned, cands, view, state, ev.first, ev.second, ev.third.breathingRoom, ev.third.colourMap) }
 
     private data class Inputs(
         val planned: List<TaskEntity>, val candidates: List<TaskEntity>, val view: DayView?, val state: CalendarState,
         val everyday: List<EverydayBlockEntity>, val overrides: List<EverydayOverrideEntity>, val breathing: Boolean,
+        val colours: Map<ColorKind, String>,
     )
 
     val ui: StateFlow<ShapeUi> = combine(inputs, optimistic, ticks) { i, opt, _ -> build(i, opt) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShapeUi(date = date, isToday = isToday))
 
     private fun quickRef() = "quick:$date"
+    /** The Quick ones share one block, so they share its colour. */
+    private fun quickColour(quick: List<TaskEntity>): String? = quick.firstNotNullOfOrNull { it.colorKey }
     private fun isQuickTask(t: TaskEntity) = t.slot == null && t.effectiveSize == TaskSize.QUICK
 
     private fun build(i: Inputs, opt: Map<String, Span?>): ShapeUi {
@@ -176,7 +181,7 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
             else ev?.let { Span(toMin(it.start.toInstant()), toMin(it.end.toInstant())) }
                 ?: if (t.scheduledStart != null && t.scheduledEnd != null) Span(toMin(t.scheduledStart), toMin(t.scheduledEnd)) else null
             val title = t.slot?.let { "$it · ${t.title}" } ?: t.title
-            if (span != null) blocks += BlockItem(ref, title, span, task = t, slot = t.slot, local = ev == null)
+            if (span != null) blocks += BlockItem(ref, title, span, task = t, slot = t.slot, local = ev == null, colour = ColourPicker.block(t.colorKey, i.colours))
             else if (t.status == TaskStatus.OPEN) tray += TrayItem(ref, t.title, t.minutes, t.effectiveSize, t.slot != null, task = t)
         }
         // The Quick ones: one block, their sum rounded up to 15 (done ones don't shrink it).
@@ -187,7 +192,7 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
             val ev = byRef[ref]
             val start = if (opt.containsKey(ref)) opt[ref]?.start
             else ev?.let { toMin(it.start.toInstant()) } ?: quick.firstNotNullOfOrNull { it.scheduledStart }?.let(::toMin)
-            if (start != null) blocks += BlockItem(ref, "", Span(start, start + len), quick = quick, local = ev == null)
+            if (start != null) blocks += BlockItem(ref, "", Span(start, start + len), quick = quick, local = ev == null, colour = ColourPicker.block(quickColour(quick), i.colours))
             else if (quick.any { it.status == TaskStatus.OPEN }) tray += TrayItem(ref, "", len, TaskSize.QUICK, false, quickCount = quick.size)
         }
         // Other open tasks, after the day's own.
@@ -251,7 +256,7 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
             var eventId: Long? = null
             if (canWrite) {
                 // Titled only "Quick ones": no task names leave Orbit.
-                val draft = EventDraft(c.appContext.getString(R.string.shape_quick_ones_event), start, end, colour = ColourPicker.colourFor(ColorKind.FOCUS, s.colourMap),
+                val draft = EventDraft(c.appContext.getString(R.string.shape_quick_ones_event), start, end, colour = ColourPicker.block(quickColour(quick), s.colourMap),
                     reminderMinutes = ReminderRule.minutes(false, false, EventSource.QUICK, s.fallbackReminderMinutes))
                 eventId = c.calendarService.add(draft, OrbitEventKind.BLOCK, EventSource.QUICK, ref)?.calendarEventId
             }
@@ -272,7 +277,7 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
             val big3 = t.slot != null && t.plannedFor == date
             val draft = EventDraft(
                 if (big3) "${t.slot} · ${t.title}" else t.title, start, end,
-                colour = ColourPicker.big3(s.colourMap),
+                colour = ColourPicker.block(t.colorKey, s.colourMap),
                 reminderMinutes = ReminderRule.minutes(false, false, if (big3) EventSource.BIG3 else EventSource.TASK, s.fallbackReminderMinutes),
             )
             val row = c.calendarService.add(draft, OrbitEventKind.BLOCK, if (big3) EventSource.BIG3 else EventSource.TASK, ref)
@@ -375,6 +380,16 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
         val before = currentSpan(ref)
         val span = Span(startMin, startMin + ShapeMath.clampLength(lengthMin))
         placeWithUndo(ref, span, before)
+    }
+
+    /** Colour for a placed block. Kept on the task, so it stays wherever the block goes; its calendar event follows. */
+    fun setColour(ref: String, colour: CalColour) = viewModelScope.launch {
+        writeLock.withLock {
+            if (ref.startsWith("quick:")) {
+                c.db.tasks().plannedForOnce(date).filter { isQuickTask(it) }.forEach { c.db.tasks().update(it.copy(colorKey = colour.key)) }
+            } else ref.removePrefix("task:").toLongOrNull()?.let { c.db.tasks().byId(it) }?.let { c.db.tasks().update(it.copy(colorKey = colour.key)) }
+        }
+        currentSpan(ref)?.let { want(ref, it) }
     }
 
     fun complete(task: TaskEntity) = viewModelScope.launch {

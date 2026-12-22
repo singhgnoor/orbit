@@ -75,10 +75,13 @@ import androidx.compose.ui.unit.dp
 import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.TaskEntity
 import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.domain.CalColour
 import com.gurnoor.orbit.domain.ShapeMath
 import com.gurnoor.orbit.domain.Span
 import com.gurnoor.orbit.domain.TaskStatus
+import com.gurnoor.orbit.ui.calendar.ColourSwatchRow
 import com.gurnoor.orbit.ui.calendar.calendarDot
+import com.gurnoor.orbit.ui.calendar.colourName
 import com.gurnoor.orbit.ui.components.ButtonStyle
 import com.gurnoor.orbit.ui.components.CalmLink
 import com.gurnoor.orbit.ui.components.Kicker
@@ -396,7 +399,7 @@ fun ShapeScreen(vm: ShapeViewModel, onDone: () -> Unit, onEveryday: () -> Unit) 
                         .clip(OrbitTheme.shapes.md).background(c.accentPowderWash)
                         .border(s.selectedBorder, c.textPowder, OrbitTheme.shapes.md),
                 ) {
-                    Box(Modifier.width(s.calendarBar).fillMaxSize().background(c.calendar.sage))
+                    Box(Modifier.width(s.calendarBar).fillMaxSize().background(c.calendar.forKey(ui.blocks.firstOrNull { it.key == d.key }?.colour?.key) ?: c.calendar.sage))
                     Row(Modifier.padding(start = sp.sm, end = sp.sm, top = sp.xs)) {
                         Column(Modifier.weight(1f)) {
                             Text(d.title.ifEmpty { stringResource(R.string.shape_quick_ones_event) }, style = OrbitTheme.type.label, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -421,7 +424,9 @@ fun ShapeScreen(vm: ShapeViewModel, onDone: () -> Unit, onEveryday: () -> Unit) 
     if (quickSheet) {
         val quick = ui.blocks.firstOrNull { it.isQuick }?.quick ?: ui.tray.firstOrNull { it.isQuick }?.let { emptyList() } ?: emptyList()
         QuickOnesSheet(quick, onToggle = { vm.complete(it) }, onDismiss = { quickSheet = false },
-            onTray = ui.blocks.firstOrNull { it.isQuick }?.let { b -> { vm.backToTray(b.key); quickSheet = false } })
+            onTray = ui.blocks.firstOrNull { it.isQuick }?.let { b -> { vm.backToTray(b.key); quickSheet = false } },
+            colour = ui.blocks.firstOrNull { it.isQuick }?.colour,
+            onColour = { col -> ui.blocks.firstOrNull { it.isQuick }?.let { vm.setColour(it.key, col) } })
     }
     exact?.let { b ->
         com.gurnoor.orbit.ui.calendar.BlockSheet(
@@ -541,7 +546,7 @@ private fun OrbitBlock(
                 .clickable(onClick = onTap)
                 .semantics(mergeDescendants = true) { contentDescription = desc; customActions = a11y },
         ) {
-            Box(Modifier.width(s.calendarBar).fillMaxSize().background(c.calendar.sage))
+            Box(Modifier.width(s.calendarBar).fillMaxSize().background(c.calendar.forKey(b.colour.key) ?: c.calendar.sage))
             val short = span.minutes < 30
             Column(Modifier.align(if (short) Alignment.CenterStart else Alignment.TopStart).padding(horizontal = sp.sm).then(if (short) Modifier else Modifier.padding(top = sp.xs))) {
                 Row {
@@ -624,7 +629,9 @@ private fun Tray(
                     com.gurnoor.orbit.ui.components.OrbitChip(stringResource(R.string.shape_act_exact), false, { onExact(selected) }, Modifier.weight(1f), large = true)
                     com.gurnoor.orbit.ui.components.OrbitChip(stringResource(R.string.shape_act_tray), false, { vm.backToTray(selected.key); onDeselect() }, Modifier.weight(1f), large = true)
                 }
-                Spacer(Modifier.height(sp.md))
+                Spacer(Modifier.height(sp.sm))
+                BlockColours(selected.colour) { vm.setColour(selected.key, it) }
+                Spacer(Modifier.height(sp.sm))
                 OrbitButton(stringResource(R.string.shape_done), onDone, Modifier.fillMaxWidth())
             }
             else -> {
@@ -740,7 +747,7 @@ private fun TrayChip(
 
 
 @Composable
-private fun QuickOnesSheet(quick: List<TaskEntity>, onToggle: (TaskEntity) -> Unit, onDismiss: () -> Unit, onTray: (() -> Unit)?) {
+private fun QuickOnesSheet(quick: List<TaskEntity>, onToggle: (TaskEntity) -> Unit, onDismiss: () -> Unit, onTray: (() -> Unit)?, colour: CalColour? = null, onColour: (CalColour) -> Unit = {}) {
     OrbitSheet(onDismiss = onDismiss) {
         Text(stringResource(R.string.quick_sheet_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
         Text(stringResource(R.string.quick_sheet_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
@@ -749,6 +756,11 @@ private fun QuickOnesSheet(quick: List<TaskEntity>, onToggle: (TaskEntity) -> Un
             quick.forEach { t ->
                 TaskRow(t.title, null, t.status == TaskStatus.DONE, { onToggle(t) }, size = com.gurnoor.orbit.domain.TaskSize.QUICK)
             }
+        }
+        // Only once the block is on the day.
+        if (colour != null) {
+            Spacer(Modifier.height(OrbitTheme.spacing.md))
+            BlockColours(colour, onColour)
         }
         if (onTray != null) CalmLink(stringResource(R.string.shape_act_tray), onTray, Modifier.fillMaxWidth())
     }
@@ -764,4 +776,11 @@ private fun Modifier.dashed(color: Color, width: Dp): Modifier {
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(s.shapeCorner.toPx()),
         )
     }
+}
+
+/** The block's colour, one tap. The same seven as everywhere else in Orbit (never red). */
+@Composable
+private fun BlockColours(selected: CalColour, onPick: (CalColour) -> Unit) {
+    val names = CalColour.entries.associateWith { colourName(it) }
+    ColourSwatchRow(selected, onPick, { names.getValue(it) })
 }

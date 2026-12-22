@@ -194,7 +194,7 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
         val draft = EventDraft(
             title = "${index + 1} · ${task.title}",
             start = iv.start.toInstant(), end = iv.end.toInstant(),
-            colour = ColourPicker.big3(s.colourMap),
+            colour = ColourPicker.block(task.colorKey, s.colourMap),
             reminderMinutes = ReminderRule.minutes(false, false, EventSource.BIG3, s.fallbackReminderMinutes),
         )
         val row = c.calendarService.add(draft, OrbitEventKind.BLOCK, EventSource.BIG3, "task:${task.id}") ?: return@withLock

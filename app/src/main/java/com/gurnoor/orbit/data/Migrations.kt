@@ -154,5 +154,10 @@ object Migrations {
         "CREATE INDEX IF NOT EXISTS `index_decision_notes_decisionId` ON `decision_notes` (`decisionId`)",
     )
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6)
+    /** 6 → 7: a block's own colour. One nullable task column, nothing else. */
+    val M6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `tasks` ADD COLUMN `colorKey` TEXT")
+    }
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7)
 }

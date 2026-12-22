@@ -71,6 +71,8 @@ data class TaskEntity(
     val letGoAt: Instant? = null,
     /** 3.1 · "Part of": the commitment this task belongs to, if any. */
     val commitmentId: Long? = null,
+    /** The colour picked for its block on Shape (a [com.gurnoor.orbit.domain.CalColour] key); null = the usual one. */
+    val colorKey: String? = null,
 )
 
 /** The size to show and award: the chosen one, or TaskSizer's guess for tasks from before 3.0. */

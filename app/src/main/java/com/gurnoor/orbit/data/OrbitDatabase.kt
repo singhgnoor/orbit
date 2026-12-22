@@ -16,7 +16,7 @@ import androidx.room.TypeConverters
         TaskReviewEntity::class, EverydayBlockEntity::class, EverydayOverrideEntity::class, TaskDurationEntity::class,
         CommitmentEntity::class, CommitmentChangeEntity::class, DecisionEntity::class, DecisionNoteEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

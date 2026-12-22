@@ -37,4 +37,14 @@ class MigrationSqlTest {
 
     @Test fun theV5SchemaIsTheOneThatShipped() =
         assertEquals("44d4a7c3ddc6d80d4952c727ef41bcac", db(5)["identityHash"]!!.jsonPrimitive.content)
+
+    @Test fun v7AddsOnlyTheBlockColour() {
+        val v6 = tables(6); val v7 = tables(7)
+        assertEquals(v6.keys, v7.keys)
+        assertEquals(listOf("tasks"), v6.keys.filter { v6[it] != v7[it] })
+        val added = v7.getValue("tasks")["fields"]!!.jsonArray.toSet() - v6.getValue("tasks")["fields"]!!.jsonArray.toSet()
+        assertEquals("colorKey", added.single().jsonObject["columnName"]!!.jsonPrimitive.content)
+        assertEquals("TEXT", added.single().jsonObject["affinity"]!!.jsonPrimitive.content)
+        assertEquals(false, added.single().jsonObject["notNull"]?.jsonPrimitive?.content?.toBoolean() ?: false)
+    }
 }

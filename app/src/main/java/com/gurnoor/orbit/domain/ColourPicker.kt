@@ -36,6 +36,9 @@ object ColourPicker {
     /** Big 3 blocks are always FOCUS. */
     fun big3(userMap: Map<ColorKind, String> = emptyMap()): CalColour = colourFor(ColorKind.FOCUS, userMap)
 
+    /** A block's colour: the one picked for it on Shape, else the usual block colour. */
+    fun block(picked: String?, userMap: Map<ColorKind, String> = emptyMap()): CalColour = CalColour.ofKey(picked) ?: big3(userMap)
+
     /**
      * The colour key to write, or null when the account has no matching event colour
      * (then the calendar's own colour shows).

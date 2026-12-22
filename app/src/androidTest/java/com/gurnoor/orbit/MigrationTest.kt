@@ -171,4 +171,15 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun v6ToV7KeepsTasksAndLeavesTheColourUnset() {
+        helper.createDatabase(name, 6).use { db ->
+            db.execSQL("INSERT INTO tasks (id, title, note, source, priority, status, createdAt, suggestNext) VALUES (1, 'Read chapter 4', 'p. 80', 'MANUAL', 2, 'OPEN', 1000, 0)")
+        }
+        helper.runMigrationsAndValidate(name, 7, true, *Migrations.ALL).use { db ->
+            db.query("SELECT title, note, colorKey FROM tasks").use { c ->
+                c.moveToFirst(); assertEquals(1, c.count); assertEquals("Read chapter 4", c.getString(0)); assertEquals("p. 80", c.getString(1)); assert(c.isNull(2))
+            }
+        }
+    }
 }
