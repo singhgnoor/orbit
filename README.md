@@ -70,6 +70,7 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | 📱 **Phone screen** | Changing an app's label takes a moment, not over a minute, however long your history is. Nothing is ever deleted. |
 | 🔋 **Quieter in the background** | The widget refreshes on a timer only when you have placed one, and large downloads are rarer. |
 | 📦 **Smaller** | A 7 MB download instead of 40 MB. |
+| 🎨 **Block colours** | Tap a block on Shape your day and pick one of seven calm colours. It stays with the task when you move it. *(3.2.1)* |
 
 Measured on a Galaxy M33 with invented data (300 notes, 107 thoughts, six months of phone history), against the unoptimised development build of 3.1. Nothing about how Orbit treats you has changed.
 
@@ -476,6 +477,7 @@ The animated splash plays only when the app is launched from the launcher (or vi
 | **v3.1** | ✅ | `versionCode 4` |
 | Speed and smoothness | ✅ | R8, baseline and startup profiles, lazy lists, linear-time phone history, sliding pages. Not yet tried on phones with 2–3 GB of memory or on Android 10–11 |
 | **v3.2** | ✅ | `versionCode 5` |
+| **v3.2.1** · Block colours on Shape | ✅ | `versionCode 6` |
 
 ---
 
