@@ -349,6 +349,8 @@ Reuse the existing usage-access explainer, with this added: "Orbit keeps this on
 
 ## 9. Part F · Commitments (3.1, not in this build)
 
+Built in 3.1. See docs/ORBIT_3_1_SPEC.md, which replaces this section where they differ.
+
 For projects, clubs, hackathons, courses and favours: things that take hours every week, not single tasks.
 
 - **Entry:** the side menu, "→ Commitment" in dump triage, and a chip when a dump contains words like *hackathon, join, apply, register, volunteer, lead, organise*.
@@ -367,6 +369,8 @@ For projects, clubs, hackathons, courses and favours: things that take hours eve
 ---
 
 ## 10. Part G · Decisions (3.1, not in this build)
+
+Built in 3.1. See docs/ORBIT_3_1_SPEC.md, which replaces this section where they differ.
 
 - **Fields:** the decision; options considered (optional); what I chose; why; what I expect to happen; confidence (50–95% in steps of 5); review date (default 30 days).
 - Only the first, the choice and the confidence are required. It can be started from a dump item.
