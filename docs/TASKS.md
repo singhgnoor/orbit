@@ -51,3 +51,9 @@
 - [x] Block sheet: any start and length for Big 3 blocks; move/resize/remove from the slot's time
 - [x] To-dos as a separate checklist on Plan + Today, ✓ Done in Dump, Undo everywhere
 - [x] Hold a candidate: Already done / Let it go
+
+## Orbit 3.1 · Commitments and decisions (docs/ORBIT_3_1_SPEC.md)
+- [x] W0 · Data and logic: migration 5→6, rules and tests
+- [x] W1 · Commitments: the gate, the screen, dump chip, Sleep on it, Part of, Week card
+- [x] W2 · Decisions: form, 24-hour lock, thoughts, evening review, calibration
+- [x] W3 · Bug pass, README, version 3.1

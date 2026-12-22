@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#why-its-built-this-way">Why</a> ·
-  <a href="#new-in-30">New in 3.0</a> ·
+  <a href="#new-in-31">New in 3.1</a> ·
   <a href="#a-day-with-orbit">A day with Orbit</a> ·
   <a href="#features">Features</a> ·
   <a href="#xp-and-levels">XP</a> ·
@@ -23,7 +23,7 @@
 
 ---
 
-Orbit is a personal Android app: one calm place for reminders, thoughts, plans and progress. It replaces Notion, Google Calendar and paper notes, works hand in hand with Google Calendar since 2.0, and since 3.0 helps you shape the day and see where your phone time goes. It's built for one phone and isn't for release.
+Orbit is a personal Android app: one calm place for reminders, thoughts, plans and progress. It replaces Notion, Google Calendar and paper notes, works hand in hand with Google Calendar since 2.0, since 3.0 helps you shape the day and see where your phone time goes, and since 3.1 gives you a calm minute before a new yes. It's built for one phone and isn't for release.
 
 > [!IMPORTANT]
 > **The one rule: Orbit never makes you feel unproductive.**
@@ -55,6 +55,26 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser`, `DayShape`, `PatternFinder` and the rest have no Android dependencies and about 260 unit tests. The rules that protect you are exactly the ones that must never regress. |
 | **Small and boring on purpose** | A manual `AppContainer` instead of Hilt, `AlarmManager.setWindow` instead of the exact-alarm permission, and everything on the device. It means fewer moving parts and no permissions the app doesn't need. |
 | **One calm visual language** | Warm paper only. One powder hero per screen, at most one orange element, and never red. The colour budget is enforced through `OrbitTheme`, so screens can't drift. |
+
+---
+
+## New in 3.1
+
+**A minute before a new yes, and an honest look back at your choices.**
+
+<p align="center"><img src="docs/readme/commitments.png" alt="Before you say yes, when the week is full, Commitments and the Week card" width="100%"></p>
+
+| | |
+|---|---|
+| 🪨 **Commitments** | The clubs, courses and roles that take hours every week, next to the free time your calendar really has. |
+| 🚪 **Before you say yes** | A one-minute pause for something new: what it takes, what you already carry, what would give way. *Yes*, *Let me sleep on it*, or *Not this time*. |
+| 🔗 **Part of** | Link a task to a commitment, and its time on Shape adds up. Every four weeks the Week view asks if it's still worth its hours. |
+| 🔀 **Decisions** | What you chose, why, and how sure you were. The words lock after 24 hours, so looking back is honest. |
+| 🪞 **How it went** | When the day comes, the evening shows your own words and asks. After ten, Orbit shows how sure you felt next to how it went. |
+
+<p align="center"><img src="docs/readme/decisions.png" alt="The decision form, the evening review, one decision, and how your choices turned out" width="100%"></p>
+
+Orbit **never blocks a yes**. It says plainly when something doesn't fit, and the choice stays yours. There are no notifications, no scores and no counts of what you turned down.
 
 ---
 
@@ -147,6 +167,7 @@ One small ritual holds the day together: **the evening**, in three steps of abou
 
 - **Type, or hold the mic and talk.** Tag it `#todo`, `#idea` or `#worry` if you like. There's no need to sort.
 - **Sort later:** send each thought **→ Tomorrow**, **→ Task** or **→ Note**. Anything left over shows up in your evening plan.
+- When a thought sounds like one, a quiet chip offers **→ Commitment** or **→ Decision**. *(new in 3.1)*
 - **Kept notes** have search, filters (Ideas / Projects / Journal) and pins, plus an editor that saves as you type.
 
 <br clear="right">
@@ -194,6 +215,7 @@ One small ritual holds the day together: **the evening**, in three steps of abou
 - **Already filled in** from what you ticked today: *"Two done. One moves on."*
 - **Not today** on anything left, with an optional *what got in the way?* (Day got full · Bigger than it looked · Something came up · Didn't feel like it). "Bigger than it looked" teaches Orbit that task's real length.
 - A task that keeps moving gets a gentle offer: **make it smaller**, **give it a time**, or **let it go**. Letting go keeps it in history.
+- At most one thing you slept on, and one decision to look back at. Both can wait. *(new in 3.1)*
 - **Mood** is one tap on an orb. The day seals itself when you go on.
 - **After 23:00** the Plan tab opens on **Short night** instead: one thing for tomorrow, placed for you, and stop.
 
@@ -306,6 +328,8 @@ Calendar events Orbit adds carry **one reminder of their own** (10 min before, 3
 
 <p align="center"><img src="docs/readme/xp.png" alt="XP awards table" width="70%"></p>
 
+Looking back at a decision gives **+10**, once, however it went. Making a commitment or a decision gives nothing.
+
 The level threshold is `25 · L · (L − 0.5)`, so Lv8 starts at 1,500 XP. XP is never negative: the only removal is un-completing a task, which deletes that task's own award.
 
 ---
@@ -356,6 +380,7 @@ app/src/main/java/com/gurnoor/orbit
 │                  DumpParser · FreeGapFinder · SlotSuggester · OverlapAdvisor
 │                  ColourPicker · ContestFeed · TimelineLayout · QuickCapture
 │                  DayShape · BlockLength · TaskSizer · PatternFinder · HelpingCheck
+│                  CommitmentLoad · ReviewQueue · Calibration · DumpChips
 ├── data/          Room entities + DAOs, repositories, settings, Notion,
 │                  Health Connect, auto-anchor sync, seed data,
 │                  CalendarRepository/Service (+ fake), DayPlanner, Timetable
@@ -374,6 +399,8 @@ app/src/main/java/com/gurnoor/orbit
     ├── evening/     the three-step evening and Short night
     ├── shape/       Shape your day and Everyday blocks
     ├── phone/       the Phone screen and its settings
+    ├── commitments/ the gate, Commitments and the Week card
+    ├── decisions/   the form, one decision, and how they turned out
     └── screens/     today · plan · winddown · reveal · dump · notes
                      log · rhythms · settings · onboarding · intro
 ```
@@ -406,7 +433,7 @@ The **dev** build has its own package and its own data, so it installs alongside
 
 The animated splash plays only when the app is launched from the launcher (or via `monkey`), not from Android Studio's Run button.
 
-**Tests:** about 260 JVM unit tests across the `domain/` rules (including a 39-row `DumpParser` table), plus Compose UI tests, calendar-provider tests and Room migration tests in `androidTest/`.
+**Tests:** about 300 JVM unit tests across the `domain/` rules (including a 39-row `DumpParser` table), plus Compose UI tests, calendar-provider tests and Room migration tests in `androidTest/`.
 
 ---
 
@@ -426,6 +453,8 @@ The animated splash plays only when the app is launched from the launcher (or vi
 | **v2.0** | ✅ | `versionCode 2` |
 | V0–V6 · Orbit 3 | ✅ | Clean public repo, local backup, usage logging + check-ins, task sizes, Shape your day, one evening flow, Phone screen + patterns. Notes in [`docs/ORBIT_3_SPEC.md`](docs/ORBIT_3_SPEC.md) |
 | **v3.0** | ✅ | `versionCode 3` |
+| W0–W3 · Commitments and decisions | ✅ | The gate, sleep on it, task linking, decisions with a 24-hour lock, evening reviews. Notes in [`docs/ORBIT_3_1_SPEC.md`](docs/ORBIT_3_1_SPEC.md) |
+| **v3.1** | ✅ | `versionCode 4` |
 
 ---
 
@@ -435,6 +464,7 @@ Everything stays on the device. Orbit makes only three network calls, all option
 
 - **Calendar:** Orbit reads and writes through Android's calendar provider, and Google's own sync uploads the events. There's no OAuth and no new network code. It writes **only** to your Orbit calendar, and **only** when you tap.
 - **Phone usage:** read through Android's usage stats with your permission, stored in a separate on-device database that's excluded from every backup, and never sent anywhere.
+- **Commitments and decisions:** kept in Orbit's own database. Never written to your calendar, Notion, the widget or a notification.
 - **Backup:** cloud backup is off. The local backup is encrypted with your passphrase (AES-GCM, key from PBKDF2) and written only to the folder you pick.
 - **Speech:** the system speech service may use the network when on-device recognition isn't available. No audio is ever stored.
 - **Lock screen:** quick capture can only add a thought there. Nothing in Orbit can be read while the phone is locked.
@@ -444,7 +474,7 @@ Everything stays on the device. Orbit makes only three network calls, all option
 - [`docs/ORBIT_SPEC.md`](docs/ORBIT_SPEC.md): the product and design spec, and the source of truth.
 - [`docs/DAILY_LOG_SPEC.md`](docs/DAILY_LOG_SPEC.md): the Daily log addendum (L1–L4, sleep score, auto anchors).
 - [`docs/CALENDAR_SPEC.md`](docs/CALENDAR_SPEC.md): the Calendar addendum (C1–C6) · [`docs/CALENDAR_REPORT.md`](docs/CALENDAR_REPORT.md): its milestone report.
-- [`docs/ORBIT_3_SPEC.md`](docs/ORBIT_3_SPEC.md): the Orbit 3 spec (evening flow, Shape, sizes, Phone, backup).
+- [`docs/ORBIT_3_SPEC.md`](docs/ORBIT_3_SPEC.md): the Orbit 3 spec (evening flow, Shape, sizes, Phone, backup) · [`docs/ORBIT_3_1_SPEC.md`](docs/ORBIT_3_1_SPEC.md): commitments and decisions.
 - [`docs/QUICK_CAPTURE_SPEC.md`](docs/QUICK_CAPTURE_SPEC.md): the Quick capture addendum (Q1–Q6) · [`docs/notes/quick-capture-report.md`](docs/notes/quick-capture-report.md): its report.
 - [`docs/notes/`](docs/notes): design notes · [`docs/TASKS.md`](docs/TASKS.md): milestone checklist.
 - [`brand/`](brand): the mark, launcher icon layers and animated splash.
