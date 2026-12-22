@@ -64,6 +64,9 @@ class AppContainer(context: Context) {
     val drops by lazy { DropRepository(db, clock, xp) }
     val tasks by lazy { TaskRepository(db, clock, xp, drops) }
     val dump by lazy { DumpRepository(db, clock) }
+    /** 3.1: what the week holds, and how choices turned out. On this phone only. */
+    val commitments by lazy { CommitmentRepository(db, clock, settings, calendarService) }
+    val decisions by lazy { DecisionRepository(db, clock, xp, settings) }
     val notes by lazy { NoteRepository(db, clock) }
     val habits by lazy { HabitRepository(db, clock, xp) }
     val treats by lazy { TreatRepository(db, clock) }

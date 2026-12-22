@@ -300,7 +300,8 @@ class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock)
                         updatedAt = now,
                     ),
                 )
-                Triage.NONE, Triage.CALENDAR -> Unit
+                // Commitments and decisions are saved by their own screens, which mark the thought.
+                Triage.NONE, Triage.CALENDAR, Triage.COMMITMENT, Triage.DECISION -> Unit
             }
             db.dump().update(item.copy(triagedTo = to))
         }

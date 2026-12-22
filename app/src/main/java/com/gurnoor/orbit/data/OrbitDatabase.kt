@@ -14,8 +14,9 @@ import androidx.room.TypeConverters
         MoodEntryEntity::class, SleepEntryEntity::class,
         OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class,
         TaskReviewEntity::class, EverydayBlockEntity::class, EverydayOverrideEntity::class, TaskDurationEntity::class,
+        CommitmentEntity::class, CommitmentChangeEntity::class, DecisionEntity::class, DecisionNoteEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -32,6 +33,9 @@ abstract class OrbitDatabase : RoomDatabase() {
     abstract fun calendar(): CalendarDao
     /** Orbit 3: everyday blocks, their day overrides, Look back rows and learned durations. */
     abstract fun shape(): ShapeDao
+    /** Orbit 3.1. */
+    abstract fun commitments(): CommitmentDao
+    abstract fun decisions(): DecisionDao
 
     companion object {
         fun build(context: Context): OrbitDatabase =

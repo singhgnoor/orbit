@@ -109,6 +109,11 @@ data class Settings(
     val debugCheckInSeconds: Int? = null,
     /** Epoch day Orbit 3.0 first ran (for §7.2 "Is Orbit helping?"). */
     val v3Since: Long? = null,
+    // Orbit 3.1 (docs/notes/r-commitments-and-decisions.md): one of each per evening.
+    /** The last evening a "sleep on it" row was answered or put off. */
+    val sleepOnItHandled: LocalDate? = null,
+    /** The last evening a decision review was answered or put off ("Not tonight"). */
+    val decisionReviewHandled: LocalDate? = null,
 ) {
     companion object {
         val DEFAULT_REASONS = listOf("Deep work", "People", "Good sleep", "Workout", "Exams", "Tired", "Health", "Weather")
@@ -202,6 +207,8 @@ class SettingsStore(private val context: Context) {
         val timingExplained = booleanPreferencesKey("check_in_timing_explained")
         val debugCheckInSeconds = intPreferencesKey("debug_check_in_seconds")
         val v3Since = longPreferencesKey("v3_since")
+        val sleepOnIt = longPreferencesKey("sleep_on_it_handled")
+        val decisionReview = longPreferencesKey("decision_review_handled")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
@@ -259,6 +266,8 @@ class SettingsStore(private val context: Context) {
             checkInTimingExplained = p[K.timingExplained] ?: false,
             debugCheckInSeconds = p[K.debugCheckInSeconds],
             v3Since = p[K.v3Since],
+            sleepOnItHandled = p[K.sleepOnIt]?.let(LocalDate::ofEpochDay),
+            decisionReviewHandled = p[K.decisionReview]?.let(LocalDate::ofEpochDay),
         )
     }
 
@@ -364,6 +373,8 @@ class SettingsStore(private val context: Context) {
             val dcs = s.debugCheckInSeconds
             if (dcs == null) p.remove(K.debugCheckInSeconds) else p[K.debugCheckInSeconds] = dcs
             s.v3Since?.let { p[K.v3Since] = it }
+            s.sleepOnItHandled?.let { p[K.sleepOnIt] = it.toEpochDay() }
+            s.decisionReviewHandled?.let { p[K.decisionReview] = it.toEpochDay() }
         }
     }
 

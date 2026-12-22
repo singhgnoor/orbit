@@ -134,6 +134,7 @@ object SeedData {
         }
         c.settings.update { it.copy(name = it.name.ifBlank { "Singh" }, onboardingDone = true, freshStartDismissed = null) }
         CalendarSeed.seed(c)
+        ChoicesSeed.seed(c)
     }
 
     suspend fun clear(c: AppContainer) {
@@ -144,6 +145,8 @@ object SeedData {
             db.plans().clear(); db.xp().clear(); db.treats().clearRedemptions(); db.treats().clearTreats()
             db.treats().clearIntentions(); db.drops().clear()
             db.log().clearMoods(); db.log().clearSleep()
+            db.commitments().clearSampleChanges(); db.commitments().clearSample()
+            db.decisions().clearSampleNotes(); db.decisions().clearSample()
         }
         CalendarSeed.clear(c)
         c.settings.clearNudgeLog()

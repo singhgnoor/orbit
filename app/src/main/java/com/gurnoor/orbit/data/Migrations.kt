@@ -131,5 +131,28 @@ object Migrations {
         "CREATE INDEX IF NOT EXISTS `index_task_durations_kind` ON `task_durations` (`kind`)",
     )
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5)
+    /**
+     * 5 → 6, Orbit 3.1 (ORBIT_3_1_SPEC §5). Purely additive: one nullable task column and four new
+     * tables. Every v5 row survives unchanged.
+     */
+    val M5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `commitmentId` INTEGER")
+            CREATE_6.forEach(db::execSQL)
+        }
+    }
+
+    /** Copied from schemas/…/6.json so the tables match Room exactly (MigrationSqlTest checks it). */
+    internal val CREATE_6 = listOf(
+        "CREATE TABLE IF NOT EXISTS `commitments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `hoursPerWeek` REAL NOT NULL, `startDate` INTEGER NOT NULL, `endDate` INTEGER, `status` TEXT NOT NULL, `gaveWay` TEXT, `createdAt` INTEGER NOT NULL, `statusChangedAt` INTEGER NOT NULL, `lastReviewedAt` INTEGER, `decisionId` INTEGER)",
+        "CREATE INDEX IF NOT EXISTS `index_commitments_status` ON `commitments` (`status`)",
+        "CREATE TABLE IF NOT EXISTS `commitment_changes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `commitmentId` INTEGER NOT NULL, `at` INTEGER NOT NULL, `field` TEXT NOT NULL, `from` TEXT, `to` TEXT)",
+        "CREATE INDEX IF NOT EXISTS `index_commitment_changes_commitmentId` ON `commitment_changes` (`commitmentId`)",
+        "CREATE TABLE IF NOT EXISTS `decisions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `question` TEXT NOT NULL, `options` TEXT, `choice` TEXT NOT NULL, `why` TEXT, `expectation` TEXT, `confidence` INTEGER NOT NULL, `reviewOn` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `lockedAt` INTEGER, `outcome` TEXT, `reviewedAt` INTEGER, `commitmentId` INTEGER)",
+        "CREATE INDEX IF NOT EXISTS `index_decisions_reviewOn` ON `decisions` (`reviewOn`)",
+        "CREATE TABLE IF NOT EXISTS `decision_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `decisionId` INTEGER NOT NULL, `at` INTEGER NOT NULL, `text` TEXT NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS `index_decision_notes_decisionId` ON `decision_notes` (`decisionId`)",
+    )
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6)
 }

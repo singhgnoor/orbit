@@ -308,7 +308,7 @@ class BackupManager(private val c: AppContainer) {
 
     private fun hasLocalData(): Boolean = runCatching {
         val db = c.db.openHelper.readableDatabase
-        listOf("tasks", "dump_items", "xp_events", "mood_entries", "habit_checks", "notes").any { t ->
+        listOf("tasks", "dump_items", "xp_events", "mood_entries", "habit_checks", "notes", "commitments", "decisions").any { t ->
             db.query("SELECT EXISTS(SELECT 1 FROM $t)").use { it.moveToFirst() && it.getInt(0) == 1 }
         }
     }.getOrDefault(false)

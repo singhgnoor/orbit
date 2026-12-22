@@ -18,6 +18,8 @@ object XpRules {
     const val PLAN_SET = 50
     const val HABIT_CHECK_IN = 15
     const val REFLECTION = 10
+    /** Looking back at a decision (3.1). Making one, or saying yes to something, gives nothing. */
+    const val DECISION_REVIEW = 10
 
     fun taskAward(size: TaskSize): Int = when (size) {
         TaskSize.QUICK -> QUICK_TASK
@@ -30,6 +32,7 @@ object XpRules {
     fun planKey(planDate: LocalDate) = "plan:$planDate"
     fun habitKey(habitId: Long, date: LocalDate) = "habit:$habitId:$date"
     fun reflectionKey(date: LocalDate) = "reflection:$date"
+    fun decisionKey(id: Long) = "decision:$id"
     fun dropKey(date: LocalDate) = "drop:$date"
 
     /** Threshold for level L: 25·L·(L−0.5). Lv8 = 1,500; 1,240 XP sits in Lv7. Level 1 starts at 0. */

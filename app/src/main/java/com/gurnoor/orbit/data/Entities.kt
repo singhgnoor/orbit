@@ -6,6 +6,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import com.gurnoor.orbit.domain.CheckSource
+import com.gurnoor.orbit.domain.CommitmentStatus
+import com.gurnoor.orbit.domain.DecisionOutcome
 import com.gurnoor.orbit.domain.DropKind
 import com.gurnoor.orbit.domain.EventSource
 import com.gurnoor.orbit.domain.OrbitEventKind
@@ -67,6 +69,8 @@ data class TaskEntity(
     @ColumnInfo(defaultValue = "0") val bigThreeNoteDismissed: Boolean = false,
     /** Set with status LET_GO: off the list, kept in history. */
     val letGoAt: Instant? = null,
+    /** 3.1 · "Part of": the commitment this task belongs to, if any. */
+    val commitmentId: Long? = null,
 )
 
 /** The size to show and award: the chosen one, or TaskSizer's guess for tasks from before 3.0. */
@@ -329,6 +333,64 @@ data class CourseSlotEntity(
     val dayOfWeek: Int,
     val start: LocalTime,
     val durationMin: Int,
+)
+
+// ---------- Orbit 3.1 (ORBIT_3_1_SPEC §3–§5). Never deleted, never synced. ----------
+
+@Entity(tableName = "commitments", indices = [Index("status")])
+data class CommitmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val hoursPerWeek: Float,
+    val startDate: LocalDate,
+    /** Null = open-ended. */
+    val endDate: LocalDate? = null,
+    val status: CommitmentStatus,
+    /** "What would give way?", as chosen at the gate (GaveWay). */
+    val gaveWay: String? = null,
+    val createdAt: Instant,
+    val statusChangedAt: Instant,
+    val lastReviewedAt: Instant? = null,
+    val decisionId: Long? = null,
+)
+
+/** Every change of status, hours, end date or title, so history is honest. */
+@Entity(tableName = "commitment_changes", indices = [Index("commitmentId")])
+data class CommitmentChangeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val commitmentId: Long,
+    val at: Instant,
+    val field: String,
+    val from: String? = null,
+    val to: String? = null,
+)
+
+@Entity(tableName = "decisions", indices = [Index("reviewOn")])
+data class DecisionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val question: String,
+    val options: String? = null,
+    val choice: String,
+    val why: String? = null,
+    val expectation: String? = null,
+    /** 50–95 in fives. */
+    val confidence: Int,
+    val reviewOn: LocalDate,
+    val createdAt: Instant,
+    /** From here on the original words can't change (DecisionLock). */
+    val lockedAt: Instant? = null,
+    val outcome: DecisionOutcome? = null,
+    val reviewedAt: Instant? = null,
+    val commitmentId: Long? = null,
+)
+
+/** "Add a thought" and "What did you learn?": only ever appended. */
+@Entity(tableName = "decision_notes", indices = [Index("decisionId")])
+data class DecisionNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val decisionId: Long,
+    val at: Instant,
+    val text: String,
 )
 
 /** Room stores dates as epoch-day and local date-times as seconds (local, no zone). */

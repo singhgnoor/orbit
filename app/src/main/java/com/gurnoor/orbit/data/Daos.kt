@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import com.gurnoor.orbit.domain.DecisionOutcome
 import com.gurnoor.orbit.domain.EventSource
 import java.time.Instant
 import java.time.LocalDate
@@ -264,4 +265,61 @@ interface ShapeDao {
 
     @Query("SELECT * FROM task_durations") suspend fun durations(): List<TaskDurationEntity>
     @Upsert suspend fun upsertDuration(d: TaskDurationEntity)
+}
+
+/** Orbit 3.1 (ORBIT_3_1_SPEC §3). No delete: finished and declined ones stay in history. */
+@Dao
+interface CommitmentDao {
+    @Query("SELECT * FROM commitments ORDER BY createdAt, id") fun all(): Flow<List<CommitmentEntity>>
+    @Query("SELECT * FROM commitments ORDER BY createdAt, id") suspend fun allOnce(): List<CommitmentEntity>
+    @Query("SELECT * FROM commitments WHERE status = 'ACTIVE' ORDER BY createdAt, id") fun active(): Flow<List<CommitmentEntity>>
+    @Query("SELECT * FROM commitments WHERE id = :id") suspend fun byId(id: Long): CommitmentEntity?
+    @Insert suspend fun insert(c: CommitmentEntity): Long
+    @Update suspend fun update(c: CommitmentEntity)
+    @Insert suspend fun insertChange(c: CommitmentChangeEntity)
+    @Query("SELECT * FROM commitment_changes WHERE commitmentId = :id ORDER BY at, id") suspend fun changes(id: Long): List<CommitmentChangeEntity>
+
+    /** Blocks on Shape that belong to a commitment. Unplaced and let-go tasks don't count. */
+    @Query("SELECT * FROM tasks WHERE commitmentId IS NOT NULL AND status != 'LET_GO' AND scheduledStart IS NOT NULL AND scheduledEnd > :from AND scheduledStart < :to")
+    suspend fun placedTasks(from: Instant, to: Instant): List<TaskEntity>
+    @Query("UPDATE tasks SET commitmentId = :commitmentId WHERE id = :taskId") suspend fun linkTask(taskId: Long, commitmentId: Long?)
+
+    /** Orbit dev's sample data only (SeedData). */
+    @Query("DELETE FROM commitments") suspend fun clearSample()
+    @Query("DELETE FROM commitment_changes") suspend fun clearSampleChanges()
+}
+
+/** Orbit 3.1 (ORBIT_3_1_SPEC §4). The lock is enforced here too, not only on screen. */
+@Dao
+interface DecisionDao {
+    @Query("SELECT * FROM decisions ORDER BY createdAt DESC, id DESC") fun all(): Flow<List<DecisionEntity>>
+    @Query("SELECT * FROM decisions WHERE reviewedAt IS NULL") fun waiting(): Flow<List<DecisionEntity>>
+    @Query("SELECT * FROM decisions WHERE id = :id") suspend fun byId(id: Long): DecisionEntity?
+    @Query("SELECT * FROM decisions WHERE id = :id") fun decision(id: Long): Flow<DecisionEntity?>
+    @Insert suspend fun insert(d: DecisionEntity): Long
+
+    /** Changes the original words, only while they're still open. Returns 0 once they're locked. */
+    @Query(
+        "UPDATE decisions SET question = :question, options = :options, choice = :choice, why = :why, expectation = :expectation, " +
+            "confidence = :confidence, reviewOn = :reviewOn WHERE id = :id AND lockedAt IS NULL AND createdAt > :openSince",
+    )
+    suspend fun editOpen(
+        id: Long, question: String, options: String?, choice: String, why: String?, expectation: String?,
+        confidence: Int, reviewOn: LocalDate, openSince: Instant,
+    ): Int
+
+    /** Stamps the exact deadline on everything past it. */
+    @Query("UPDATE decisions SET lockedAt = createdAt + :windowMs WHERE lockedAt IS NULL AND createdAt <= :openSince")
+    suspend fun lockPast(openSince: Instant, windowMs: Long)
+
+    /** Once per decision. Reviewing also locks it, so the words can't follow the outcome. */
+    @Query("UPDATE decisions SET outcome = :outcome, reviewedAt = :at, lockedAt = COALESCE(lockedAt, :at) WHERE id = :id AND reviewedAt IS NULL")
+    suspend fun review(id: Long, outcome: DecisionOutcome, at: Instant): Int
+
+    @Insert suspend fun addNote(n: DecisionNoteEntity): Long
+    @Query("SELECT * FROM decision_notes WHERE decisionId = :id ORDER BY at, id") fun notes(id: Long): Flow<List<DecisionNoteEntity>>
+
+    /** Orbit dev's sample data only (SeedData). */
+    @Query("DELETE FROM decisions") suspend fun clearSample()
+    @Query("DELETE FROM decision_notes") suspend fun clearSampleNotes()
 }

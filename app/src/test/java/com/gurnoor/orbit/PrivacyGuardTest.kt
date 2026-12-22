@@ -53,4 +53,18 @@ class PrivacyGuardTest {
         }
         assertTrue("logging near usage data: ${offenders.map { it.name }}", offenders.isEmpty())
     }
+
+    /** ORBIT_3_1_SPEC §2: commitments and decisions never reach the network, a calendar, a notification, the widget or logs. */
+    @Test fun commitmentsAndDecisionsStayInOrbit() {
+        val words = Regex("commitment|Decision(Entity|Dao|Repository|Draft|Outcome|Lock)|\\.decisions\\b|decision_notes", RegexOption.IGNORE_CASE)
+        val outward = sources.filter { f ->
+            val path = f.path.replace('\\', '/')
+            f.name in setOf("Notion.kt", "ContestRepository.kt", "AutoAnchorSync.kt", "CalendarProvider.kt", "CalendarService.kt", "CalendarRepository.kt", "DumpCalendar.kt", "TimetableRepository.kt") ||
+                "/notify/" in path || "/widget/" in path || "/capture/" in path || "/wellbeing/" in path ||
+                f.readText().let { t -> networkMarkers.any { it in t } || "android.util.Log" in t }
+        }
+        assertTrue(outward.size >= 12)
+        val offenders = outward.filter { words.containsMatchIn(it.readText()) }
+        assertTrue("these must not know about commitments or decisions: ${offenders.map { it.name }}", offenders.isEmpty())
+    }
 }

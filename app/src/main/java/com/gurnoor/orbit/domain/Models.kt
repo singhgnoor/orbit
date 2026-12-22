@@ -16,8 +16,11 @@ enum class TaskSize(val defaultMinutes: Int) { QUICK(5), MEDIUM(30), DEEP(90) }
 
 enum class DumpTag { TODO, IDEA, WORRY, NONE }
 
-/** CALENDAR = it went on the calendar: off Plan candidates, still shown in the dump inbox with its meta. */
-enum class Triage { NONE, TOMORROW, TASK, NOTE, CALENDAR }
+/**
+ * CALENDAR = it went on the calendar: off Plan candidates, still shown in the dump inbox with its meta.
+ * COMMITMENT, DECISION (3.1) = the gate or the decision form was saved from it.
+ */
+enum class Triage { NONE, TOMORROW, TASK, NOTE, CALENDAR, COMMITMENT, DECISION }
 
 /** Where a dump item came from (QUICK_CAPTURE_SPEC §4). */
 enum class CaptureVia { APP, WIDGET, TILE, SHORTCUT }

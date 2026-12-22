@@ -138,4 +138,37 @@ class MigrationTest {
             }
         }
     }
+
+    /** ORBIT_3_1_SPEC §5: every v5 row survives 5 → 6, column by column, in every table. */
+    @Test fun v5ToV6KeepsEveryRowAndColumn() {
+        val d = LocalDate.of(2026, 12, 20).toEpochDay()
+        fun dump(db: androidx.sqlite.db.SupportSQLiteDatabase, columns: Map<String, List<String>>? = null): Map<String, Pair<List<String>, List<List<String?>>>> {
+            val names = db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('android_metadata', 'room_master_table') ORDER BY name").use { c ->
+                buildList { while (c.moveToNext()) add(c.getString(0)) }
+            }.filter { columns == null || it in columns }
+            return names.associateWith { t ->
+                val cols = columns?.get(t) ?: db.query("SELECT * FROM `$t` LIMIT 0").use { it.columnNames.toList() }
+                cols to db.query("SELECT ${cols.joinToString { "`$it`" }} FROM `$t` ORDER BY rowid").use { c ->
+                    buildList { while (c.moveToNext()) add(cols.indices.map { i -> c.getString(i) }) }
+                }
+            }
+        }
+        val before = helper.createDatabase(name, 5).use { db ->
+            // One row in every v5 table, filled from the schema itself, so a new column can't be forgotten.
+            val tables = dump(db)
+            for (t in tables.keys) {
+                val cols = db.query("PRAGMA table_info(`$t`)").use { c -> buildList { while (c.moveToNext()) add(c.getString(1) to c.getString(2)) } }
+                db.execSQL("INSERT INTO `$t` (${cols.joinToString { "`${it.first}`" }}) VALUES (${cols.joinToString { (n, type) -> if (type == "TEXT") "'$n é'" else "$d" }})")
+            }
+            dump(db)
+        }
+        assert(before.size >= 23 && before.values.all { it.second.size == 1 })
+        helper.runMigrationsAndValidate(name, 6, true, *Migrations.ALL).use { db ->
+            assertEquals(before, dump(db, before.mapValues { it.value.first }))
+            db.query("SELECT commitmentId FROM tasks").use { c -> c.moveToFirst(); assert(c.isNull(0)) }
+            for (t in listOf("commitments", "commitment_changes", "decisions", "decision_notes")) {
+                db.query("SELECT COUNT(*) FROM `$t`").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+            }
+        }
+    }
 }
