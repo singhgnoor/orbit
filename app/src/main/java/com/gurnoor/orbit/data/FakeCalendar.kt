@@ -69,8 +69,8 @@ class FakeCalendar(context: Context) : CalendarBackend {
 
     private fun weekly(e: Event, f: Long, t: Long): List<Pair<Long, Long>> {
         val week = 7L * 86_400_000
-        val until = Regex("UNTIL=(\\d{8})").find(e.rrule.orEmpty())?.groupValues?.get(1)?.let {
-            java.time.LocalDate.parse(it, java.time.format.DateTimeFormatter.BASIC_ISO_DATE).plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        val until = Regex("UNTIL=(\\d{8}T\\d{6})Z").find(e.rrule.orEmpty())?.groupValues?.get(1)?.let {
+            java.time.LocalDateTime.parse(it, java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")).toInstant(java.time.ZoneOffset.UTC).toEpochMilli() + 1
         } ?: Long.MAX_VALUE
         val len = e.end - e.begin
         val out = ArrayList<Pair<Long, Long>>()
@@ -84,7 +84,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
 
     override fun insert(calendar: CalendarSource, draft: EventDraft): Long? {
         val s = state.value
-        val e = Event(s.nextId, calendar.id, draft.title, draft.start.toEpochMilli(), draft.end.toEpochMilli(), draft.allDay, draft.colour?.key, draft.rrule)
+        val e = Event(s.nextId, calendar.id, draft.title, draft.start.toEpochMilli(), draft.end.toEpochMilli(), draft.allDay, draft.colour?.key, draft.rrule, draft.location?.ifBlank { null })
         save(s.copy(nextId = s.nextId + 1, events = s.events + e))
         return e.id
     }
@@ -93,7 +93,8 @@ class FakeCalendar(context: Context) : CalendarBackend {
         val s = state.value
         if (s.events.none { it.id == eventId }) return false
         save(s.copy(events = s.events.map {
-            if (it.id == eventId) it.copy(title = draft.title, begin = draft.start.toEpochMilli(), end = draft.end.toEpochMilli(), allDay = draft.allDay, colorKey = draft.colour?.key, rrule = draft.rrule) else it
+            if (it.id == eventId) it.copy(title = draft.title, begin = draft.start.toEpochMilli(), end = draft.end.toEpochMilli(), allDay = draft.allDay, colorKey = draft.colour?.key, rrule = draft.rrule,
+                location = if (draft.location == null) it.location else draft.location.ifBlank { null }) else it
         }))
         return true
     }

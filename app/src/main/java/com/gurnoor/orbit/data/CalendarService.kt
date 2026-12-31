@@ -75,7 +75,7 @@ interface DayReader {
 /** Writes only to the Orbit calendar, only from a tap (CALENDAR_SPEC 5.6). */
 interface CalendarWriter {
     /** Inserts, or updates in place when [sourceRef] already has an event. Null = nothing written. */
-    suspend fun add(draft: EventDraft, kind: OrbitEventKind, source: EventSource, sourceRef: String?): OrbitEventEntity?
+    suspend fun add(draft: EventDraft, kind: OrbitEventKind, source: EventSource, sourceRef: String?, signature: String? = null): OrbitEventEntity?
     /** False when the event is gone in Google; the ledger row is then dropped quietly. */
     suspend fun update(ledgerId: Long, draft: EventDraft): Boolean
     /** Undo: deletes the event and its ledger row. */
@@ -229,7 +229,10 @@ class CalendarService(
         val ledger = db.calendar().eventsOnce().associateBy { it.calendarEventId }
         val timed = ArrayList<DayEvent>()
         val allDay = ArrayList<DayEvent>()
+        val leaving = settings.current().pendingRemovals
         for (e in rows) {
+            // Removed by the user, still being worked through: gone from here at once.
+            if (ledger[e.eventId]?.let { it.id in leaving } == true) continue
             if (e.allDay) {
                 // UTC dates; keep the row only if it covers this logical date (note i).
                 val (s, en) = e.allDayDates
@@ -246,16 +249,16 @@ class CalendarService(
 
     // ---------- writing ----------
 
-    override suspend fun add(draft: EventDraft, kind: OrbitEventKind, source: EventSource, sourceRef: String?): OrbitEventEntity? =
+    override suspend fun add(draft: EventDraft, kind: OrbitEventKind, source: EventSource, sourceRef: String?, signature: String?): OrbitEventEntity? =
         withContext(Dispatchers.IO) {
             writeLock.withLock {
                 val cal = orbitCalendar() ?: return@withLock null
                 val b = backend()
                 val dao = db.calendar()
-                val existing = sourceRef?.let { dao.eventByRef(it) }
+                val existing = sourceRef?.let { dao.eventByRef(it) }?.takeIf { it.id !in settings.current().pendingRemovals }
                 if (existing != null) {
                     if (b.update(cal, existing.calendarEventId, draft)) {
-                        val row = existing.copy(title = draft.title, start = draft.start, end = draft.end, allDay = draft.allDay, kind = kind, colorKey = draft.colour?.key)
+                        val row = existing.copy(title = draft.title, start = draft.start, end = draft.end, allDay = draft.allDay, kind = kind, colorKey = draft.colour?.key, signature = signature)
                         dao.updateEvent(row)
                         pokes.tryEmit(Unit)
                         return@withLock row
@@ -266,7 +269,7 @@ class CalendarService(
                 val row = OrbitEventEntity(
                     calendarEventId = id, calendarId = cal.id, title = draft.title, start = draft.start, end = draft.end,
                     allDay = draft.allDay, kind = kind, colorKey = draft.colour?.key, source = source, sourceRef = sourceRef,
-                    createdAt = Instant.now(),
+                    createdAt = Instant.now(), signature = signature,
                 )
                 val saved = row.copy(id = dao.insertEvent(row))
                 pokes.tryEmit(Unit)
@@ -317,6 +320,8 @@ class CalendarService(
     suspend fun removeGradually(ledgerIds: Collection<Long>) {
         if (ledgerIds.isEmpty()) return
         settings.update { it.copy(pendingRemovals = it.pendingRemovals + ledgerIds) }
+        // Adding the same thing again must make a new event, not adopt one that's about to go.
+        db.calendar().clearRefs(ledgerIds)
         resumeRemovals()
     }
 

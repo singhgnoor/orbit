@@ -157,50 +157,20 @@
     <string name="cal_div4">Div. 4</string>
     <string name="cal_edu">Educational</string>
     <string name="cal_settings_timetable">TIMETABLE</string>
-    <string name="cal_settings_setup_week">Set up my week</string>
-    <string name="cal_settings_setup_caption">For next semester · classes repeat weekly</string>
-    <string name="cal_settings_timetable_row">%1$s · %2$d classes</string>
-    <string name="cal_settings_timetable_edit">Edit</string>
-    <string name="cal_settings_remove_all">Remove all</string>
-    <string name="cal_remove_all_title">Remove the whole timetable?</string>
+    <string name="cal_settings_setup_week">Add your classes</string>
+    <string name="cal_settings_setup_caption">Add a subject once; it repeats every week</string>
+    <string name="cal_settings_timetable_row">%1$s · %2$d a week</string>
+    <string name="cal_remove_all_title">Remove every class?</string>
     <string name="cal_remove_all_body">Its %1$d weekly classes leave your Orbit calendar. Nothing else changes.</string>
     <string name="cal_remove_all_yes">Remove all</string>
     <string name="cal_remove_all_keep">Keep it</string>
-    <string name="cal_snack_removed">Timetable removed</string>
-    <string name="cal_settings_removing">Removing %1$d classes — you can leave this screen.</string>
+    <string name="cal_snack_removed">Classes removed</string>
+    <string name="cal_settings_removing">Still leaving your calendar: %1$d. You can close this screen.</string>
     <string name="cal_pick_calendar_title">Where should Orbit write?</string>
     <string name="cal_pick_calendar_body">Only Google calendars you can edit are listed. Orbit never writes anywhere else.</string>
     <string name="cal_pick_calendar_none">No editable Google calendar here yet.</string>
     <string name="cal_colour_sheet_title">Colour for %1$s</string>
 
-    <!-- C6 · Set up my week -->
-    <string name="cal_week_kicker">TIMETABLE · NEXT SEMESTER</string>
-    <string name="cal_week_title">Set up my week</string>
-    <string name="cal_week_starts">STARTS</string>
-    <string name="cal_week_ends">ENDS</string>
-    <string name="cal_week_hero_kicker">YOUR WEEK</string>
-    <string name="cal_week_hero_title">%1$d classes · about %2$s</string>
-    <string name="cal_week_hero_body">Everything else in the week stays yours.</string>
-    <string name="cal_week_courses">COURSES · %1$d</string>
-    <string name="cal_week_add_course">Add course</string>
-    <string name="cal_week_add_slot">+ slot</string>
-    <string name="cal_week_primary">Add %1$d weekly classes</string>
-    <string name="cal_week_primary_save">Save changes</string>
-    <string name="cal_week_caption">Goes to your Orbit calendar in Blueberry, weekly until %1$s. You can remove the whole timetable together.</string>
-    <string name="cal_week_course_code">Code (e.g. CS301)</string>
-    <string name="cal_week_course_name">Name</string>
-    <string name="cal_week_course_room">Room (optional)</string>
-    <string name="cal_week_course_title">A course</string>
-    <string name="cal_week_course_save">Save course</string>
-    <string name="cal_week_course_delete">Delete course</string>
-    <string name="cal_week_slot_title">A weekly slot</string>
-    <string name="cal_week_slot_save">Save slot</string>
-    <string name="cal_week_slot_delete">Delete slot</string>
-    <string name="cal_week_slot_lab">%1$s %2$s · %3$s</string>
-    <string name="cal_week_slot">%1$s %2$s</string>
-    <string name="cal_week_snack">Timetable added</string>
-    <string name="cal_week_empty">Add your first course — its slots fill the week above.</string>
-    <string name="cal_week_label">%1$s – %2$s</string>
     <string name="cal_back_cd">Back</string>
 
     <!-- Debug -->

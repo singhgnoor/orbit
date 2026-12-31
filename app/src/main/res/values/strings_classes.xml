@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CLASSES_SPEC K1 · Classes -->
+    <string name="drawer_classes">Classes</string>
+    <string name="class_kicker">THIS TERM</string>
+    <string name="class_title">Classes</string>
+    <string name="class_starts">STARTS</string>
+    <string name="class_ends">ENDS</string>
+    <string name="class_hero_kicker">YOUR WEEK</string>
+    <string name="class_hero_empty">A blank week, for now.</string>
+    <string name="class_hero_body">Everything else in the week stays yours.</string>
+    <string name="class_hero_empty_body">Add a subject and its classes show up here.</string>
+    <plurals name="class_hero_title">
+        <item quantity="one">%1$d class · %2$s</item>
+        <item quantity="other">%1$d classes · %2$s</item>
+    </plurals>
+    <string name="class_subjects">SUBJECTS</string>
+    <string name="class_time_line">%1$s–%2$s</string>
+    <string name="class_edit_cd">Edit %1$s</string>
+    <string name="class_reminder">REMIND ME BEFORE CLASS</string>
+    <string name="class_reminder_none">No</string>
+    <string name="class_reminder_min">%1$d min</string>
+    <string name="class_reminder_caption">Your calendar app does the reminding, not Orbit.</string>
+    <string name="class_add">Add a class</string>
+    <string name="class_remove_all">Remove all</string>
+    <string name="class_off_title">Calendar is off.</string>
+    <string name="class_off_body">Classes stay in Orbit until you turn it on.</string>
+    <string name="class_off_action">Turn it on</string>
+    <string name="class_no_calendar_title">No Orbit calendar picked yet.</string>
+    <string name="class_no_calendar_body">Classes stay in Orbit until you pick one.</string>
+    <string name="class_no_calendar_action">Pick one</string>
+    <plurals name="class_pending_title">
+        <item quantity="one">%1$d class isn\'t up to date in your calendar.</item>
+        <item quantity="other">%1$d classes aren\'t up to date in your calendar.</item>
+    </plurals>
+    <string name="class_pending_body">They go to your Orbit calendar, every week.</string>
+    <string name="class_pending_action">Add them</string>
+    <string name="class_ended_title">This term has finished.</string>
+    <string name="class_ended_body">Its classes stay in your calendar as they were.</string>
+    <string name="class_next_term">Start the next term</string>
+    <string name="class_snack_added">Added to your calendar</string>
+    <string name="class_snack_saved">Saved, and your calendar is up to date</string>
+    <string name="class_snack_local">Saved in Orbit</string>
+    <string name="class_snack_trouble">Saved in Orbit. Your calendar couldn\'t be reached.</string>
+    <string name="class_snack_dropped">Class removed</string>
+    <string name="class_snack_dates">Dates updated</string>
+
+    <!-- K2 · A class -->
+    <string name="class_new_kicker">EVERY WEEK</string>
+    <string name="class_new_title">Add a class</string>
+    <string name="class_edit_title">Edit class</string>
+    <string name="class_name_label">SUBJECT</string>
+    <string name="class_name_hint">Like CS301 Algorithms</string>
+    <string name="class_when">WHEN</string>
+    <string name="class_when_n">TIME %1$d</string>
+    <string name="class_time_remove">Remove</string>
+    <string name="class_start">Starts</string>
+    <string name="class_end">Ends</string>
+    <string name="class_room_hint">Room (optional)</string>
+    <string name="class_another">+ Another time, like a lab</string>
+    <string name="class_colour">COLOUR</string>
+    <string name="class_colour_default">%1$s, like all your classes.</string>
+    <string name="class_colour_picked">%1$s, just for this subject.</string>
+    <string name="class_need_name">Give it a name to start.</string>
+    <string name="class_need_days">Tap the days it meets.</string>
+    <string name="class_sentence">Every %1$s, from %2$s until %3$s.</string>
+    <string name="class_sentence_today">today</string>
+    <string name="class_sentence_none">Those days don\'t come round before the term ends.</string>
+    <string name="class_past_kept">Weeks that already happened stay as they are.</string>
+    <string name="class_and">%1$s and %2$s</string>
+    <string name="class_clash_title">%1$s is %2$s %3$s–%4$s.</string>
+    <string name="class_clash_body">Keeping both is fine too.</string>
+    <string name="class_save_new">Add to calendar</string>
+    <string name="class_save_edit">Save changes</string>
+    <string name="class_save_local">Save class</string>
+    <string name="class_drop">Remove this class</string>
+    <string name="class_drop_title">Remove from when?</string>
+    <string name="class_drop_body">Some of its classes have already happened.</string>
+    <string name="class_drop_today">From today on</string>
+    <string name="class_drop_term">The whole term</string>
+    <string name="class_drop_keep">Keep it</string>
+    <string name="class_hour">HOUR</string>
+    <string name="class_minute">MINUTES</string>
+    <string name="class_hour_cd">%1$d o\'clock</string>
+    <string name="class_minute_cd">%1$d minutes past</string>
+</resources>

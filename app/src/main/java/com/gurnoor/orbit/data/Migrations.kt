@@ -159,5 +159,16 @@ object Migrations {
         override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `tasks` ADD COLUMN `colorKey` TEXT")
     }
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7)
+    /** 7 → 8, classes (CLASSES_SPEC §6): five nullable columns, nothing else. */
+    val M7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `course_slots` ADD COLUMN `room` TEXT")
+            db.execSQL("ALTER TABLE `course_slots` ADD COLUMN `fromDate` INTEGER")
+            db.execSQL("ALTER TABLE `course_slots` ADD COLUMN `untilDate` INTEGER")
+            db.execSQL("ALTER TABLE `courses` ADD COLUMN `colorKey` TEXT")
+            db.execSQL("ALTER TABLE `orbit_events` ADD COLUMN `signature` TEXT")
+        }
+    }
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8)
 }

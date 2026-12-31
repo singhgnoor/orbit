@@ -212,6 +212,8 @@ interface CalendarDao {
     @Query("SELECT * FROM orbit_events") suspend fun eventsOnce(): List<OrbitEventEntity>
     @Query("SELECT * FROM orbit_events WHERE `end` > :from AND start < :to") suspend fun eventsBetween(from: Instant, to: Instant): List<OrbitEventEntity>
     @Query("SELECT * FROM orbit_events WHERE source = :source") suspend fun eventsBySource(source: EventSource): List<OrbitEventEntity>
+    /** Events on their way out: nothing may find and reuse them any more. */
+    @Query("UPDATE orbit_events SET sourceRef = NULL WHERE id IN (:ids)") suspend fun clearRefs(ids: Collection<Long>)
     @Query("SELECT sourceRef FROM orbit_events WHERE sourceRef IS NOT NULL") fun refs(): Flow<List<String>>
     @Query("DELETE FROM orbit_events") suspend fun clearEvents()
 
@@ -225,8 +227,8 @@ interface CalendarDao {
     @Query("DELETE FROM contest_cache") suspend fun clearContests()
 
     // Timetable.
-    @Query("SELECT * FROM semesters ORDER BY startDate DESC LIMIT 1") fun latestSemester(): Flow<SemesterEntity?>
-    @Query("SELECT * FROM semesters ORDER BY startDate DESC LIMIT 1") suspend fun latestSemesterOnce(): SemesterEntity?
+    @Query("SELECT * FROM semesters ORDER BY startDate DESC, id DESC LIMIT 1") fun latestSemester(): Flow<SemesterEntity?>
+    @Query("SELECT * FROM semesters ORDER BY startDate DESC, id DESC LIMIT 1") suspend fun latestSemesterOnce(): SemesterEntity?
     @Query("SELECT * FROM semesters WHERE id = :id") suspend fun semester(id: Long): SemesterEntity?
     @Insert suspend fun insertSemester(s: SemesterEntity): Long
     @Update suspend fun updateSemester(s: SemesterEntity)
@@ -241,6 +243,10 @@ interface CalendarDao {
     @Query("SELECT s.* FROM course_slots s JOIN courses c ON c.id = s.courseId WHERE c.semesterId = :semesterId ORDER BY s.dayOfWeek, s.start")
     suspend fun slotsOnce(semesterId: Long): List<CourseSlotEntity>
     @Query("SELECT * FROM course_slots WHERE id = :id") suspend fun slot(id: Long): CourseSlotEntity?
+    @Query("SELECT * FROM courses WHERE id = :id") suspend fun course(id: Long): CourseEntity?
+    @Query("SELECT * FROM course_slots WHERE courseId = :courseId ORDER BY dayOfWeek, start") suspend fun slotsOf(courseId: Long): List<CourseSlotEntity>
+    @Upsert suspend fun upsertCourse(c: CourseEntity)
+    @Upsert suspend fun upsertSlots(s: List<CourseSlotEntity>)
     @Insert suspend fun insertSlot(s: CourseSlotEntity): Long
     @Update suspend fun updateSlot(s: CourseSlotEntity)
     @Query("DELETE FROM course_slots WHERE id = :id") suspend fun deleteSlot(id: Long)

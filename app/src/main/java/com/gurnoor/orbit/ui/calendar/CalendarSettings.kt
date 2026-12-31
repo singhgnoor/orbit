@@ -129,8 +129,6 @@ class CalendarSettingsViewModel(private val c: AppContainer) : ViewModel() {
         c.settings.update { s -> s.copy(contestDivisions = if (d in s.contestDivisions) s.contestDivisions - d else s.contestDivisions + d) }
     }
 
-    /** The only confirmation in the feature (CALENDAR_SPEC 6.7). */
-    fun removeAll(onDone: (Int) -> Unit) = viewModelScope.launch { onDone(c.timetable.removeAll()) }
 }
 
 /** The Settings entry row: "Calendar" → C5, or the one calm line when it's off (CALENDAR_SPEC 6.1). */
@@ -173,21 +171,15 @@ fun CalendarSettingsScreen(
     ui: CalendarSettingsUi,
     vm: CalendarSettingsViewModel,
     onBack: () -> Unit,
-    onSetUpWeek: () -> Unit,
-    snack: String?,
-    onSnackGone: () -> Unit,
-    onRemoved: (Int) -> Unit,
-    onUndo: () -> Unit = {},
-    hasUndo: Boolean = false,
+    onClasses: () -> Unit,
 ) {
     val c = OrbitTheme.colors
     val cal = c.calendar
     var pickCalendar by remember { mutableStateOf(false) }
     var colourFor by remember { mutableStateOf<ColorKind?>(null) }
-    var confirmRemove by remember { mutableStateOf(false) }
     val s = ui.settings
 
-    OrbitScreen(overlay = { BottomSnack(snack, onSnackGone, if (hasUndo) onUndo else null) }) {
+    OrbitScreen {
         item(key = "title") { BackTitle(stringResource(R.string.cal_settings_kicker), stringResource(R.string.cal_settings_title), onBack) }
 
         if (!ui.granted) {
@@ -305,17 +297,11 @@ fun CalendarSettingsScreen(
                 }
                 SettingsGroup {
                     val tt = ui.timetable
-                    if (tt != null && tt.isWritten) {
-                        DotRow(cal.forKey(ColourPicker.colourFor(ColorKind.CLASS, s.colourMap).key)!!, stringResource(R.string.cal_settings_timetable_row, semesterLabel(tt), tt.written.size), null) {}
-                        Row(Modifier.padding(start = OrbitTheme.spacing.xxl, bottom = OrbitTheme.spacing.sm), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.md)) {
-                            TextAction(stringResource(R.string.cal_settings_timetable_edit), onSetUpWeek)
-                            TextAction(stringResource(R.string.cal_settings_remove_all), { confirmRemove = true }, color = c.textSecondary)
-                        }
-                    } else {
-                        DotRow(cal.forKey(ColourPicker.colourFor(ColorKind.CLASS, s.colourMap).key)!!, stringResource(R.string.cal_settings_setup_week), stringResource(R.string.cal_settings_setup_caption), onClick = onSetUpWeek) {
-                            Icon(OrbitIcons.ArrowRight, null, tint = c.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.icon))
-                        }
-                    }
+                    val caption = if (tt != null && tt.isWritten) stringResource(R.string.cal_settings_timetable_row, semesterLabel(tt), tt.written) else stringResource(R.string.cal_settings_setup_caption)
+                    DotRow(
+                        cal.forKey(ColourPicker.colourFor(ColorKind.CLASS, s.colourMap).key)!!,
+                        stringResource(if (tt != null && tt.isWritten) R.string.class_title else R.string.cal_settings_setup_week), caption, onClick = onClasses,
+                    ) { Icon(OrbitIcons.ArrowRight, null, tint = c.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.icon)) }
                 }
             }
         }
@@ -349,24 +335,6 @@ fun CalendarSettingsScreen(
             Spacer(Modifier.height(OrbitTheme.spacing.sm))
             Text(stringResource(R.string.cal_settings_colours_caption), style = OrbitTheme.type.caption, color = c.textSecondary)
         }
-    }
-    if (confirmRemove) {
-        OrbitSheet(onDismiss = { confirmRemove = false }) {
-            Text(stringResource(R.string.cal_remove_all_title), style = OrbitTheme.type.titleMd, color = c.textPrimary)
-            Spacer(Modifier.height(OrbitTheme.spacing.xs))
-            Text(stringResource(R.string.cal_remove_all_body, ui.timetable?.written?.size ?: 0), style = OrbitTheme.type.bodyMd, color = c.textSecondary)
-            Spacer(Modifier.height(OrbitTheme.spacing.lg))
-            OrbitButton(stringResource(R.string.cal_remove_all_yes), { confirmRemove = false; vm.removeAll(onRemoved) }, Modifier.fillMaxWidth(), style = ButtonStyle.Raised)
-            CalmLink(stringResource(R.string.cal_remove_all_keep), { confirmRemove = false }, Modifier.fillMaxWidth())
-        }
-    }
-}
-
-/** A snackbar pinned to the bottom of a screen's overlay; Undo only when there's something to undo. */
-@Composable
-fun BottomSnack(message: String?, onGone: () -> Unit, onUndo: (() -> Unit)? = null) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        UndoSnackbar(message, onUndo = { onUndo?.invoke(); onGone() }, onTimeout = onGone, showUndo = onUndo != null)
     }
 }
 
@@ -424,10 +392,4 @@ fun semesterLabel(tt: Timetable): String {
     val s = tt.semester.startDate; val e = tt.semester.endDate
     val m = { d: java.time.LocalDate -> d.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH) }
     return if (s.year == e.year) "${m(s)} – ${m(e)} ${e.year}" else "${m(s)} ${s.year} – ${m(e)} ${e.year}"
-}
-
-/** One-line snackbar carried from C6 back to C5 ("Timetable added · Undo"). */
-object CalendarSnack {
-    data class Msg(val message: Int, val undo: (() -> Unit)?)
-    val state = MutableStateFlow<Msg?>(null)
 }

@@ -4,7 +4,7 @@ package com.gurnoor.orbit.domain
  * The reminder Orbit writes with an event (CALENDAR_SPEC 5.6). Verified on the device
  * (2026-11-09, docs/notes/g-calendar-writes.md): Google does NOT apply the calendar's default
  * notification to events written from the phone, so Orbit writes one Reminders row itself.
- * Calm choices: no reminder for all-day markers or weekly timetable classes.
+ * Calm choices: no reminder for all-day markers. Classes have their own setting (CLASSES_SPEC §3), off by default.
  */
 object ReminderRule {
     const val EXAM_MINUTES = 30

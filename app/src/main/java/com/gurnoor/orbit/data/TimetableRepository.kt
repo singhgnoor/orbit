@@ -1,132 +1,274 @@
 package com.gurnoor.orbit.data
 
+import androidx.room.withTransaction
+import com.gurnoor.orbit.domain.CalColour
+import com.gurnoor.orbit.domain.ClassEvent
+import com.gurnoor.orbit.domain.ClassRules
+import com.gurnoor.orbit.domain.ClassSlot
+import com.gurnoor.orbit.domain.ClassTime
 import com.gurnoor.orbit.domain.ColorKind
 import com.gurnoor.orbit.domain.ColourPicker
 import com.gurnoor.orbit.domain.EventSource
 import com.gurnoor.orbit.domain.OrbitEventKind
-import com.gurnoor.orbit.domain.ReminderRule
+import com.gurnoor.orbit.domain.SlotChanges
+import com.gurnoor.orbit.domain.Term
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import java.time.DayOfWeek
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
-import java.time.temporal.TemporalAdjusters
 
-/** A semester with its courses and weekly slots (C6). */
-data class Timetable(
-    val semester: SemesterEntity,
-    val courses: List<CourseEntity>,
-    val slots: List<CourseSlotEntity>,
-    /** Slot ids that already have their weekly event on the calendar. */
-    val written: Set<Long>,
-) {
-    val totalMinutes: Int get() = slots.sumOf { it.durationMin }
-    val isWritten: Boolean get() = written.isNotEmpty()
-    /** Slots added, removed or changed since the last write. */
-    val pending: Boolean get() = slots.any { it.id !in written } || written.any { id -> slots.none { it.id == id } }
+val CourseEntity.title: String get() = listOf(code, name).filter { it.isNotBlank() }.joinToString(" · ")
+val SemesterEntity.term: Term get() = Term(startDate, endDate)
+
+/** One subject as the screens see it: only the classes still running. */
+data class Subject(val course: CourseEntity, val slots: List<ClassSlot>, val colour: CalColour) {
+    val title: String get() = course.title
+    val label: String get() = ClassRules.shortLabel(course.code, course.name)
+    val times: List<ClassTime> get() = ClassRules.group(slots)
 }
 
+/** The current term with its subjects (K1). [semester] has id 0 while its dates are only a guess. */
+data class Timetable(
+    val semester: SemesterEntity,
+    val subjects: List<Subject>,
+    /** Running classes that have their weekly event. */
+    val written: Int,
+    /** Running classes the calendar doesn't have yet, or has in an older form. */
+    val pending: Int,
+    val ended: Boolean,
+) {
+    val slots: List<ClassSlot> get() = subjects.flatMap { it.slots }
+    val totalMinutes: Int get() = slots.sumOf { it.minutes }
+    val isWritten: Boolean get() = written > 0
+}
+
+/** What Undo puts back: the rows as they were, and which of them were on the calendar. */
+class ClassUndo internal constructor(
+    internal val courseId: Long?,
+    internal val course: CourseEntity?,
+    internal val slots: List<CourseSlotEntity>,
+    internal val onCalendar: Set<Long>,
+    internal val semester: SemesterEntity? = null,
+)
+
+/** [onCalendar] is false when something couldn't be written; it's still saved in Orbit. */
+class ClassResult(val undo: ClassUndo, val onCalendar: Boolean)
+
 /**
- * Timetable → recurring events (CALENDAR_SPEC 5.6, 6.7): one event per slot with
- * RRULE=FREQ=WEEKLY;UNTIL=<semester end>T235959Z, source TIMETABLE, sourceRef "slot:<id>".
- * Editing later updates those events in place; removed slots delete theirs.
+ * Classes → weekly events (CLASSES_SPEC §5): one event per class day, sourceRef "slot:<id>". Orbit's
+ * rows are saved first, then [sync] makes the calendar match for the classes that were touched, and
+ * only for those. Call from a scope that outlives the screen, so a save is never cut in half.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimetableRepository(private val c: AppContainer) {
     private val dao get() = c.db.calendar()
+    private val lock = Mutex()
 
-    val current: Flow<Timetable?> = dao.latestSemester().flatMapLatest { sem ->
-        if (sem == null) flowOf(null)
-        else combine(dao.courses(sem.id), dao.slots(sem.id), dao.events(), c.settings.settings) { courses, slots, ledger, s ->
-            val removing = s.pendingRemovals
-            val written = ledger.filter { it.source == EventSource.TIMETABLE && it.id !in removing }
-                .mapNotNull { it.sourceRef?.removePrefix("slot:")?.toLongOrNull() }.toSet()
-            Timetable(sem, courses, slots, written)
+    val current: Flow<Timetable> = dao.latestSemester().flatMapLatest { sem ->
+        if (sem == null) flowOf(Timetable(guess(), emptyList(), 0, 0, false))
+        else combine(dao.courses(sem.id), dao.slots(sem.id), dao.events(), c.settings.settings) { courses, rows, ledger, s ->
+            val today = c.clock.now().toLocalDate()
+            val signatures = ledger.filter { it.source == EventSource.TIMETABLE && it.id !in s.pendingRemovals }.associate { it.sourceRef to it.signature }
+            val byCourse = rows.groupBy { it.courseId }
+            var written = 0; var pending = 0
+            val subjects = courses.mapNotNull { course ->
+                val all = byCourse[course.id].orEmpty().map { it.toSlot(course) }
+                for (slot in all) {
+                    val ref = ref(slot.id)
+                    val live = slot.isLive(today)
+                    if (ref in signatures) {
+                        if (live) written++
+                        val was = signatures[ref]
+                        if (was != null && slot.meets(sem.term) && was != event(course, slot, sem.term, s).signature) pending++
+                    } else if (live && slot.meets(sem.term)) pending++
+                }
+                val live = all.filter { it.isLive(today) }
+                // A dropped subject has nothing left to show; its past weeks stay on the calendar.
+                if (live.isEmpty() && all.isNotEmpty()) null else Subject(course, live, colour(course, s))
+            }
+            Timetable(sem, subjects, written, pending, ended = sem.endDate.isBefore(today))
         }
     }
 
-    /** The semester to edit: the latest, or a fresh one starting next month (Mon) for ~4 months. */
-    suspend fun ensureSemester(): SemesterEntity {
-        dao.latestSemesterOnce()?.let { return it }
-        val today = c.clock.today()
-        val start = today.plusMonths(1).withDayOfMonth(1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
-        val sem = SemesterEntity(startDate = start, endDate = start.plusMonths(4).minusDays(1))
-        return sem.copy(id = dao.insertSemester(sem))
+    private fun guess(): SemesterEntity = Term.guess(c.clock.now().toLocalDate()).let { SemesterEntity(startDate = it.start, endDate = it.end) }
+
+    private suspend fun ensureSemester(): SemesterEntity =
+        dao.latestSemesterOnce() ?: guess().let { it.copy(id = dao.insertSemester(it)) }
+
+    /** The subject to edit, or null when it's gone. */
+    suspend fun subject(id: Long): Subject? {
+        val course = dao.course(id) ?: return null
+        val today = c.clock.now().toLocalDate()
+        return Subject(course, dao.slotsOf(id).map { it.toSlot(course) }.filter { it.isLive(today) }, colour(course, c.settings.current()))
     }
 
-    suspend fun setDates(start: LocalDate, end: LocalDate) {
+    /** True when at least one of its classes has begun, so dropping it asks one question (§5.5). */
+    suspend fun hasMet(id: Long): Boolean {
+        val course = dao.course(id) ?: return false
+        val term = dao.semester(course.semesterId)?.term ?: return false
+        return dao.slotsOf(id).any { it.toSlot(course).hasMet(term, c.clock.now()) }
+    }
+
+    /** Saves a subject and its weekly times, then writes what changed. */
+    suspend fun save(course: CourseEntity, times: List<ClassTime>): ClassResult = lock.withLock {
+        val sem = if (course.id == 0L) ensureSemester() else dao.semester(course.semesterId) ?: ensureSemester()
+        val before = snapshot(course.id)
+        val today = c.clock.now().toLocalDate()
+        val old = before.slots.map { it.toSlot(before.course!!) }.filter { it.isLive(today) }
+        val changes = ClassRules.changes(old, times, sem.term, c.clock.now())
+        val id = c.db.withTransaction {
+            // Rooms belong to the times now, so the old shared one is copied down first.
+            before.course?.room?.takeIf { it.isNotBlank() }?.let { room ->
+                dao.upsertSlots(before.slots.filter { it.room == null }.map { it.copy(room = room) })
+            }
+            val row = course.copy(semesterId = sem.id, room = null)
+            if (row.id == 0L) dao.insertCourse(row) else { dao.updateCourse(row); row.id }
+        }
+        apply(id, changes)
+        val ok = sync(dao.slotsOf(id).filter { it.toSlot(null).isLive(today) || ref(it.id).let { r -> dao.eventByRef(r) != null } }.map { it.id })
+        ClassResult(ClassUndo(id, before.course, before.slots, before.onCalendar), ok)
+    }
+
+    /** Drops a subject: [wholeTerm] takes every week off the calendar, otherwise only from today on. */
+    suspend fun drop(id: Long, wholeTerm: Boolean): ClassResult? = lock.withLock {
+        val before = snapshot(id)
+        val course = before.course ?: return@withLock null
+        val term = dao.semester(course.semesterId)?.term ?: return@withLock null
+        val today = c.clock.now().toLocalDate()
+        val all = before.slots.map { it.toSlot(course) }
+        val changes = if (wholeTerm) SlotChanges(emptyList(), emptyList(), all) else ClassRules.drop(all.filter { it.isLive(today) }, term, c.clock.now())
+        apply(id, changes)
+        if (dao.slotsOf(id).isEmpty()) dao.deleteCourse(id)
+        val ok = sync(changes.update.map { it.id }.filter { it in before.onCalendar })
+        ClassResult(before, ok)
+    }
+
+    /** New term dates for every class that's on the calendar. */
+    suspend fun setTerm(start: LocalDate, end: LocalDate): ClassResult = lock.withLock {
         val sem = ensureSemester()
-        dao.updateSemester(sem.copy(startDate = start, endDate = if (end.isBefore(start)) start.plusMonths(4) else end))
+        val rows = dao.slotsOnce(sem.id)
+        val on = onCalendar(rows)
+        val new = sem.copy(startDate = start, endDate = maxOf(start, end))
+        val retimed = ClassRules.retime(rows.map { it.toSlot(null) }, sem.term, new.term, c.clock.now()).associateBy { it.id }
+        c.db.withTransaction {
+            dao.updateSemester(new)
+            dao.upsertSlots(rows.map { it.copy(fromDate = retimed.getValue(it.id).from) })
+        }
+        ClassResult(ClassUndo(null, null, rows, on, sem), sync(on))
     }
 
-    suspend fun saveCourse(course: CourseEntity): Long {
-        val sem = ensureSemester()
-        return if (course.id == 0L) dao.insertCourse(course.copy(semesterId = sem.id)) else { dao.updateCourse(course); course.id }
+    suspend fun undo(u: ClassUndo): Boolean = lock.withLock {
+        val rows = u.courseId?.let { dao.slotsOf(it) }.orEmpty()
+        val extra = rows.filter { r -> u.slots.none { it.id == r.id } }
+        c.calendarService.removeGradually(extra.mapNotNull { dao.eventByRef(ref(it.id))?.id })
+        c.db.withTransaction {
+            u.semester?.let { dao.updateSemester(it) }
+            if (u.courseId != null) {
+                extra.forEach { dao.deleteSlot(it.id) }
+                if (u.course != null) dao.upsertCourse(u.course) else dao.deleteCourse(u.courseId)
+            }
+            // Never bring back classes whose subject has been removed since.
+            dao.upsertSlots(u.slots.filter { it.courseId == u.course?.id || dao.course(it.courseId) != null })
+        }
+        sync(u.onCalendar)
     }
 
-    suspend fun deleteCourse(id: Long) {
-        dao.slotsOnce(ensureSemester().id).filter { it.courseId == id }.forEach { deleteSlot(it.id) }
-        dao.deleteCourse(id)
+    /** "Add them": everything running that the calendar doesn't have in its current form. */
+    suspend fun addMissing(): Boolean = lock.withLock {
+        val sem = dao.latestSemesterOnce() ?: return@withLock true
+        val today = c.clock.now().toLocalDate()
+        val rows = dao.slotsOnce(sem.id)
+        val on = onCalendar(rows)
+        sync(rows.filter { it.id in on || it.toSlot(null).isLive(today) }.map { it.id })
     }
 
-    suspend fun saveSlot(slot: CourseSlotEntity): Long =
-        if (slot.id == 0L) dao.insertSlot(slot) else { dao.updateSlot(slot); slot.id }
-
-    /** A deleted slot loses its weekly event right away (that's the user's tap). */
-    suspend fun deleteSlot(id: Long) {
-        c.calendarService.removeByRef("slot:$id")
-        dao.deleteSlot(id)
+    suspend fun setReminder(minutes: Int?): Boolean = lock.withLock {
+        c.settings.update { it.copy(classReminderMinutes = minutes) }
+        val sem = dao.latestSemesterOnce() ?: return@withLock true
+        sync(onCalendar(dao.slotsOnce(sem.id)))
     }
 
-    /** "Add N weekly classes" / "Save changes": writes or updates every slot's event. Returns ledger ids written. */
-    suspend fun write(): List<Long> {
-        val sem = ensureSemester()
-        val courses = dao.coursesOnce(sem.id).associateBy { it.id }
-        val slots = dao.slotsOnce(sem.id)
+    /** The finished term stays as history, on the calendar and here. */
+    suspend fun startNextTerm() = lock.withLock { dao.insertSemester(guess()); Unit }
+
+    /** "Remove all": this term's classes leave the calendar and Orbit. Its dates, and earlier terms, stay. */
+    suspend fun removeAll(): Int = lock.withLock {
+        val sem = dao.latestSemesterOnce() ?: return@withLock 0
+        val mine = dao.slotsOnce(sem.id).map { it.id }.toSet()
+        val events = dao.eventsBySource(EventSource.TIMETABLE).filter { row ->
+            val slot = slotId(row) ?: return@filter false
+            slot in mine || dao.slot(slot) == null
+        }
+        c.calendarService.removeGradually(events.map { it.id })
+        c.db.withTransaction { dao.coursesOnce(sem.id).forEach { dao.deleteSlotsOf(it.id); dao.deleteCourse(it.id) } }
+        events.size
+    }
+
+    // ---------- the calendar ----------
+
+    /** Makes the calendar match these slots. Unchanged ones aren't touched. False when a write failed. */
+    private suspend fun sync(slotIds: Collection<Long>): Boolean {
         val s = c.settings.current()
-        val colour = ColourPicker.colourFor(ColorKind.CLASS, s.colourMap)
         val zone = c.clock.zone()
-        val until = sem.endDate.toString().replace("-", "")
-        val out = mutableListOf<Long>()
-        for (slot in slots) {
-            val course = courses[slot.courseId] ?: continue
-            val first = sem.startDate.with(TemporalAdjusters.nextOrSame(DayOfWeek.of(slot.dayOfWeek)))
-            if (first.isAfter(sem.endDate)) continue
-            val start = first.atTime(slot.start).atZone(zone)
-            val title = listOf(course.code, course.name).filter { it.isNotBlank() }.joinToString(" · ")
+        var ok = true
+        for (id in slotIds) {
+            val row = dao.slot(id) ?: continue
+            val course = dao.course(row.courseId) ?: continue
+            val term = dao.semester(course.semesterId)?.term ?: continue
+            val slot = row.toSlot(course)
+            val existing = dao.eventByRef(ref(id))
+            if (!slot.meets(term)) {
+                existing?.let { c.calendarService.removeGradually(listOf(it.id)) }
+                continue
+            }
+            val e = event(course, slot, term, s)
+            if (existing?.signature == e.signature) continue
+            val start = e.first.atTime(e.start).atZone(zone)
             val draft = EventDraft(
-                title = title,
-                start = start.toInstant(),
-                end = start.plusMinutes(slot.durationMin.toLong()).toInstant(),
-                colour = colour,
-                rrule = "FREQ=WEEKLY;UNTIL=${until}T235959Z",
-                reminderMinutes = ReminderRule.minutes(false, false, EventSource.TIMETABLE, s.fallbackReminderMinutes),
-                description = listOfNotNull(EventDraft.DESCRIPTION, course.room?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                title = e.title, start = start.toInstant(), end = start.plusMinutes(e.minutes.toLong()).toInstant(),
+                colour = e.colour, rrule = ClassRules.rrule(e.last, zone),
+                reminderMinutes = e.reminder, syncReminder = true, location = e.room.orEmpty(),
             )
-            c.calendarService.add(draft, OrbitEventKind.CLASS, EventSource.TIMETABLE, "slot:${slot.id}")?.let { out += it.id }
+            if (c.calendarService.add(draft, OrbitEventKind.CLASS, EventSource.TIMETABLE, ref(id), e.signature) == null) ok = false
         }
-        // Slots that no longer exist lose their events.
-        val live = slots.map { "slot:${it.id}" }.toSet()
-        c.calendarService.removeGradually(dao.eventsBySource(EventSource.TIMETABLE).filter { it.sourceRef !in live }.map { it.id })
-        return out
+        return ok
     }
 
-    /** Undo of "Add N weekly classes": removes just those events. */
-    suspend fun undoWrite(ledgerIds: List<Long>) = c.calendarService.removeGradually(ledgerIds)
+    private fun event(course: CourseEntity, slot: ClassSlot, term: Term, s: Settings) = ClassEvent(
+        title = course.title, first = slot.first(term), last = slot.last(term), start = slot.start, minutes = slot.minutes,
+        room = slot.room, colour = colour(course, s), reminder = s.classReminderMinutes,
+    )
 
-    /** C5 "Remove all": every TIMETABLE event leaves the calendar, and the timetable is cleared. */
-    suspend fun removeAll(): Int {
-        val rows = dao.eventsBySource(EventSource.TIMETABLE)
-        c.calendarService.removeGradually(rows.map { it.id })
-        dao.latestSemesterOnce()?.let { sem ->
-            dao.coursesOnce(sem.id).forEach { course -> dao.deleteSlotsOf(course.id); dao.deleteCourse(course.id) }
-            dao.deleteSemester(sem.id)
-        }
-        return rows.size
+    private fun colour(course: CourseEntity, s: Settings): CalColour = CalColour.ofKey(course.colorKey) ?: ColourPicker.colourFor(ColorKind.CLASS, s.colourMap)
+
+    // ---------- rows ----------
+
+    private suspend fun snapshot(id: Long): ClassUndo {
+        val rows = if (id == 0L) emptyList() else dao.slotsOf(id)
+        return ClassUndo(id, dao.course(id), rows, onCalendar(rows))
     }
 
-    val writtenCount: Flow<Int> = dao.events().map { list -> list.count { it.source == EventSource.TIMETABLE } }
+    private suspend fun onCalendar(rows: List<CourseSlotEntity>): Set<Long> = rows.map { it.id }.filter { dao.eventByRef(ref(it)) != null }.toSet()
+
+    /** Events are queued for removal before their rows go, so a killed app can't leave one behind. */
+    private suspend fun apply(courseId: Long, ch: SlotChanges) {
+        c.calendarService.removeGradually(ch.delete.mapNotNull { dao.eventByRef(ref(it.id))?.id })
+        c.db.withTransaction {
+            ch.delete.forEach { dao.deleteSlot(it.id) }
+            dao.upsertSlots(ch.update.map { it.toRow(courseId) })
+            ch.insert.forEach { dao.insertSlot(it.toRow(courseId)) }
+        }
+    }
+
+    private fun CourseSlotEntity.toSlot(course: CourseEntity?) =
+        ClassSlot(id, dayOfWeek, start, durationMin, (room ?: course?.room)?.ifBlank { null }, fromDate, untilDate)
+
+    private fun ClassSlot.toRow(courseId: Long) = CourseSlotEntity(id, courseId, day, start, minutes, room, from, until)
+
+    private fun ref(slotId: Long) = "slot:$slotId"
+    private fun slotId(row: OrbitEventEntity) = row.sourceRef?.removePrefix("slot:")?.toLongOrNull()
 }

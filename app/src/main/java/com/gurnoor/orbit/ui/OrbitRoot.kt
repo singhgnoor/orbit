@@ -92,7 +92,9 @@ private const val MENU_DELAY_MS = 900L
 @Serializable object SettingsRoute
 @Serializable object OnboardingRoute
 @Serializable object CalendarSettingsRoute
-@Serializable object SetUpWeekRoute
+/** Classes (CLASSES_SPEC K1), and one class ([id] 0 = a new one). */
+@Serializable object ClassesRoute
+@Serializable data class ClassRoute(val id: Long = 0)
 /** Orbit 3 · Shape your day (full screen, no nav bar). [epochDay] = the logical date; [shift] opens Shift the rest. */
 @Serializable data class ShapeRoute(val epochDay: Long, val shift: Boolean = false, val thenWindDown: Boolean = false)
 @Serializable object EverydayRoute
@@ -150,12 +152,13 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     hasRoute<TodayRoute>() -> DrawerDestination.Today
     hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() || hasRoute<EveningRoute>() || hasRoute<ShapeRoute>() -> DrawerDestination.Plan
     hasRoute<PhoneRoute>() -> DrawerDestination.Phone
+    hasRoute<ClassesRoute>() || hasRoute<ClassRoute>() -> DrawerDestination.Classes
     hasRoute<CommitmentsRoute>() || hasRoute<GateRoute>() -> DrawerDestination.Commitments
     hasRoute<DecisionsRoute>() || hasRoute<DecisionRoute>() || hasRoute<DecisionFormRoute>() -> DrawerDestination.Decisions
     hasRoute<LogRoute>() || hasRoute<SealedRoute>() || hasRoute<AnchorsRoute>() -> DrawerDestination.Habits
     hasRoute<DumpRoute>() -> DrawerDestination.Dump
     hasRoute<NotesRoute>() || hasRoute<NoteEditorRoute>() -> DrawerDestination.Notes
-    hasRoute<SettingsRoute>() || hasRoute<CalendarSettingsRoute>() || hasRoute<SetUpWeekRoute>() -> DrawerDestination.Settings
+    hasRoute<SettingsRoute>() || hasRoute<CalendarSettingsRoute>() -> DrawerDestination.Settings
     else -> null
 }
 
@@ -234,6 +237,7 @@ fun OrbitRoot(
                             DrawerDestination.Dump -> DumpRoute
                             DrawerDestination.Notes -> NotesRoute
                             DrawerDestination.Phone -> PhoneRoute
+                            DrawerDestination.Classes -> ClassesRoute
                             DrawerDestination.Commitments -> CommitmentsRoute
                             DrawerDestination.Decisions -> DecisionsRoute
                             DrawerDestination.Settings -> SettingsRoute

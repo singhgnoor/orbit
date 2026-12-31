@@ -136,4 +136,34 @@ class CalendarProviderTest {
         assertTrue(e.allDay)
         assertEquals(day, e.allDayDates.first)
     }
+
+    private fun weekly(h: Int, weeks: Long, d: LocalDate = day, room: String? = null, reminder: Int? = null, sync: Boolean = false) = EventDraft(
+        "Algorithms", d.atTime(h, 0).atZone(zone).toInstant(), d.atTime(h, 0).atZone(zone).plusHours(1).toInstant(), colour = null,
+        rrule = com.gurnoor.orbit.domain.ClassRules.rrule(day.plusWeeks(weeks), zone), location = room, reminderMinutes = reminder, syncReminder = sync,
+    )
+    private fun series(id: Long) = provider.instances(at(0), day.plusWeeks(20).atStartOfDay(zone).toInstant(), setOf(cal.id)).filter { it.eventId == id }
+
+    /** CLASSES_SPEC §5: a weekly event really changes time, weekday and last week in place. */
+    @Test fun aWeeklyEventIsUpdatedInPlace() {
+        val id = provider.insert(cal, weekly(9, 3))!!
+        assertEquals(4, series(id).size)
+        assertTrue(provider.update(cal, id, weekly(23, 1)))
+        // 23:00 on the very last day still counts.
+        assertEquals(listOf(day, day.plusWeeks(1)), series(id).map { it.begin.atZone(zone).toLocalDate() })
+        assertTrue(series(id).all { it.begin.atZone(zone).hour == 23 && it.recurring })
+        assertTrue(provider.update(cal, id, weekly(9, 2, day.plusDays(1))))
+        assertEquals(listOf(day.plusDays(1), day.plusDays(8)), series(id).map { it.begin.atZone(zone).toLocalDate() })
+    }
+
+    @Test fun locationAndRemindersFollowOnlyWhenAsked() {
+        val id = provider.insert(cal, weekly(9, 3, room = "L3", reminder = 10))!!
+        assertEquals("L3", series(id).first().location)
+        // A draft that says nothing about them leaves both alone.
+        provider.update(cal, id, weekly(10, 3))
+        assertEquals("L3", series(id).first().location); assertEquals(listOf(10), provider.reminders(id))
+        provider.update(cal, id, weekly(10, 3, room = "", reminder = 5, sync = true))
+        assertNull(series(id).first().location); assertEquals(listOf(5), provider.reminders(id))
+        provider.update(cal, id, weekly(10, 3, sync = true))
+        assertEquals(emptyList<Int>(), provider.reminders(id))
+    }
 }
