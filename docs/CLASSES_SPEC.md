@@ -43,7 +43,7 @@ What was wrong with C6: it was hidden three levels deep in Settings, a subject t
 12. The room is the event's location.
 
 ## 6. Data (7 → 8, additive)
-`course_slots` += `room`, `fromDate`, `untilDate`; `courses` += `colorKey`; `orbit_events` += `signature`. All nullable. Setting: `classReminderMinutes`.
+`course_slots` += `room`, `fromDate`, `untilDate`; `courses` += `colorKey`; `orbit_events` += `signature`. All nullable. Terms without a single subject are removed: the old screen saved its guess just by being opened. Setting: `classReminderMinutes`.
 
 ## 7. Not in this version
 Holidays and mid-term breaks, every-other-week classes, attendance (it would judge), and clashes with events outside the timetable (Your day already shows those side by side).

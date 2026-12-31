@@ -187,7 +187,6 @@ fun TimeGridSheet(title: String, minutes: Int, onDismiss: () -> Unit, onSave: (I
     var minute by rememberSaveable { mutableIntStateOf(minutes % 60) }
     val c = OrbitTheme.colors
     val sp = OrbitTheme.spacing
-    val ctx = LocalContext.current
     OrbitSheet(onDismiss = onDismiss) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -198,11 +197,11 @@ fun TimeGridSheet(title: String, minutes: Int, onDismiss: () -> Unit, onSave: (I
             Kicker(stringResource(R.string.class_hour))
             Spacer(Modifier.height(sp.xs))
             // Mornings first: the small hours sit at the end, out of the way.
-            Cells((0 until 24).map { (it + 6) % 24 }, hour, { ctx.getString(R.string.class_hour_cd, it) }) { hour = it }
+            Cells((0 until 24).map { (it + 6) % 24 }, hour, R.string.class_hour_cd) { hour = it }
             Spacer(Modifier.height(sp.md))
             Kicker(stringResource(R.string.class_minute))
             Spacer(Modifier.height(sp.xs))
-            Cells((0 until 60 step 5).toList(), minute, { ctx.getString(R.string.class_minute_cd, it) }) { minute = it }
+            Cells((0 until 60 step 5).toList(), minute, R.string.class_minute_cd) { minute = it }
         }
         Spacer(Modifier.height(sp.lg))
         OrbitButton(stringResource(R.string.action_save), { onSave(hour * 60 + minute) }, Modifier.fillMaxWidth(), style = ButtonStyle.Raised)
@@ -210,19 +209,20 @@ fun TimeGridSheet(title: String, minutes: Int, onDismiss: () -> Unit, onSave: (I
 }
 
 @Composable
-private fun Cells(values: List<Int>, picked: Int, cd: (Int) -> String, onPick: (Int) -> Unit) {
+private fun Cells(values: List<Int>, picked: Int, cd: Int, onPick: (Int) -> Unit) {
     val c = OrbitTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xxs)) {
         values.chunked(6).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xxs)) {
                 row.forEach { v ->
                     val on = v == picked
+                    val label = stringResource(cd, v)
                     Box(
                         Modifier.weight(1f).heightIn(min = OrbitTheme.sizes.chipLarge).clip(OrbitTheme.shapes.md)
                             .background(if (on) c.accentPowderWash else c.bgCardRaised)
                             .border(OrbitTheme.sizes.selectedBorder, if (on) c.accentPowder else Color.Transparent, OrbitTheme.shapes.md)
                             .clickable(role = Role.RadioButton) { onPick(v) }
-                            .semantics { contentDescription = cd(v); selected = on },
+                            .semantics { contentDescription = label; selected = on },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("%02d".format(v), style = OrbitTheme.type.monoNum, color = if (on) c.textPowder else c.textPrimary, modifier = Modifier.clearAndSetSemantics { })

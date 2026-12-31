@@ -186,7 +186,7 @@ class MigrationTest {
     /** CLASSES_SPEC §6: a timetable from 3.2.1, already on the calendar, survives with the new columns empty. */
     @Test fun v7ToV8KeepsTheTimetable() {
         helper.createDatabase(name, 7).use { db ->
-            db.execSQL("INSERT INTO semesters (id, startDate, endDate) VALUES (1, 20822, 20938)")
+            db.execSQL("INSERT INTO semesters (id, startDate, endDate) VALUES (1, 20822, 20938), (2, 20794, 20914)")
             db.execSQL("INSERT INTO courses (id, semesterId, code, name, room) VALUES (1, 1, 'CS301', 'Algorithms', 'L3')")
             db.execSQL("INSERT INTO course_slots (id, courseId, dayOfWeek, start, durationMin) VALUES (1, 1, 1, 32400, 60)")
             db.execSQL("INSERT INTO orbit_events (id, calendarEventId, calendarId, title, start, `end`, allDay, kind, source, sourceRef, createdAt) VALUES (1, 77, 5, 'CS301', 1000, 2000, 0, 'CLASS', 'TIMETABLE', 'slot:1', 500)")
@@ -197,6 +197,8 @@ class MigrationTest {
                 assertEquals("CS301", c.getString(0)); assertEquals("L3", c.getString(1)); assertEquals(32400, c.getInt(3)); assertEquals(77, c.getInt(7))
                 for (i in listOf(2, 4, 5, 6, 8)) assert(c.isNull(i))
             }
+            // The term with classes stays; dates that were only ever a guess go.
+            db.query("SELECT id, startDate FROM semesters").use { c -> c.moveToFirst(); assertEquals(1, c.count); assertEquals(1, c.getInt(0)); assertEquals(20822, c.getInt(1)) }
         }
     }
 }

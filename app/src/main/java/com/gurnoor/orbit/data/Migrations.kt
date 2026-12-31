@@ -159,7 +159,7 @@ object Migrations {
         override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `tasks` ADD COLUMN `colorKey` TEXT")
     }
 
-    /** 7 → 8, classes (CLASSES_SPEC §6): five nullable columns, nothing else. */
+    /** 7 → 8, classes (CLASSES_SPEC §6): five nullable columns. The old screen saved guessed dates just by being opened; those empty terms go. */
     val M7_8 = object : Migration(7, 8) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE `course_slots` ADD COLUMN `room` TEXT")
@@ -167,6 +167,7 @@ object Migrations {
             db.execSQL("ALTER TABLE `course_slots` ADD COLUMN `untilDate` INTEGER")
             db.execSQL("ALTER TABLE `courses` ADD COLUMN `colorKey` TEXT")
             db.execSQL("ALTER TABLE `orbit_events` ADD COLUMN `signature` TEXT")
+            db.execSQL("DELETE FROM `semesters` WHERE `id` NOT IN (SELECT `semesterId` FROM `courses`)")
         }
     }
 
