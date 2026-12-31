@@ -35,7 +35,7 @@ What was wrong with C6: it was hidden three levels deep in Settings, a subject t
 4. **Nothing is written into the past.** A class added mid-term starts from today.
 5. **Dropping a class mid-term** asks one question: from today on, or the whole term. Before it has met, it just goes.
 6. **Only what changed is written.** Each event remembers what Orbit last wrote (`orbit_events.signature`), so saving one class never disturbs another one you moved in Google.
-7. **Deleted in Google = not recreated** unless I tap Add.
+7. **Deleted in Google = not recreated** unless I tap Update or save that subject.
 8. **Every change has Undo**, and it restores exactly what was there. Remove all asks first instead.
 9. **Removals go two at a time** (`removeGradually`, note g). Rows on their way out lose their `sourceRef`, so adding the class again can't pick up an event that's about to go. They leave Orbit's timeline at once.
 10. Dates here are real calendar dates, not the 04:00 day: a term starts on a Monday, even at 01:00.

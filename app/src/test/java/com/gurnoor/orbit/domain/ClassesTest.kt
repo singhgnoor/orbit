@@ -94,6 +94,18 @@ class ClassesTest {
         assertTrue(c.insert.isEmpty())
     }
 
+    @Test fun inTheFirstWeekAMovedClassNeverLandsInThePast() {
+        val wed = LocalDateTime.of(2027, 1, 6, 12, 0)
+        fun moved(to: ClassTime): ClassSlot {
+            val c = ClassRules.changes(listOf(slot(3, 5, 10)), listOf(to), term, wed)
+            assertTrue(c.insert.isEmpty() && c.delete.isEmpty())
+            return c.update.single().also { assertEquals(3L, it.id) }
+        }
+        assertEquals(LocalDate.of(2027, 1, 12), moved(time(2, h = 10)).first(term))
+        assertEquals(LocalDate.of(2027, 1, 13), moved(time(3, h = 9)).first(term))
+        assertEquals(LocalDate.of(2027, 1, 7), moved(time(4, h = 10)).first(term))
+    }
+
     @Test fun aRoomChangeIsInPlaceEvenMidTerm() {
         val c = ClassRules.changes(mwf, listOf(time(1, 3, 5, h = 10, room = "L4")), term, mid)
         assertEquals(3, c.update.size)

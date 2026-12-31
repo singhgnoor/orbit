@@ -108,7 +108,8 @@ object ClassRules {
                 val next = maxOf(lastKept(o, now).plusDays(1), startFrom(w.day, w.start, term, now) ?: term.start)
                 insert += w.copy(from = next)
             } else {
-                update += w.copy(id = o.id, from = o.from, until = o.until)
+                // In the term's first week the new day may already be behind us (§5.4).
+                update += w.copy(id = o.id, from = listOfNotNull(o.from, startFrom(w.day, w.start, term, now)).maxOrNull(), until = o.until)
             }
         }
         pair({ o, w -> o.day == w.day }, moved)
