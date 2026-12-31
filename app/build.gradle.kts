@@ -23,8 +23,8 @@ android {
         applicationId = "com.gurnoor.orbit"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
-        versionName = "3.2.1"
+        versionCode = 7
+        versionName = "3.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Instrumented tests target Orbit dev (com.gurnoor.orbit.dev), never the real app.
