@@ -153,7 +153,7 @@ object ClassRules {
         val big = words.filter { it.length > 3 || words.size == 1 }
         return when {
             big.size >= 2 -> big.take(4).joinToString("") { it.first().uppercase() }
-            else -> (big.firstOrNull() ?: words.firstOrNull().orEmpty()).take(7)
+            else -> (big.firstOrNull() ?: words.firstOrNull().orEmpty()).let { if (it.length <= 6) it else it.take(4) }
         }
     }
 

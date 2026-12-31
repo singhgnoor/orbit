@@ -161,7 +161,7 @@
     <string name="cal_settings_setup_caption">Add a subject once; it repeats every week</string>
     <string name="cal_settings_timetable_row">%1$s · %2$d a week</string>
     <string name="cal_remove_all_title">Remove every class?</string>
-    <string name="cal_remove_all_body">Its %1$d weekly classes leave your Orbit calendar. Nothing else changes.</string>
+    <string name="cal_remove_all_body">This term\'s classes leave your Orbit calendar, past weeks too. Nothing else changes.</string>
     <string name="cal_remove_all_yes">Remove all</string>
     <string name="cal_remove_all_keep">Keep it</string>
     <string name="cal_snack_removed">Classes removed</string>

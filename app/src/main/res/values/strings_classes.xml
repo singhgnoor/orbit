@@ -6,6 +6,8 @@
     <string name="class_title">Classes</string>
     <string name="class_starts">STARTS</string>
     <string name="class_ends">ENDS</string>
+    <string name="class_first_day">First day of classes</string>
+    <string name="class_last_day">Last day of classes</string>
     <string name="class_hero_kicker">YOUR WEEK</string>
     <string name="class_hero_empty">A blank week, for now.</string>
     <string name="class_hero_body">Everything else in the week stays yours.</string>

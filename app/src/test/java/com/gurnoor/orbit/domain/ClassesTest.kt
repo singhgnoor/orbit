@@ -152,6 +152,7 @@ class ClassesTest {
         assertEquals("LA", ClassRules.shortLabel("", "Linear Algebra"))
         assertEquals("OS", ClassRules.shortLabel("", "Operating Systems"))
         assertEquals("Ethics", ClassRules.shortLabel("", "Ethics"))
+        assertEquals("Prob", ClassRules.shortLabel("", "Probability"))
         assertEquals("Art", ClassRules.shortLabel("", "Art"))
         assertEquals("", ClassRules.shortLabel("", " "))
     }

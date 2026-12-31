@@ -169,7 +169,7 @@ fun ClassesScreen(vm: ClassesViewModel, onAdd: () -> Unit, onOpen: (Long) -> Uni
 
     pickDate?.let { start ->
         DateSheet(
-            title = stringResource(if (start) R.string.class_starts else R.string.class_ends),
+            title = stringResource(if (start) R.string.class_first_day else R.string.class_last_day),
             selected = if (start) tt.semester.startDate else tt.semester.endDate,
             onDismiss = { pickDate = null },
             onPick = { d ->
@@ -184,7 +184,7 @@ fun ClassesScreen(vm: ClassesViewModel, onAdd: () -> Unit, onOpen: (Long) -> Uni
     if (confirmRemove) OrbitSheet(onDismiss = { confirmRemove = false }) {
         Text(stringResource(R.string.cal_remove_all_title), style = OrbitTheme.type.titleMd, color = c.textPrimary)
         Spacer(Modifier.height(sp.xs))
-        Text(stringResource(R.string.cal_remove_all_body, tt.slots.size), style = OrbitTheme.type.bodyMd, color = c.textSecondary)
+        Text(stringResource(R.string.cal_remove_all_body), style = OrbitTheme.type.bodyMd, color = c.textSecondary)
         Spacer(Modifier.height(sp.lg))
         OrbitButton(stringResource(R.string.cal_remove_all_yes), { confirmRemove = false; vm.removeAll() }, Modifier.fillMaxWidth(), style = ButtonStyle.Raised)
         CalmLink(stringResource(R.string.cal_remove_all_keep), { confirmRemove = false }, Modifier.fillMaxWidth())
