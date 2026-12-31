@@ -155,6 +155,7 @@ class ClassesFlowTest {
         assertEquals(30, before.size)
         val now = c.clock.now()
         val r = c.timetable.save(c.timetable.subject(course)!!.course, listOf(mwf.copy(startMin = 11 * 60))); settle()
+        assertEquals(listOf(11 * 60), c.timetable.subject(course)!!.times.map { it.startMin })
         val after = classes()
         assertEquals(before.filter { it < now.toString() }, after.filter { it < now.toString() })
         assertTrue(after.filter { it > now.toString() }.all { it.endsWith("T11:00") })

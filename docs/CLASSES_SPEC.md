@@ -16,7 +16,7 @@ What was wrong with C6: it was hidden three levels deep in Settings, a subject t
 - **Subjects:** one card each: colour bar, name, and one line per time ("Mon · Wed · Fri  10:00–11:00 · L3"). Tap to edit.
 - **Reminder** before class: None (default), 5, 10 or 15 min. It's the calendar's own reminder, never an Orbit notification.
 - **Primary (the one orange element):** "Add a class".
-- **Calm lines, only when true:** calendar access is off; no Orbit calendar picked; some classes aren't on the calendar yet ("Add them"); the term has finished ("Start the next term").
+- **Calm lines, only when true:** calendar access is off; no Orbit calendar picked; some classes aren't on the calendar yet ("Update"); the term has finished ("Start the next term").
 - **Remove all** keeps its one confirmation.
 
 ## 4. K2 · A class

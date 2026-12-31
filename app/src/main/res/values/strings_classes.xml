@@ -34,7 +34,7 @@
         <item quantity="other">%1$d classes aren\'t up to date in your calendar.</item>
     </plurals>
     <string name="class_pending_body">They go to your Orbit calendar, every week.</string>
-    <string name="class_pending_action">Add them</string>
+    <string name="class_pending_action">Update</string>
     <string name="class_ended_title">This term has finished.</string>
     <string name="class_ended_body">Its classes stay in your calendar as they were.</string>
     <string name="class_next_term">Start the next term</string>

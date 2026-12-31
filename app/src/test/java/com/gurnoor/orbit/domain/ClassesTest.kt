@@ -73,6 +73,8 @@ class ClassesTest {
         assertEquals(LocalDate.of(2027, 2, 10), ended.getValue(2).until)
         assertEquals(LocalDate.of(2027, 2, 9), ended.getValue(3).until)
         assertTrue(ended.values.all { it.start == t(10) })
+        // Also today's, which has already happened: the old time is out of the timetable at once.
+        assertTrue(ended.values.none { it.isLive } && c.insert.all { it.isLive })
         val next = c.insert.associate { it.day to it.first(term) }
         assertEquals(mapOf(1 to LocalDate.of(2027, 2, 15), 3 to LocalDate.of(2027, 2, 17), 5 to LocalDate.of(2027, 2, 12)), next)
         // Never two classes in the same week for one weekday.
@@ -108,7 +110,7 @@ class ClassesTest {
         val c = ClassRules.drop(mwf + late, term, mid)
         assertEquals(listOf(4L), c.delete.map { it.id })
         assertEquals(3, c.update.size)
-        assertTrue(c.update.none { it.isLive(LocalDate.of(2027, 2, 11)) })
+        assertTrue(c.update.none { it.isLive })
         assertTrue(c.update.all { it.meets(term) })
     }
 
@@ -149,7 +151,7 @@ class ClassesTest {
         assertEquals("CS301", ClassRules.shortLabel("", "cs301 Algorithms"))
         assertEquals("LA", ClassRules.shortLabel("", "Linear Algebra"))
         assertEquals("OS", ClassRules.shortLabel("", "Operating Systems"))
-        assertEquals("Ethic", ClassRules.shortLabel("", "Ethics"))
+        assertEquals("Ethics", ClassRules.shortLabel("", "Ethics"))
         assertEquals("Art", ClassRules.shortLabel("", "Art"))
         assertEquals("", ClassRules.shortLabel("", " "))
     }

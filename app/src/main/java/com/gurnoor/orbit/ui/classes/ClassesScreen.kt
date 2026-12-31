@@ -198,6 +198,7 @@ private fun UndoSnackbarInline(snack: ClassSnack.Msg?, onUndo: (ClassUndo) -> Un
     onUndo = { snack?.undo?.let(onUndo); ClassSnack.state.value = null },
     onTimeout = { ClassSnack.state.value = null },
     showUndo = snack?.undo != null,
+    inset = false,
 )
 
 @Composable

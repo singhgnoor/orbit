@@ -44,8 +44,8 @@ data class ClassSlot(
     /** At least one class has already begun. */
     fun hasMet(term: Term, now: LocalDateTime): Boolean = meets(term) && !first(term).atTime(start).isAfter(now)
 
-    /** Still part of the timetable (not dropped or replaced). */
-    fun isLive(today: LocalDate): Boolean = until == null || !until.isBefore(today)
+    /** Still part of the timetable: an end date is only ever set when a class is dropped or replaced. */
+    val isLive: Boolean get() = until == null
 
     fun overlaps(o: ClassSlot): Boolean = day == o.day && startMin < o.startMin + o.minutes && o.startMin < startMin + minutes
 
@@ -153,7 +153,7 @@ object ClassRules {
         val big = words.filter { it.length > 3 || words.size == 1 }
         return when {
             big.size >= 2 -> big.take(4).joinToString("") { it.first().uppercase() }
-            else -> (big.firstOrNull() ?: words.firstOrNull().orEmpty()).take(5)
+            else -> (big.firstOrNull() ?: words.firstOrNull().orEmpty()).take(7)
         }
     }
 

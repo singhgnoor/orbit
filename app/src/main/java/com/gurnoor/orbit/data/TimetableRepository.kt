@@ -79,14 +79,14 @@ class TimetableRepository(private val c: AppContainer) {
                 val all = byCourse[course.id].orEmpty().map { it.toSlot(course) }
                 for (slot in all) {
                     val ref = ref(slot.id)
-                    val live = slot.isLive(today)
+                    val live = slot.isLive
                     if (ref in signatures) {
                         if (live) written++
                         val was = signatures[ref]
                         if (was != null && slot.meets(sem.term) && was != event(course, slot, sem.term, s).signature) pending++
                     } else if (live && slot.meets(sem.term)) pending++
                 }
-                val live = all.filter { it.isLive(today) }
+                val live = all.filter { it.isLive }
                 // A dropped subject has nothing left to show; its past weeks stay on the calendar.
                 if (live.isEmpty() && all.isNotEmpty()) null else Subject(course, live, colour(course, s))
             }
@@ -102,8 +102,7 @@ class TimetableRepository(private val c: AppContainer) {
     /** The subject to edit, or null when it's gone. */
     suspend fun subject(id: Long): Subject? {
         val course = dao.course(id) ?: return null
-        val today = c.clock.now().toLocalDate()
-        return Subject(course, dao.slotsOf(id).map { it.toSlot(course) }.filter { it.isLive(today) }, colour(course, c.settings.current()))
+        return Subject(course, dao.slotsOf(id).map { it.toSlot(course) }.filter { it.isLive }, colour(course, c.settings.current()))
     }
 
     /** True when at least one of its classes has begun, so dropping it asks one question (§5.5). */
@@ -117,8 +116,7 @@ class TimetableRepository(private val c: AppContainer) {
     suspend fun save(course: CourseEntity, times: List<ClassTime>): ClassResult = lock.withLock {
         val sem = if (course.id == 0L) ensureSemester() else dao.semester(course.semesterId) ?: ensureSemester()
         val before = snapshot(course.id)
-        val today = c.clock.now().toLocalDate()
-        val old = before.slots.map { it.toSlot(before.course!!) }.filter { it.isLive(today) }
+        val old = before.slots.map { it.toSlot(before.course!!) }.filter { it.isLive }
         val changes = ClassRules.changes(old, times, sem.term, c.clock.now())
         val id = c.db.withTransaction {
             // Rooms belong to the times now, so the old shared one is copied down first.
@@ -129,7 +127,7 @@ class TimetableRepository(private val c: AppContainer) {
             if (row.id == 0L) dao.insertCourse(row) else { dao.updateCourse(row); row.id }
         }
         apply(id, changes)
-        val ok = sync(dao.slotsOf(id).filter { it.toSlot(null).isLive(today) || ref(it.id).let { r -> dao.eventByRef(r) != null } }.map { it.id })
+        val ok = sync(dao.slotsOf(id).filter { it.toSlot(null).isLive || ref(it.id).let { r -> dao.eventByRef(r) != null } }.map { it.id })
         ClassResult(ClassUndo(id, before.course, before.slots, before.onCalendar), ok)
     }
 
@@ -138,9 +136,8 @@ class TimetableRepository(private val c: AppContainer) {
         val before = snapshot(id)
         val course = before.course ?: return@withLock null
         val term = dao.semester(course.semesterId)?.term ?: return@withLock null
-        val today = c.clock.now().toLocalDate()
         val all = before.slots.map { it.toSlot(course) }
-        val changes = if (wholeTerm) SlotChanges(emptyList(), emptyList(), all) else ClassRules.drop(all.filter { it.isLive(today) }, term, c.clock.now())
+        val changes = if (wholeTerm) SlotChanges(emptyList(), emptyList(), all) else ClassRules.drop(all.filter { it.isLive }, term, c.clock.now())
         apply(id, changes)
         if (dao.slotsOf(id).isEmpty()) dao.deleteCourse(id)
         val ok = sync(changes.update.map { it.id }.filter { it in before.onCalendar })
@@ -180,10 +177,9 @@ class TimetableRepository(private val c: AppContainer) {
     /** "Add them": everything running that the calendar doesn't have in its current form. */
     suspend fun addMissing(): Boolean = lock.withLock {
         val sem = dao.latestSemesterOnce() ?: return@withLock true
-        val today = c.clock.now().toLocalDate()
         val rows = dao.slotsOnce(sem.id)
         val on = onCalendar(rows)
-        sync(rows.filter { it.id in on || it.toSlot(null).isLive(today) }.map { it.id })
+        sync(rows.filter { it.id in on || it.toSlot(null).isLive }.map { it.id })
     }
 
     suspend fun setReminder(minutes: Int?): Boolean = lock.withLock {
