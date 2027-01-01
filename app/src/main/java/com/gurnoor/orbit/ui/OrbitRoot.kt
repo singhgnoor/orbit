@@ -101,6 +101,8 @@ private const val MENU_DELAY_MS = 900L
 /** Orbit 3 · Shape your day (full screen, no nav bar). [epochDay] = the logical date; [shift] opens Shift the rest. */
 @Serializable data class ShapeRoute(val epochDay: Long, val shift: Boolean = false, val thenWindDown: Boolean = false)
 @Serializable object EverydayRoute
+/** Orbit 4 · Your week (W1). [current] = this week also on a Sunday, when it opens on the coming one otherwise. */
+@Serializable data class WeekRoute(val current: Boolean = false)
 /** Orbit 3 · Phone (P1), from the drawer and the evening's phone line. */
 @Serializable object PhoneRoute
 /** Orbit 3.1 · What your week holds, and the gate before a new yes ([dumpId] = the thought it came from). */
@@ -154,6 +156,7 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     this == null -> null
     hasRoute<TodayRoute>() -> DrawerDestination.Today
     hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() || hasRoute<EveningRoute>() || hasRoute<ShapeRoute>() -> DrawerDestination.Plan
+    hasRoute<WeekRoute>() -> DrawerDestination.Week
     hasRoute<PhoneRoute>() -> DrawerDestination.Phone
     hasRoute<ClassesRoute>() || hasRoute<ClassRoute>() -> DrawerDestination.Classes
     hasRoute<CoursesRoute>() || hasRoute<CourseRoute>() -> DrawerDestination.Courses
@@ -236,6 +239,7 @@ fun OrbitRoot(
                     nav.goTop(
                         when (d) {
                             DrawerDestination.Today -> TodayRoute
+                            DrawerDestination.Week -> WeekRoute()
                             DrawerDestination.Plan -> PlanRoute()
                             DrawerDestination.Habits -> LogRoute()
                             DrawerDestination.Dump -> DumpRoute
@@ -295,6 +299,7 @@ fun OrbitRoot(
                         onDump = { nav.goTab(DumpRoute) },
                         onCloseDay = { nav.navigate(EveningRoute(alone = true)) },
                         onShape = { shift -> nav.navigate(ShapeRoute(container.clock.today().toEpochDay(), shift = shift)) },
+                        onWeek = { current -> nav.navigate(WeekRoute(current)) },
                     )
                 } }
                 composable<PhoneRoute> {

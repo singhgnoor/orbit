@@ -59,9 +59,13 @@ Orbit plans tomorrow well, but nothing held a **count with flexible days**. Ever
 Full screen, from Today and from the side menu (**Your week**, after Today). Not a new tab. Log's "Week" view stays what it is: it looks back, this looks ahead.
 - **Hero** (the one powder block): this week's rhythms, each with "2 done · 2 planned".
 - **Seven rows**, Monday to Sunday: the day, bars for what's on it, sessions, and "about 5 h free". Free time uses `CommitmentLoad.freeMinutes`, so it's the same number as on Commitments. With no calendar access, leave it out.
-- **Drag** a session to another day; tap it for an exact time, **Let it go** or **Remove**. Every drag has a TalkBack action. A clash is a GentleNote.
+- **This week · Next week.** It opens on the week to plan: on Sunday the coming one. Tapping one of today's sessions always opens this week.
+- **Hold and drag** a session to another day. It keeps its time if that's free there, else it takes the nearest free one. Every day it may go to is also a TalkBack action.
+- **Tap** it for the day, an exact time and the length, or **One fewer this week**. A time that meets something else gets a GentleNote with the nearest free one, and may be kept. A session whose day went by only has **Let it go**.
+- **Tap a rhythm** in the hero for this week's number (Not this week, or 1 to 7).
+- What's dashed and on screen stays put: a change in the calendar never moves it. **Same as last week** and **Suggest again** replace it.
 - **This week's things:** the list and a field to add one.
-- **Primary (the one orange element): Set the week.** It saves the dashed sessions and writes them. One Undo.
+- **Primary (the one orange element): Set the week.** It saves the dashed sessions exactly as shown and writes them. One Undo. The button is only there while something is dashed.
 
 ## 6. This week's things
 - `tasks.weekOf` = the Monday of the week. Set from Your week, Dump ("This week") or the task sheet.
@@ -100,7 +104,7 @@ The encrypted backup copies the whole database, so it needs no change.
 ## 11. Milestones
 - [x] **1** · This spec, `WeekPlanner` with tests, database 11
 - [x] **2** · Weekly rhythms: the sheet, Log, Today and day planning
-- [ ] **3** · Your week, dragging, calendar writes. First check on the phone that class events and cleared dates reach real Google Calendar.
+- [x] **3** · Your week, dragging, calendar writes. Still to check on the phone: `WeekFlowTest`, and that class events and cleared dates reach real Google Calendar.
 - [ ] **4** · Sunday's step, this week's things, intentions
 - [ ] **5** · Bug pass, README, version 4.0
 

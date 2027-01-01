@@ -36,6 +36,11 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
             onEveryday = { nav.navigate(EverydayRoute) },
         )
     }
+    composable<WeekRoute> { back ->
+        val current = back.toRoute<WeekRoute>().current
+        val vm: com.gurnoor.orbit.ui.week.WeekViewModel = viewModel { com.gurnoor.orbit.ui.week.WeekViewModel(container, current) }
+        Page { com.gurnoor.orbit.ui.week.WeekEntry(vm) }
+    }
     composable<EverydayRoute> {
         val vm: com.gurnoor.orbit.ui.shape.EverydayViewModel = viewModel { com.gurnoor.orbit.ui.shape.EverydayViewModel(container) }
         com.gurnoor.orbit.ui.shape.EverydayScreen(vm, onDone = { nav.popBackStack() })

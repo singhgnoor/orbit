@@ -312,6 +312,14 @@ class WeekRepository(private val c: AppContainer) {
         if (times <= 0) ahead(habitId, weekStart.plusDays(6)).filter { !it.date.isBefore(weekStart) }.forEach { delete(it) }
     }
 
+    /** "One fewer this week": the number goes down, and so does [session] if it was already saved. */
+    suspend fun oneFewer(weekStart: LocalDate, habitId: Long, session: Long?): WeekResult = change {
+        week(weekStart)
+        val r = db.habits().activeOnce().weekly(dao.rhythmsOnce(weekStart)).firstOrNull { it.id == habitId } ?: return@change
+        dao.upsertRhythm(WeekRhythmEntity(weekStart, habitId, (r.times - 1).coerceAtLeast(0)))
+        session?.let { dao.session(it) }?.let { delete(it) }
+    }
+
     /** Saves a rhythm. Back to every day = no sessions any more; a new name follows onto the calendar. */
     suspend fun saveRhythm(h: HabitEntity): WeekResult = change {
         val old = if (h.id == 0L) null else db.habits().byId(h.id)

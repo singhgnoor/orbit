@@ -99,7 +99,7 @@ data class TodayActions(
     val onSession: (TodaySession) -> Unit = {},
     val onMoveSession: (SessionOffer) -> Unit = {},
     val onLetSessionGo: (SessionOffer) -> Unit = {},
-    val onWeek: () -> Unit = {},
+    val onWeek: (current: Boolean) -> Unit = {},
 )
 
 @Composable
@@ -198,7 +198,7 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?
         val slipped = ui.tasks.any { it.status == TaskStatus.OPEN && it.scheduledEnd?.isBefore(nowI) == true }
         Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.md)) {
             com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.shape_title), { a.onShape(false) })
-            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.week_open), a.onWeek)
+            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.week_open), { a.onWeek(false) })
             if (slipped) com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.shift_link), { a.onShape(true) }, color = OrbitTheme.colors.textSecondary)
         }
     }
@@ -212,7 +212,7 @@ private fun LazyListScope.rhythms(ui: TodayUi, a: TodayActions) {
             val ctx = LocalContext.current
             TaskRow(
                 s.habit.name, stringResource(R.string.week_session_line, hhmm(s.session.start), ctx.longDuration(s.session.minutes.toLong())),
-                s.done, { a.onSession(s) }, onClick = a.onWeek,
+                s.done, { a.onSession(s) }, onClick = { a.onWeek(true) },
             )
         }
     }
@@ -433,7 +433,7 @@ private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions, day: PlannedDay?) 
     }
     rhythms(ui, a)
     day?.let { yourDay(it, a) }
-    item(key = "week-link") { com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.week_open), a.onWeek) }
+    item(key = "week-link") { com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.week_open), { a.onWeek(false) }) }
     if (ui.inbox.isNotEmpty()) {
         item(key = "head-header") {
             SectionHeader(

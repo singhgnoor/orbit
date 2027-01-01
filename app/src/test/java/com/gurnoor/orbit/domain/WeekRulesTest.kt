@@ -113,4 +113,59 @@ class WeekRulesTest {
         assertEquals(RhythmWeek(0, 1), WeekPlanner.count(7, week))
         assertEquals(3, WeekPlanner.toPlace(WeeklyRhythm(7, "Gym", 4, 60), week))
     }
+
+    // ---------- on screen ----------
+
+    private val mon = Weeks.start(wed)
+    private val gymRhythm = WeeklyRhythm(7, "Gym", 3, 60, PartOfDay.EVENING.window)
+    private fun week(busy: Map<LocalDate, List<Span>> = emptyMap(), sessions: List<RhythmSession> = emptyList(), today: LocalDate = mon, rest: Set<LocalDate> = emptySet()) =
+        WeekPlanner.Week(Weeks.days(mon).map { WeekDay(it, busy[it].orEmpty(), it in rest) }, today, 300, sessions)
+
+    @Test fun aDraggedSessionStaysPutWhenTheCalendarChanges() {
+        val first = WeekPlanner.shown(listOf(gymRhythm), week(), emptyList())
+        assertEquals(3, first.size)
+        val dragged = first.map { if (it == first[0]) it.copy(date = mon.plusDays(6), span = Span(1100, 1160)) else it }
+        // A class turns up right under one of them: what's on screen doesn't jump.
+        val later = WeekPlanner.shown(listOf(gymRhythm), week(mapOf(dragged[1].date to listOf(Span(1000, 1300)))), dragged)
+        assertEquals(dragged.toSet(), later.toSet())
+        assertTrue(WeekPlanner.meets(dragged[1], week(mapOf(dragged[1].date to listOf(dragged[1].span))), dragged - dragged[1]))
+        assertFalse(WeekPlanner.meets(dragged[1], week(), dragged - dragged[1]))
+    }
+
+    @Test fun aLowerNumberTakesDraftsAway() {
+        val three = WeekPlanner.shown(listOf(gymRhythm), week(), emptyList())
+        assertEquals(three.take(2), WeekPlanner.shown(listOf(gymRhythm.copy(times = 2)), week(), three))
+        assertEquals(emptyList<RhythmSession>(), WeekPlanner.shown(listOf(gymRhythm.copy(times = 0)), week(), three))
+        assertEquals(emptyList<RhythmSession>(), WeekPlanner.shown(emptyList(), week(), three))
+    }
+
+    @Test fun savingADraftNeverShowsItTwice() {
+        val three = WeekPlanner.shown(listOf(gymRhythm), week(), emptyList())
+        val saved = three.mapIndexed { i, s -> s.copy(id = i + 1L) }
+        assertEquals(emptyList<RhythmSession>(), WeekPlanner.shown(listOf(gymRhythm), week(sessions = saved), three))
+    }
+
+    @Test fun whereASessionMayGo() {
+        val saved = RhythmSession(7, wed, Span(1080, 1140), 1)
+        val w = week(sessions = listOf(saved), today = mon.plusDays(1), rest = setOf(mon.plusDays(3)))
+        assertFalse(WeekPlanner.canHold(7, wed, w, emptyList()))
+        assertFalse(WeekPlanner.canHold(7, mon, w, emptyList()))
+        // My own choice: a rest day is fine.
+        assertTrue(WeekPlanner.canHold(7, mon.plusDays(3), w, emptyList()))
+        assertFalse(WeekPlanner.canHold(7, mon.plusDays(3), w, listOf(RhythmSession(7, mon.plusDays(3), Span(600, 660)))))
+        assertTrue(WeekPlanner.canHold(8, wed, w, emptyList()))
+        assertFalse(WeekPlanner.canHold(7, mon.plusWeeks(1), w, emptyList()))
+    }
+
+    @Test fun aDroppedSessionTakesTheNearestFreeTime() {
+        val thu = mon.plusDays(3)
+        val w = week(mapOf(thu to listOf(Span(1080, 1140))))
+        assertEquals(Span(1140, 1200), WeekPlanner.timeOn(gymRhythm, thu, 1110, 60, w, emptyList()))
+        assertEquals(Span(1110, 1170), WeekPlanner.timeOn(gymRhythm, mon.plusDays(4), 1110, 60, w, emptyList()))
+        // Nothing free: it stays where I dropped it.
+        assertEquals(Span(1110, 1170), WeekPlanner.timeOn(gymRhythm, thu, 1110, 60, week(mapOf(thu to listOf(Span(0, 1560)))), emptyList()))
+        // Another session is in the way too, but its own old place isn't.
+        val other = RhythmSession(8, mon.plusDays(4), Span(1080, 1140), 5)
+        assertEquals(Span(1140, 1200), WeekPlanner.timeOn(gymRhythm, mon.plusDays(4), 1110, 60, week(sessions = listOf(other)), listOf(other)))
+    }
 }

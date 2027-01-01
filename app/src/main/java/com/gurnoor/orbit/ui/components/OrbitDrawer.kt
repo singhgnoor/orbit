@@ -52,7 +52,7 @@ import com.gurnoor.orbit.ui.theme.OrbitTheme
 val LocalOpenDrawer = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Every place the side menu can take you. */
-enum class DrawerDestination { Today, Plan, Habits, Dump, Notes, Classes, Courses, Phone, Commitments, Decisions, Settings }
+enum class DrawerDestination { Today, Week, Plan, Habits, Dump, Notes, Classes, Courses, Phone, Commitments, Decisions, Settings }
 
 /** The three-line menu button at the top-left of a screen. Its glyph lines up with the 24dp text edge. */
 @Composable
@@ -119,6 +119,7 @@ fun OrbitDrawerContent(
         Spacer(Modifier.height(OrbitTheme.spacing.xl))
 
         DrawerItem(stringResource(R.string.drawer_today), OrbitIcons.Home, selected == DrawerDestination.Today) { onSelect(DrawerDestination.Today) }
+        DrawerItem(stringResource(R.string.week_open), OrbitIcons.Calendar, selected == DrawerDestination.Week) { onSelect(DrawerDestination.Week) }
         DrawerItem(stringResource(R.string.drawer_plan), OrbitIcons.CalendarCheck, selected == DrawerDestination.Plan) { onSelect(DrawerDestination.Plan) }
         DrawerItem(stringResource(R.string.drawer_habits), OrbitIcons.Flame, selected == DrawerDestination.Habits) { onSelect(DrawerDestination.Habits) }
         DrawerItem(stringResource(R.string.drawer_dump), OrbitIcons.Pen, selected == DrawerDestination.Dump) { onSelect(DrawerDestination.Dump) }

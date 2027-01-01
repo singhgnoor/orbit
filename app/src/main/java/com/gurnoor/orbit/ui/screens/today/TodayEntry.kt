@@ -55,7 +55,7 @@ fun TodayEntry(
     onDump: () -> Unit,
     onCloseDay: () -> Unit = {},
     onShape: (shift: Boolean) -> Unit = {},
-    onWeek: () -> Unit = {},
+    onWeek: (current: Boolean) -> Unit = {},
 ) {
     val vm: TodayViewModel = viewModel { TodayViewModel(container, container.todayEvents()) }
     val ui by vm.ui.collectAsStateWithLifecycle()

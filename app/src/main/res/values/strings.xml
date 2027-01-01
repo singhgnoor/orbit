@@ -640,4 +640,52 @@
     <string name="week_snack_moved">Moved.</string>
     <string name="week_snack_let_go">Let go.</string>
     <string name="week_snack_trouble">Saved in Orbit. The calendar couldn\'t be reached just now.</string>
+    <string name="week_range">%1$s – %2$s</string>
+    <string name="week_this">This week</string>
+    <string name="week_next">Next week</string>
+    <string name="week_set">Set the week</string>
+    <string name="week_days">The days</string>
+    <string name="week_same_as_last">Same as last week</string>
+    <string name="week_suggest_again">Suggest again</string>
+    <string name="week_dashed_caption">Dashed ones are only ideas. Hold one to move it, or tap it.</string>
+    <string name="week_hero_kicker">Your rhythms</string>
+    <string name="week_hero_empty">What would you like more of?</string>
+    <string name="week_hero_empty_body">Say how often, like the gym four times a week, and Orbit finds the times.</string>
+    <string name="week_add_rhythm">Add a weekly rhythm</string>
+    <string name="week_add_another">Add another</string>
+    <string name="week_not_this_week">Not this week</string>
+    <string name="week_number_cd">Change how often this week</string>
+    <plurals name="week_fit">
+        <item quantity="one">%1$d fits this week.</item>
+        <item quantity="other">%1$d fit this week.</item>
+    </plurals>
+    <string name="week_today">Today</string>
+    <string name="week_full_day">a full day</string>
+    <string name="week_free_day">about %1$d h free</string>
+    <plurals name="week_things_cd">
+        <item quantity="one">%1$d thing on it</item>
+        <item quantity="other">%1$d things on it</item>
+    </plurals>
+    <string name="week_meets">%1$s meets something else at that time.</string>
+    <string name="week_pill_cd">%1$s, %2$s %3$s, %4$s</string>
+    <string name="week_pill_suggested_cd">Suggestion: %1$s, %2$s %3$s, %4$s</string>
+    <string name="week_move_to">Move to %1$s</string>
+    <string name="week_note_free">Something else is on then. %1$s is free.</string>
+    <string name="week_note_meets">Something else is on then. That\'s fine too.</string>
+    <string name="week_one_fewer">One fewer this week</string>
+    <string name="week_number_title">%1$s this week</string>
+    <plurals name="week_number_caption">
+        <item quantity="one">Only this week changes. Usually it\'s once.</item>
+        <item quantity="other">Only this week changes. Usually it\'s %1$d times.</item>
+    </plurals>
+    <string name="week_change_rhythm">Change the rhythm itself</string>
+    <plurals name="week_only_orbit">
+        <item quantity="one">%1$d session is only in Orbit</item>
+        <item quantity="other">%1$d sessions are only in Orbit</item>
+    </plurals>
+    <string name="week_only_orbit_body">Your calendar doesn\'t have it yet.</string>
+    <string name="week_only_orbit_action">Add</string>
+    <string name="week_snack_set">Your week is set.</string>
+    <string name="week_snack_number">This week is changed.</string>
+    <string name="week_snack_added">On your calendar now.</string>
 </resources>

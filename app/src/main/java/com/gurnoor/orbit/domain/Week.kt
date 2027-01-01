@@ -115,12 +115,8 @@ object WeekPlanner {
             val r = byId[old.rhythmId] ?: continue
             val day = byDate[old.date.plusWeeks(1)] ?: continue
             if (out.count { it.rhythmId == r.id } >= toPlace(r, week) || !isOpen(r, day, week, out)) continue
-            val busy = busy(day, week, out)
-            // A time dragged outside the part of the day was a choice too, so it may stay there.
-            val from = maxOf(minOf(r.window.start, old.span.start), earliest(day, week))
-            val to = maxOf(r.window.end, old.span.start + r.minutes)
-            val start = ShapeMath.nearestFree(maxOf(old.span.start, from), r.minutes, busy, from, to) ?: continue
-            out += RhythmSession(r.id, day.date, Span(start, start + r.minutes))
+            val span = near(r, old.span.start, r.minutes, day, week, out) ?: continue
+            out += RhythmSession(r.id, day.date, span)
         }
         // The copies count as placed while the rest finds its days.
         return (out + suggest(rhythms, week.copy(sessions = week.sessions + out))).sortedWith(ORDER)
@@ -150,6 +146,45 @@ object WeekPlanner {
         everyday: List<EverydayBlock>, overrides: List<EverydayOverride> = emptyList(),
     ): List<Span> = events.map { it.span } + tasks +
         EverydayPlacer.place(everyday, date.dayOfWeek, events, tasks + sessions, overrides).map { it.span }
+
+    /**
+     * The dashed sessions on screen: the [draft] (dragged, or copied from last week) exactly as it was
+     * left, and suggestions for whatever still has no place. A draft only goes when its day or its
+     * number no longer allows it.
+     */
+    fun shown(rhythms: List<WeeklyRhythm>, week: Week, draft: List<RhythmSession>): List<RhythmSession> {
+        val kept = ArrayList<RhythmSession>()
+        for (s in draft) {
+            val r = rhythms.firstOrNull { it.id == s.rhythmId } ?: continue
+            if (canHold(r.id, s.date, week, kept) && kept.count { it.rhythmId == r.id } < toPlace(r, week)) kept += s
+        }
+        return (kept + suggest(rhythms, week.copy(sessions = week.sessions + kept))).sortedWith(ORDER)
+    }
+
+    /** Whether I can put a session there myself: also on a rest day, but never in the past or twice a day. */
+    fun canHold(rhythm: Long, date: LocalDate, week: Week, others: List<RhythmSession>): Boolean =
+        week.days.any { it.date == date } && !date.isBefore(week.today) && date !in week.doneDates(rhythm) &&
+            (week.sessions + others).none { it.rhythmId == rhythm && it.date == date }
+
+    /**
+     * The time a session gets when it's put on [date]: as near as possible to [wanted], or [wanted]
+     * itself when nothing is free. [others] = everything else that has a place, saved or dashed.
+     */
+    fun timeOn(r: WeeklyRhythm, date: LocalDate, wanted: Int, minutes: Int, week: Week, others: List<RhythmSession>): Span {
+        val day = week.days.first { it.date == date }
+        return near(r, wanted, minutes, day, week.copy(sessions = emptyList()), others) ?: Span(wanted, wanted + minutes)
+    }
+
+    /** A time dragged outside the part of the day was a choice too, so it may stay there. */
+    private fun near(r: WeeklyRhythm, wanted: Int, minutes: Int, day: WeekDay, week: Week, placed: List<RhythmSession>): Span? {
+        val from = maxOf(minOf(r.window.start, wanted), earliest(day, week))
+        val to = maxOf(r.window.end, wanted + minutes)
+        return ShapeMath.nearestFree(maxOf(wanted, from), minutes, busy(day, week, placed), from, to)?.let { Span(it, it + minutes) }
+    }
+
+    /** Something else is on at that time. Only ever a note. */
+    fun meets(s: RhythmSession, week: Week, others: List<RhythmSession>): Boolean =
+        week.days.firstOrNull { it.date == s.date }?.let { d -> busy(d, week.copy(sessions = emptyList()), others).any { it.overlaps(s.span) } } == true
 
     // ---------- days ----------
 
