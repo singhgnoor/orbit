@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -29,6 +30,7 @@ import com.gurnoor.orbit.R
 import com.gurnoor.orbit.ui.components.OrbitIcons
 import com.gurnoor.orbit.ui.components.OrbitSheet
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -58,6 +60,11 @@ fun MonthGrid(month: YearMonth, onMonth: (YearMonth) -> Unit, isOn: (LocalDate) 
         Icon(OrbitIcons.ArrowRight, stringResource(R.string.cd_month_after), tint = c.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.touchTarget).clip(OrbitTheme.shapes.pill).clickable(role = Role.Button) { onMonth(month.plusMonths(1)) }.padding(OrbitTheme.spacing.sm))
     }
     Spacer(Modifier.height(OrbitTheme.spacing.xs))
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+        DayOfWeek.entries.forEach { d ->
+            Text(d.getDisplayName(TextStyle.NARROW, Locale.ENGLISH), style = OrbitTheme.type.label11, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        }
+    }
     val lead = month.atDay(1).dayOfWeek.value - 1
     val cells = List(lead) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
     cells.chunked(7).forEach { week ->
