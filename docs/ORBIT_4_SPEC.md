@@ -19,7 +19,7 @@ Orbit plans tomorrow well, but nothing held a **count with flexible days**. Ever
 1. **The week starts on Monday at 04:00.** At 00:30 on Monday it's still Sunday.
 2. **Done is the normal check-in** (`habit_checks`), with the same XP. There is no second record of it. A check-in on a day with no session counts just as much.
 3. **One session of a rhythm a day.**
-4. **Nothing is missed.** A session whose day has passed without a check-in gets no label, mark or count. While the week has room, Orbit may offer another time once: **Move it** · **Let it go**. On Monday everything starts fresh and nothing is carried over.
+4. **Nothing is missed.** A session whose day has passed without a check-in gets no label, mark or count. While the week has room, Orbit may offer another time, one offer per session, there until it's answered or the week ends: **Move it** · **Let it go**. On Monday everything starts fresh and nothing is carried over.
 5. **Today's session is still on all day**, also after its time: maybe it just isn't ticked yet.
 6. **Counts are positive:** "2 done · 2 planned". Never "2 left", never "2/4" on the new screens.
 7. **A full week is fine.** When fewer sessions fit: "3 fit this week." Nothing more.

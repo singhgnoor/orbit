@@ -76,6 +76,11 @@ class WeekPlannerTest {
         assertEquals(listOf(WEDNESDAY), WeekPlanner.suggest(listOf(gym.copy(times = 1)), week(busy = busy)).days())
     }
 
+    @Test fun theHoursAlreadyGoneTodayArentFree() {
+        val w = week(today = on(FRIDAY), now = at(18), busy = mapOf(SATURDAY to listOf(Span(at(9), at(12))), SUNDAY to allDay))
+        assertEquals(listOf(SATURDAY), WeekPlanner.suggest(listOf(gym.copy(times = 1)), w).days())
+    }
+
     @Test fun favouriteDaysComeFirst() {
         val r = gym.copy(times = 3, preferredDays = 0b0000111)
         assertEquals(listOf(MONDAY, TUESDAY, WEDNESDAY), WeekPlanner.suggest(listOf(r), week()).days())
@@ -244,6 +249,12 @@ class WeekPlannerTest {
         assertEquals(2, s.size)
         assertTrue(s.none { it.date.isBefore(on(THURSDAY)) })
         assertTrue(FRIDAY in s.days())
+    }
+
+    @Test fun aCopiedTimeThatIsAlreadyPastTodayMovesToLaterToday() {
+        val s = WeekPlanner.sameAsLastWeek(listOf(gym.copy(times = 1)), listOf(last(MONDAY, at(17))), week(today = mon, now = at(20)))
+        assertEquals(mon, s.single().date)
+        assertEquals(at(20), s.single().span.start)
     }
 
     // ---------- the rest ----------

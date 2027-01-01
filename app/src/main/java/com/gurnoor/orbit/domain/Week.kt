@@ -115,7 +115,7 @@ object WeekPlanner {
             // A time dragged outside the part of the day was a choice too, so it may stay there.
             val from = maxOf(minOf(r.window.start, old.span.start), earliest(day, week))
             val to = maxOf(r.window.end, old.span.start + r.minutes)
-            val start = ShapeMath.nearestFree(old.span.start, r.minutes, busy, from, to) ?: continue
+            val start = ShapeMath.nearestFree(maxOf(old.span.start, from), r.minutes, busy, from, to) ?: continue
             out += RhythmSession(r.id, day.date, Span(start, start + r.minutes))
         }
         // The copies count as placed while the rest finds its days.
@@ -123,7 +123,7 @@ object WeekPlanner {
     }
 
     /**
-     * Passed sessions with another time this week (§2.4): one offer each, latest first, and none once
+     * Passed sessions with another time this week (§2.4): one offer each, until answered or the week ends, latest first, and none once
      * check-ins on other days have already made up the number.
      */
     fun moves(rhythms: List<WeeklyRhythm>, week: Week): List<Pair<RhythmSession, RhythmSession>> {
@@ -151,7 +151,8 @@ object WeekPlanner {
     private fun choose(r: WeeklyRhythm, open: Map<WeekDay, Span>, need: Int, week: Week, placed: List<RhythmSession>): List<RhythmSession> {
         val taken = week.doneDates(r.id) + week.ahead(r.id).map { it.date }
         val free = open.keys.associateWith { d ->
-            ShapeMath.summary(busy(d, week, placed), emptyList(), PartOfDay.ANY.from, PartOfDay.ANY.to).freeMinutes
+            // What's already gone of today isn't free any more.
+            ShapeMath.summary(busy(d, week, placed) + Span(0, earliest(d, week)), emptyList(), PartOfDay.ANY.from, PartOfDay.ANY.to).freeMinutes
         }
         // At most 35 ways to pick days from seven, so look at all of them. They come earliest first and
         // minWith keeps the first of equals, which is rule 4.
