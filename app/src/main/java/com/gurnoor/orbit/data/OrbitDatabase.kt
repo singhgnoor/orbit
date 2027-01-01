@@ -12,11 +12,11 @@ import androidx.room.TypeConverters
         HabitCheckEntity::class, RestDayEntity::class, DayPlanEntity::class, XpEventEntity::class,
         TreatEntity::class, TreatRedemptionEntity::class, IntentionEntity::class, DropEventEntity::class,
         MoodEntryEntity::class, SleepEntryEntity::class,
-        OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class, DayOffEntity::class,
+        OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class, DayOffEntity::class, StudyPlanEntity::class, StudySlotEntity::class,
         TaskReviewEntity::class, EverydayBlockEntity::class, EverydayOverrideEntity::class, TaskDurationEntity::class,
         CommitmentEntity::class, CommitmentChangeEntity::class, DecisionEntity::class, DecisionNoteEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -31,6 +31,7 @@ abstract class OrbitDatabase : RoomDatabase() {
     abstract fun drops(): DropDao
     abstract fun log(): LogDao
     abstract fun calendar(): CalendarDao
+    abstract fun study(): StudyDao
     /** Orbit 3: everyday blocks, their day overrides, Look back rows and learned durations. */
     abstract fun shape(): ShapeDao
     /** Orbit 3.1. */

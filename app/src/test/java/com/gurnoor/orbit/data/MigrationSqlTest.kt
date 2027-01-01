@@ -74,4 +74,6 @@ class MigrationSqlTest {
     }
 
     @Test fun v9AddsOnlyDaysOff() = onlyNewTables(8, 9, setOf("days_off"), Migrations.CREATE_9)
+
+    @Test fun v10AddsOnlyCourses() = onlyNewTables(9, 10, setOf("study_plans", "study_slots"), Migrations.CREATE_10)
 }

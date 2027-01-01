@@ -32,6 +32,12 @@ class DaysOffRepository(private val c: AppContainer) {
     private val dao get() = c.db.calendar()
     private val lock = Mutex()
 
+    /** Edits the rows, then classes and study sessions both flow around the new days. */
+    private suspend fun <T> change(block: suspend () -> T): Pair<T, Boolean> {
+        val (inner, study) = c.study.withDaysOff { c.timetable.withDaysOff(block) }
+        return inner.first to (inner.second && study)
+    }
+
     private fun today() = c.clock.now().toLocalDate()
 
     /** Today and ahead. Days off that are over stay saved, so their weeks never change. */
@@ -39,7 +45,7 @@ class DaysOffRepository(private val c: AppContainer) {
 
     suspend fun save(d: DayOffEntity, clearBlocks: Boolean): DayOffResult = lock.withLock {
         val before = if (d.id == 0L) null else dao.dayOff(d.id)
-        val (id, ok) = c.timetable.withDaysOff { if (before == null) dao.insertDayOff(d.copy(id = 0)) else d.id.also { dao.upsertDayOff(d) } }
+        val (id, ok) = change { if (before == null) dao.insertDayOff(d.copy(id = 0)) else d.id.also { dao.upsertDayOff(d) } }
         val line = syncLine(d.copy(id = id))
         val blocks = if (clearBlocks) clear(blocks(d.range)) else emptyList()
         DayOffResult(DayOffUndo(id, before, blocks), ok && line)
@@ -50,13 +56,13 @@ class DaysOffRepository(private val c: AppContainer) {
         val before = dao.dayOff(id) ?: return@withLock null
         val begun = before.fromDate.isBefore(today())
         val kept = before.copy(toDate = today().minusDays(1))
-        val (_, ok) = c.timetable.withDaysOff { if (begun) dao.upsertDayOff(kept) else dao.deleteDayOff(id) }
+        val (_, ok) = change { if (begun) dao.upsertDayOff(kept) else dao.deleteDayOff(id) }
         val line = syncLine(if (begun) kept else before.copy(onCalendar = false))
         DayOffResult(DayOffUndo(id, before, emptyList()), ok && line)
     }
 
     suspend fun undo(u: DayOffUndo): Boolean = lock.withLock {
-        val (_, ok) = c.timetable.withDaysOff { if (u.before == null) dao.deleteDayOff(u.id) else dao.upsertDayOff(u.before) }
+        val (_, ok) = change { if (u.before == null) dao.deleteDayOff(u.id) else dao.upsertDayOff(u.before) }
         val line = u.before?.let { syncLine(it) } ?: run { dao.eventByRef(ref(u.id))?.let { c.calendarService.remove(it.id) }; true }
         u.blocks.forEach { restore(it) }
         ok && line

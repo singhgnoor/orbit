@@ -359,6 +359,40 @@ data class DayOffEntity(
     val onCalendar: Boolean = false,
 )
 
+/** An online course being studied (COURSES_SPEC). [minutesLeft] was true at [countedAt]. */
+@Entity(tableName = "study_plans")
+data class StudyPlanEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val link: String? = null,
+    val minutesLeft: Int,
+    val countedAt: LocalDateTime,
+    val firstDay: LocalDate,
+    /** Bit 0 = Monday … bit 6 = Sunday. */
+    val daysMask: Int,
+    val start: LocalTime,
+    val sessionMin: Int,
+    val onDaysOff: Boolean = false,
+    /** Null follows Settings → Event colours → Focus. */
+    val colorKey: String? = null,
+    val reminderMin: Int? = null,
+    /** Taken away, but it has sessions in the past that stay on the calendar. */
+    val removed: Boolean = false,
+)
+
+/** One weekly event of a course. With an [untilDate] it's history and carries its own times. */
+@Entity(tableName = "study_slots", indices = [Index("planId")])
+data class StudySlotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val planId: Long,
+    val dayOfWeek: Int,
+    val fromDate: LocalDate? = null,
+    val untilDate: LocalDate? = null,
+    val start: LocalTime? = null,
+    val sessionMin: Int? = null,
+    val onDaysOff: Boolean = false,
+)
+
 // ---------- Orbit 3.1 (ORBIT_3_1_SPEC §3–§5). Never deleted, never synced. ----------
 
 @Entity(tableName = "commitments", indices = [Index("status")])

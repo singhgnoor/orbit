@@ -180,5 +180,16 @@ object Migrations {
         "CREATE TABLE IF NOT EXISTS `days_off` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromDate` INTEGER NOT NULL, `toDate` INTEGER NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, `onCalendar` INTEGER NOT NULL)",
     )
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9)
+    /** 9 → 10, online courses (COURSES_SPEC): two new tables. */
+    val M9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) = CREATE_10.forEach(db::execSQL)
+    }
+
+    internal val CREATE_10 = listOf(
+        "CREATE TABLE IF NOT EXISTS `study_plans` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `link` TEXT, `minutesLeft` INTEGER NOT NULL, `countedAt` INTEGER NOT NULL, `firstDay` INTEGER NOT NULL, `daysMask` INTEGER NOT NULL, `start` INTEGER NOT NULL, `sessionMin` INTEGER NOT NULL, `onDaysOff` INTEGER NOT NULL, `colorKey` TEXT, `reminderMin` INTEGER, `removed` INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS `study_slots` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `planId` INTEGER NOT NULL, `dayOfWeek` INTEGER NOT NULL, `fromDate` INTEGER, `untilDate` INTEGER, `start` INTEGER, `sessionMin` INTEGER, `onDaysOff` INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS `index_study_slots_planId` ON `study_slots` (`planId`)",
+    )
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9, M9_10)
 }

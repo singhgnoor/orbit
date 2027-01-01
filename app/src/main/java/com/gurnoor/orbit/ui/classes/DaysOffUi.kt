@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,13 +71,13 @@ data class DayOffForm(
     }
 }
 
-/** What [range] would do: classes that make way, and blocks Orbit planned there. */
-data class DayOffEffect(val classes: Int, val blocks: Int)
+/** What the days would do: classes that make way, blocks Orbit planned there, and study sessions that move later. */
+data class DayOffEffect(val classes: Int, val blocks: Int, val sessions: Int = 0)
 
 @Composable
 fun kindName(k: DayOffKind): String = stringResource(if (k == DayOffKind.MIDSEM) R.string.off_midsem else R.string.off_holiday)
 
-private fun weekdayDate(d: LocalDate) = "${dayShort(d.dayOfWeek.value)} ${shortDay(d)}"
+fun weekdayDate(d: LocalDate) = "${dayShort(d.dayOfWeek.value)} ${shortDay(d)}"
 
 @Composable
 fun rangeText(r: DayRange): String =
@@ -134,7 +133,6 @@ fun DashedAdd(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) 
 fun DayOffSheet(
     form: DayOffForm, today: LocalDate, effect: DayOffEffect?,
     onChange: (DayOffForm) -> Unit, onSave: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit,
-    extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     val sp = OrbitTheme.spacing
     val c = OrbitTheme.colors
@@ -166,12 +164,12 @@ fun DayOffSheet(
             if (range != null && (effect?.blocks ?: 0) > 0) {
                 SwitchRow(pluralStringResource(R.plurals.off_clear_blocks, effect!!.blocks, effect.blocks), form.clearBlocks) { onChange(form.copy(clearBlocks = it)) }
             }
-            extra()
         }
         Spacer(Modifier.height(sp.sm))
         Text(
             if (range == null) stringResource(R.string.off_need_day)
-            else rangeText(range) + ". " + classesText(effect?.classes ?: 0) + ".",
+            else rangeText(range) + ". " + classesText(effect?.classes ?: 0) + "." +
+                (effect?.sessions?.takeIf { it > 0 }?.let { " " + pluralStringResource(R.plurals.off_sessions, it, it) + "." } ?: ""),
             style = OrbitTheme.type.caption, color = c.textSecondary,
         )
         Spacer(Modifier.height(sp.xs))

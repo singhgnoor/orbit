@@ -216,4 +216,15 @@ class MigrationTest {
             }
         }
     }
+
+    /** COURSES_SPEC: two empty new tables; days off stay. Also straight from 8, as 3.3 updates. */
+    @Test fun v9ToV10AddsCourses() {
+        helper.createDatabase(name, 9).use { db -> db.execSQL("INSERT INTO days_off (id, fromDate, toDate, kind, name, onCalendar) VALUES (1, 20878, 20883, 'MIDSEM', '', 1)") }
+        helper.runMigrationsAndValidate(name, 10, true, *Migrations.ALL).use { db ->
+            db.query("SELECT toDate FROM days_off").use { c -> c.moveToFirst(); assertEquals(20883, c.getInt(0)) }
+            for (t in listOf("study_plans", "study_slots")) db.query("SELECT COUNT(*) FROM `$t`").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+        helper.createDatabase(name, 8).close()
+        helper.runMigrationsAndValidate(name, 10, true, *Migrations.ALL).close()
+    }
 }

@@ -170,13 +170,16 @@ fun DayToggles(days: Set<Int>, onChange: (Set<Int>) -> Unit, modifier: Modifier 
 
 /** "Starts 10:00": label over a mono time; tap to change. */
 @Composable
-fun TimeTile(label: String, minutes: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TimeTile(label: String, minutes: Int, onClick: () -> Unit, modifier: Modifier = Modifier) = LabelTile(label, hm(minutes), onClick, modifier)
+
+@Composable
+fun LabelTile(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.clip(OrbitTheme.shapes.md).background(OrbitTheme.colors.bgCardRaised).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = OrbitTheme.spacing.md, vertical = OrbitTheme.spacing.sm),
     ) {
         Text(label, style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
-        Text(hm(minutes), style = OrbitTheme.type.monoMd, color = OrbitTheme.colors.textPrimary)
+        Text(value, style = OrbitTheme.type.monoMd, color = OrbitTheme.colors.textPrimary, maxLines = 1)
     }
 }
 

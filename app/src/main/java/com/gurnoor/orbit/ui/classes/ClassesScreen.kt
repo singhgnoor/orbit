@@ -122,7 +122,7 @@ class ClassesViewModel(private val c: AppContainer) : ViewModel() {
     suspend fun effect(f: DayOffForm): DayOffEffect? {
         val r = f.range ?: return null
         val tt = c.timetable.current.first()
-        return DayOffEffect(DaysOff.classesIn(r, tt.slots, tt.semester.term, emptyList()), c.daysOff.blocks(r).size)
+        return DayOffEffect(DaysOff.classesIn(r, tt.slots, tt.semester.term, emptyList()), c.daysOff.blocks(r).size, c.study.sessionsIn(r))
     }
 
     fun saveDayOff() {
@@ -180,7 +180,7 @@ fun ClassesScreen(vm: ClassesViewModel, onAdd: () -> Unit, onOpen: (Long) -> Uni
         // One calm line at most, and only when it's true.
         when {
             tt.ended -> item(key = "note") { GentleNote(stringResource(R.string.class_ended_title), stringResource(R.string.class_ended_body), null, {}) }
-            !ui.calendar.canRead || (!ui.calendar.fake && !ui.calendar.access.write) -> item(key = "note") { CalendarOffNote(vm::refresh) }
+            !ui.calendar.canRead || (!ui.calendar.fake && !ui.calendar.access.write) -> item(key = "note") { CalendarOffNote(stringResource(R.string.class_off_body), vm::refresh) }
             !ui.calendar.canWrite -> item(key = "note") {
                 GentleNote(stringResource(R.string.class_no_calendar_title), stringResource(R.string.class_no_calendar_body), stringResource(R.string.class_no_calendar_action), onPickCalendar)
             }
@@ -253,7 +253,7 @@ private fun UndoSnackbarInline(snack: ClassSnack.Msg?, onUndo: (suspend () -> Un
 )
 
 @Composable
-private fun CalendarOffNote(onAnswered: () -> Unit) {
+fun CalendarOffNote(body: String, onAnswered: () -> Unit) {
     val ctx = LocalContext.current
     var asked by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
@@ -264,7 +264,7 @@ private fun CalendarOffNote(onAnswered: () -> Unit) {
         }
         asked = true
     }
-    GentleNote(stringResource(R.string.class_off_title), stringResource(R.string.class_off_body), stringResource(R.string.class_off_action), {
+    GentleNote(stringResource(R.string.class_off_title), body, stringResource(R.string.class_off_action), {
         ask.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
     })
 }
