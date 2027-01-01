@@ -92,6 +92,16 @@ object WeekPlanner {
     fun toPlace(r: WeeklyRhythm, week: Week): Int =
         (r.times - week.doneDates(r.id).size - week.ahead(r.id).distinctBy { it.date }.size - week.letGo(r.id)).coerceAtLeast(0)
 
+    /**
+     * The week's number once [s] is one fewer. Never more than what's left on screen, so the place that
+     * was just given up isn't suggested again when an earlier day went by. [shown] = the dashed ones.
+     */
+    fun oneFewer(r: WeeklyRhythm, s: RhythmSession, week: Week, shown: List<RhythmSession>): Int {
+        val left = week.copy(sessions = week.sessions - s)
+        val has = left.doneDates(r.id).size + left.ahead(r.id).distinctBy { it.date }.size + left.letGo(r.id) + (shown - s).count { it.rhythmId == r.id }
+        return minOf(r.times - 1, has).coerceAtLeast(0)
+    }
+
     /** Dashed suggestions for whatever has no place yet (§4). Fewer than asked when the week is full. */
     fun suggest(rhythms: List<WeeklyRhythm>, week: Week): List<RhythmSession> {
         val out = ArrayList<RhythmSession>()

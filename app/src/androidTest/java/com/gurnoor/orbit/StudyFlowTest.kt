@@ -36,7 +36,7 @@ import java.time.temporal.TemporalAdjusters
 
 /**
  * COURSES_SPEC on Orbit dev's own container, against a LOCAL calendar made for the test and deleted
- * afterwards. No account is touched. Courses and days off Orbit dev held before are removed.
+ * afterwards. No account is touched. Courses, days off and weekly sessions Orbit dev held before are removed.
  */
 @RunWith(AndroidJUnit4::class)
 class StudyFlowTest {
@@ -67,6 +67,8 @@ class StudyFlowTest {
         })!!)
         saved = c.settings.current()
         dao.clearSlots(); dao.clearPlans(); cal.clearDaysOff()
+        // Sample sessions are busy time too, and would count as clashes.
+        c.db.week().clearSessions()
         c.settings.update { it.copy(useFakeCalendar = false, orbitCalendarId = calId, visibleCalendarIds = setOf(calId), pendingRemovals = emptySet(), colourMap = emptyMap()) }
     }
 

@@ -30,7 +30,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -170,7 +169,6 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions, onNext: (() -> U
     var carry by remember { mutableStateOf<Carry?>(null) }
     val rows = remember { mutableStateMapOf<LocalDate, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
-    var bottomEdge by remember { mutableFloatStateOf(0f) }
     val now by rememberUpdatedState(ui)
     val act by rememberUpdatedState(a)
     val snack by WeekSnack.state.collectAsStateWithLifecycle()
@@ -187,6 +185,8 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions, onNext: (() -> U
     LaunchedEffect(carry != null) {
         while (held != null) {
             val y = held!!.pointer.y
+            // Where the list ends, not the screen: the button sits below it.
+            val bottomEdge = origin.y + list.layoutInfo.viewportSize.height
             val dy = when {
                 y < origin.y + edge -> -(origin.y + edge - y) / edge * 18f
                 y > bottomEdge - edge -> (y - (bottomEdge - edge)) / edge * 18f
@@ -198,7 +198,7 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions, onNext: (() -> U
     }
 
     OrbitScreen(
-        Modifier.onGloballyPositioned { origin = it.positionInRoot(); bottomEdge = origin.y + it.size.height },
+        Modifier.onGloballyPositioned { origin = it.positionInRoot() },
         state = list,
         showMenu = onNext == null,
         bottom = {
@@ -385,10 +385,6 @@ private fun DayRow(d: WeekDayState, ui: WeekUi, target: Boolean, modifier: Modif
                 else -> stringResource(R.string.week_free_day, (d.freeMinutes / 60f).roundToInt().coerceAtLeast(1))
             }
             if (note != null) Text(note, style = OrbitTheme.type.caption, color = c.textSecondary)
-            if (events.isNotEmpty()) {
-                val n = pluralStringResource(R.plurals.week_things_cd, events.size, events.size)
-                Spacer(Modifier.width(sp.xxs).semantics { contentDescription = n })
-            }
         }
         if (events.isNotEmpty()) {
             Spacer(Modifier.height(sp.xs))
@@ -416,7 +412,8 @@ private fun DayRow(d: WeekDayState, ui: WeekUi, target: Boolean, modifier: Modif
 private fun DayStrip(events: List<DayEvent>, modifier: Modifier = Modifier) {
     val c = OrbitTheme.colors
     val s = OrbitTheme.sizes
-    BoxWithConstraints(modifier.fillMaxWidth().height(s.factorBar).clip(OrbitTheme.shapes.pill).background(c.bgCardRaised).clearAndSetSemantics { }) {
+    val things = pluralStringResource(R.plurals.week_things_cd, events.size, events.size)
+    BoxWithConstraints(modifier.fillMaxWidth().height(s.factorBar).clip(OrbitTheme.shapes.pill).background(c.bgCardRaised).clearAndSetSemantics { contentDescription = things }) {
         val from = STRIP_FROM
         val perMin = maxWidth / (STRIP_TO - from).toFloat()
         events.forEach { e ->

@@ -525,7 +525,7 @@ The animated splash plays only when the app is launched from the launcher (or vi
 | **v3.2** | ✅ | `versionCode 5` |
 | **v3.2.1** · Block colours on Shape | ✅ | `versionCode 6` |
 | **v3.3–v3.3.2** · Classes, days off, online courses | ✅ | `versionCode 7–9` |
-| W1–W2 · Plan your week | 🟡 | Weekly rhythms, Your week, this week's things, Sunday's step: built and unit tested, not yet checked on the phone. Notes in [`docs/ORBIT_4_SPEC.md`](docs/ORBIT_4_SPEC.md) |
+| W1–W2 · Plan your week | 🟡 | Weekly rhythms, Your week, this week's things, Sunday's step: built and tested on an emulator, not yet checked with a real Google Calendar. Notes in [`docs/ORBIT_4_SPEC.md`](docs/ORBIT_4_SPEC.md) |
 | **v4.0** | 🟡 | `versionCode 10` |
 
 ---

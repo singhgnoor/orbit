@@ -315,11 +315,10 @@ class WeekRepository(private val c: AppContainer) {
         if (times <= 0) ahead(habitId, weekStart.plusDays(6)).filter { !it.date.isBefore(weekStart) }.forEach { delete(it) }
     }
 
-    /** "One fewer this week": the number goes down, and so does [session] if it was already saved. */
-    suspend fun oneFewer(weekStart: LocalDate, habitId: Long, session: Long?): WeekResult = change {
+    /** "One fewer this week": the number goes down to [times], and [session] goes if it was already saved. */
+    suspend fun oneFewer(weekStart: LocalDate, habitId: Long, times: Int, session: Long?): WeekResult = change {
         week(weekStart)
-        val r = db.habits().activeOnce().weekly(dao.rhythmsOnce(weekStart)).firstOrNull { it.id == habitId } ?: return@change
-        dao.upsertRhythm(WeekRhythmEntity(weekStart, habitId, (r.times - 1).coerceAtLeast(0)))
+        dao.upsertRhythm(WeekRhythmEntity(weekStart, habitId, times))
         session?.let { dao.session(it) }?.let { delete(it) }
     }
 

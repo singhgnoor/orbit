@@ -277,6 +277,9 @@ private fun IntentionSheet(current: IntentionEntity?, treats: List<TreatEntity>,
     var counts by rememberSaveable { mutableStateOf(current?.habitId) }
     var text by rememberSaveable { mutableStateOf(current?.text.orEmpty()) }
     var target by rememberSaveable { mutableIntStateOf(current?.target ?: 5) }
+    // The words follow what it counts, until they're my own.
+    val usual = stringResource(R.string.intention_default)
+    val follow = { name: String -> if (text.isBlank() || text == usual || rhythms.any { it.name == text }) text = name }
     var reward by rememberSaveable { mutableStateOf(current?.rewardTreatId) }
     OrbitSheet(onDismiss = onDismiss) {
         Text(stringResource(R.string.intention_edit_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
@@ -293,8 +296,8 @@ private fun IntentionSheet(current: IntentionEntity?, treats: List<TreatEntity>,
             Text(stringResource(R.string.intention_counts), style = OrbitTheme.type.label, color = OrbitTheme.colors.textSecondary)
             Spacer(Modifier.height(OrbitTheme.spacing.xs))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
-                OrbitChip(stringResource(R.string.intention_counts_evenings), counts == null, { counts = null })
-                rhythms.forEach { h -> OrbitChip(h.name, counts == h.id, { counts = h.id; h.timesPerWeek?.let { target = it } }) }
+                OrbitChip(stringResource(R.string.intention_counts_evenings), counts == null, { counts = null; follow(usual) })
+                rhythms.forEach { h -> OrbitChip(h.name, counts == h.id, { counts = h.id; follow(h.name); h.timesPerWeek?.let { target = it } }) }
             }
         }
         Spacer(Modifier.height(OrbitTheme.spacing.md))

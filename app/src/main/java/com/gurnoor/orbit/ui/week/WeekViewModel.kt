@@ -177,9 +177,10 @@ class WeekViewModel(private val c: AppContainer, current: Boolean = false) : Vie
     fun oneFewer(item: WeekItem) {
         val u = ui.value ?: return
         val s = item.session ?: return
+        val times = WeekPlanner.oneFewer(item.rhythm, s, u.state.week, u.shown)
         // The others on screen stay where they are.
         if (s.id == 0L) draft.value = u.shown - s
-        save(R.string.week_snack_number) { c.week.oneFewer(u.state.start, item.rhythm.id, s.id.takeIf { it != 0L }) }
+        save(R.string.week_snack_number) { c.week.oneFewer(u.state.start, item.rhythm.id, times, s.id.takeIf { it != 0L }) }
     }
     fun letGo(item: WeekItem) { item.session?.takeIf { it.id != 0L }?.let { s -> save(R.string.week_snack_let_go) { c.week.letGo(s.id) } } }
 

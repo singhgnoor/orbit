@@ -64,4 +64,5 @@
 - [x] 3 · Your week: days, dragging, one calendar event per session
 - [x] 4 · This week's things, Sunday's step, intentions that follow a rhythm
 - [x] 5 · Bug pass, README, version 4.0
-- [ ] Device checks in Orbit dev: migration, week tests, screens, real Google Calendar
+- [x] Emulator checks in Orbit dev: migration, all device tests, every new screen
+- [ ] On the phone: real Google Calendar, how dragging feels

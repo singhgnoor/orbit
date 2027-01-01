@@ -61,7 +61,7 @@ Full screen, from Today and from the side menu (**Your week**, after Today). Not
 - **Seven rows**, Monday to Sunday: the day, bars for what's on it, sessions, and "about 5 h free". Free time uses `CommitmentLoad.freeMinutes`, so it's the same number as on Commitments. With no calendar access, leave it out.
 - **This week · Next week.** It opens on the week to plan: on Sunday the coming one. Tapping one of today's sessions always opens this week.
 - **Hold and drag** a session to another day. It keeps its time if that's free there, else it takes the nearest free one. Every day it may go to is also a TalkBack action.
-- **Tap** it for the day, an exact time and the length, or **One fewer this week**. A time that meets something else gets a GentleNote with the nearest free one, and may be kept. A session whose day went by only has **Let it go**.
+- **Tap** it for the day, an exact time and the length, or **One fewer this week**: that place isn't suggested again. A time that meets something else gets a GentleNote with the nearest free one, and may be kept. A session whose day went by only has **Let it go**.
 - **Tap a rhythm** in the hero for this week's number (Not this week, or 1 to 7).
 - What's dashed and on screen stays put: a change in the calendar never moves it. **Same as last week** and **Suggest again** replace it.
 - **This week's things:** the list and a field to add one.
@@ -106,10 +106,11 @@ The encrypted backup copies the whole database, so it needs no change.
 ## 11. Milestones
 - [x] **1** · This spec, `WeekPlanner` with tests, database 11
 - [x] **2** · Weekly rhythms: the sheet, Log, Today and day planning
-- [x] **3** · Your week, dragging, calendar writes. Still to check on the phone: `WeekFlowTest`, and that class events and cleared dates reach real Google Calendar.
+- [x] **3** · Your week, dragging, calendar writes. Still to check on the phone: that class events and cleared dates reach real Google Calendar.
 - [x] **4** · Sunday's step, this week's things, intentions
 - [x] **5** · Bug pass, README, version 4.0
-- [ ] **On the phone, in Orbit dev, before the real app is updated:** `MigrationTest#v10ToV11AddsTheWeek`, `WeekFlowTest`, `WeekUiTest`, a look at every new screen, and one session set, moved and removed in real Google Calendar
+- [x] **On an emulator, in Orbit dev (2027-01-02):** the update from 3.3.2, all 85 device tests, and a walk through every new screen and Sunday's evening
+- [ ] **On the phone, in Orbit dev:** one session set, moved and removed in real Google Calendar, and how dragging feels
 
 ## 12. Not in 4.0
 - **4.1:** a short look back at the week; placing commitment hours the same way.

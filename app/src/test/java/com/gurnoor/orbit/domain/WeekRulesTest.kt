@@ -186,4 +186,19 @@ class WeekRulesTest {
         assertFalse(Weeks.isFor(week, mon.plusDays(7)))
         assertFalse(Weeks.isFor(null, mon))
     }
+
+    @Test fun oneFewerStaysGoneAlsoAfterADayWentBy() {
+        // Saturday: Monday and Tuesday done, Friday went by, Sunday is given up.
+        val sun = RhythmSession(7, mon.plusDays(6), Span(1020, 1080), 2)
+        val passed = RhythmSession(7, mon.plusDays(4), Span(1155, 1215), 1)
+        val r = gymRhythm.copy(times = 4)
+        val w = week(sessions = listOf(passed, sun), today = mon.plusDays(5)).copy(done = setOf(WeekPlanner.Done(7, mon), WeekPlanner.Done(7, mon.plusDays(1))))
+        val n = WeekPlanner.oneFewer(r, sun, w, emptyList())
+        assertEquals(2, n)
+        assertEquals(emptyList<RhythmSession>(), WeekPlanner.suggest(listOf(r.copy(times = n)), w.copy(sessions = listOf(passed))))
+        // A dashed one: the others on screen keep their place, and only one goes.
+        val dashed = WeekPlanner.shown(listOf(gymRhythm), week(), emptyList())
+        assertEquals(2, WeekPlanner.oneFewer(gymRhythm, dashed[1], week(), dashed))
+        assertEquals(0, WeekPlanner.oneFewer(gymRhythm.copy(times = 1), dashed[0], week(), dashed.take(1)))
+    }
 }

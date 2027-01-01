@@ -201,7 +201,7 @@ fun RhythmSheet(
                 else habit.copy(name = name.trim(), scheduleCaption = schedule.trim(), timesPerWeek = null),
             )
             onDismiss()
-        }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
+        }, Modifier.fillMaxWidth(), style = ButtonStyle.Raised)
         if (habit.id != 0L) CalmLink(stringResource(R.string.habit_archive), { onPutAway(habit); onDismiss() }, Modifier.fillMaxWidth())
     }
 }
