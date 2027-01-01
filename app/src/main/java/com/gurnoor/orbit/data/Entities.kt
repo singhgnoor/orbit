@@ -10,6 +10,7 @@ import com.gurnoor.orbit.domain.CommitmentStatus
 import com.gurnoor.orbit.domain.DecisionOutcome
 import com.gurnoor.orbit.domain.DropKind
 import com.gurnoor.orbit.domain.EventSource
+import com.gurnoor.orbit.domain.DayOffKind
 import com.gurnoor.orbit.domain.OrbitEventKind
 import com.gurnoor.orbit.domain.HabitKind
 import com.gurnoor.orbit.domain.Moment
@@ -344,6 +345,52 @@ data class CourseSlotEntity(
     /** Narrow the term when a class changed or was dropped partway (CLASSES_SPEC §5.3). */
     val fromDate: LocalDate? = null,
     val untilDate: LocalDate? = null,
+)
+
+/** Midsems or a holiday (CLASSES_SPEC §8). Dates of any term; both ends included. */
+@Entity(tableName = "days_off")
+data class DayOffEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val fromDate: LocalDate,
+    val toDate: LocalDate,
+    val kind: DayOffKind,
+    val name: String = "",
+    /** Also an all-day line on the Orbit calendar. */
+    val onCalendar: Boolean = false,
+)
+
+/** An online course being studied (COURSES_SPEC). [minutesLeft] was true at [countedAt]. */
+@Entity(tableName = "study_plans")
+data class StudyPlanEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val link: String? = null,
+    val minutesLeft: Int,
+    val countedAt: LocalDateTime,
+    val firstDay: LocalDate,
+    /** Bit 0 = Monday … bit 6 = Sunday. */
+    val daysMask: Int,
+    val start: LocalTime,
+    val sessionMin: Int,
+    val onDaysOff: Boolean = false,
+    /** Null follows Settings → Event colours → Focus. */
+    val colorKey: String? = null,
+    val reminderMin: Int? = null,
+    /** Taken away, but it has sessions in the past that stay on the calendar. */
+    val removed: Boolean = false,
+)
+
+/** One weekly event of a course. With an [untilDate] it's history and carries its own times. */
+@Entity(tableName = "study_slots", indices = [Index("planId")])
+data class StudySlotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val planId: Long,
+    val dayOfWeek: Int,
+    val fromDate: LocalDate? = null,
+    val untilDate: LocalDate? = null,
+    val start: LocalTime? = null,
+    val sessionMin: Int? = null,
+    val onDaysOff: Boolean = false,
 )
 
 // ---------- Orbit 3.1 (ORBIT_3_1_SPEC §3–§5). Never deleted, never synced. ----------

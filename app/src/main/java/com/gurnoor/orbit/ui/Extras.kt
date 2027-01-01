@@ -91,6 +91,20 @@ fun NavGraphBuilder.extraScreens(nav: NavHostController, container: AppContainer
         val vm: com.gurnoor.orbit.ui.classes.ClassPageViewModel = viewModel { com.gurnoor.orbit.ui.classes.ClassPageViewModel(container, id) }
         Page { com.gurnoor.orbit.ui.classes.ClassPage(vm, onClose = { nav.popBackStack() }) }
     }
+    composable<CoursesRoute> {
+        val vm: com.gurnoor.orbit.ui.courses.CoursesViewModel = viewModel { com.gurnoor.orbit.ui.courses.CoursesViewModel(container) }
+        Page {
+            com.gurnoor.orbit.ui.courses.CoursesScreen(
+                vm, onAdd = { nav.navigate(CourseRoute()) }, onOpen = { nav.navigate(CourseRoute(it)) },
+                onPickCalendar = { nav.navigate(CalendarSettingsRoute) },
+            )
+        }
+    }
+    composable<CourseRoute> { back ->
+        val id = back.toRoute<CourseRoute>().id
+        val vm: com.gurnoor.orbit.ui.courses.CoursePageViewModel = viewModel { com.gurnoor.orbit.ui.courses.CoursePageViewModel(container, id) }
+        Page { com.gurnoor.orbit.ui.courses.CoursePage(vm, onClose = { nav.popBackStack() }) }
+    }
     composable<NotesRoute> {
         val vm: NotesViewModel = viewModel { NotesViewModel(container) }
         val notes by vm.notes.collectAsStateWithLifecycle()

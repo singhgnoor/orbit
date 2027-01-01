@@ -111,7 +111,8 @@ object CalendarSeed {
 
     suspend fun clear(c: AppContainer) {
         val dao = c.db.calendar()
-        dao.clearEvents(); dao.clearContests(); dao.clearSlots(); dao.clearCourses(); dao.clearSemesters()
+        dao.clearEvents(); dao.clearContests(); dao.clearSlots(); dao.clearCourses(); dao.clearSemesters(); dao.clearDaysOff()
+        c.db.study().clearSlots(); c.db.study().clearPlans()
         c.fakeCalendar.clear()
     }
 }

@@ -43,6 +43,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE calendarEventId = :eventId LIMIT 1")
     suspend fun byCalendarEventId(eventId: Long): TaskEntity?
 
+    /** The Quick ones share one event. */
+    @Query("SELECT * FROM tasks WHERE calendarEventId = :eventId")
+    suspend fun allByCalendarEventId(eventId: Long): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE source = 'NOTION' AND externalId = :externalId LIMIT 1")
     suspend fun byNotionId(externalId: String): TaskEntity?
 
@@ -251,9 +255,40 @@ interface CalendarDao {
     @Update suspend fun updateSlot(s: CourseSlotEntity)
     @Query("DELETE FROM course_slots WHERE id = :id") suspend fun deleteSlot(id: Long)
     @Query("DELETE FROM course_slots WHERE courseId = :courseId") suspend fun deleteSlotsOf(courseId: Long)
+    // Days off.
+    @Query("SELECT * FROM days_off ORDER BY fromDate, id") fun daysOff(): Flow<List<DayOffEntity>>
+    @Query("SELECT * FROM days_off ORDER BY fromDate, id") suspend fun daysOffOnce(): List<DayOffEntity>
+    @Query("SELECT * FROM days_off WHERE id = :id") suspend fun dayOff(id: Long): DayOffEntity?
+    @Upsert suspend fun upsertDayOff(d: DayOffEntity)
+    @Insert suspend fun insertDayOff(d: DayOffEntity): Long
+    @Query("DELETE FROM days_off WHERE id = :id") suspend fun deleteDayOff(id: Long)
+    @Query("DELETE FROM days_off") suspend fun clearDaysOff()
+
     @Query("DELETE FROM semesters") suspend fun clearSemesters()
     @Query("DELETE FROM courses") suspend fun clearCourses()
     @Query("DELETE FROM course_slots") suspend fun clearSlots()
+}
+
+/** Online courses (COURSES_SPEC). */
+@Dao
+interface StudyDao {
+    @Query("SELECT * FROM study_plans WHERE removed = 0 ORDER BY id") fun plans(): Flow<List<StudyPlanEntity>>
+    @Query("SELECT * FROM study_plans WHERE removed = 0 ORDER BY id") suspend fun plansOnce(): List<StudyPlanEntity>
+    @Query("SELECT * FROM study_plans WHERE id = :id") suspend fun plan(id: Long): StudyPlanEntity?
+    @Insert suspend fun insertPlan(p: StudyPlanEntity): Long
+    @Update suspend fun updatePlan(p: StudyPlanEntity)
+    @Upsert suspend fun upsertPlan(p: StudyPlanEntity)
+    @Query("DELETE FROM study_plans WHERE id = :id") suspend fun deletePlan(id: Long)
+    @Query("SELECT * FROM study_slots ORDER BY id") fun slots(): Flow<List<StudySlotEntity>>
+    @Query("SELECT * FROM study_slots WHERE planId = :planId ORDER BY id") suspend fun slotsOf(planId: Long): List<StudySlotEntity>
+    @Query("SELECT * FROM study_slots WHERE id = :id") suspend fun slot(id: Long): StudySlotEntity?
+    @Insert suspend fun insertSlot(s: StudySlotEntity): Long
+    @Upsert suspend fun upsertSlots(s: List<StudySlotEntity>)
+    @Query("DELETE FROM study_slots WHERE id = :id") suspend fun deleteSlot(id: Long)
+
+    /** Orbit dev's sample data and tests only. */
+    @Query("DELETE FROM study_plans") suspend fun clearPlans()
+    @Query("DELETE FROM study_slots") suspend fun clearSlots()
 }
 
 /** Orbit 3 (ORBIT_3_SPEC §5.5, §5.6, §7.1). Nothing here is ever deleted. */

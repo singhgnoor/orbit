@@ -85,4 +85,36 @@
     <string name="class_minute">MINUTES</string>
     <string name="class_hour_cd">%1$d o\'clock</string>
     <string name="class_minute_cd">%1$d minutes past</string>
+
+    <!-- K3 · Days off -->
+    <string name="off_section">DAYS OFF</string>
+    <string name="off_midsem">Midsems</string>
+    <string name="off_holiday">Holiday</string>
+    <string name="off_add_midsem">+ Midsems</string>
+    <string name="off_add_holiday">+ Holiday</string>
+    <string name="off_range">%1$s to %2$s</string>
+    <plurals name="off_classes">
+        <item quantity="one">%1$d class makes way</item>
+        <item quantity="other">%1$d classes make way</item>
+    </plurals>
+    <string name="off_classes_none">No classes then</string>
+    <string name="off_hint_midsem">Tap the first day, then the last.</string>
+    <string name="off_hint_holiday">Tap the day. Tap a later one to make it longer.</string>
+    <string name="off_hint_begun">It has already begun. Tap a new last day.</string>
+    <string name="off_today">Today</string>
+    <string name="off_tomorrow">Tomorrow</string>
+    <string name="off_name_midsem">Name (optional), like Midsem 1</string>
+    <string name="off_name_holiday">What for? (optional)</string>
+    <string name="off_show">Show its name in the calendar</string>
+    <plurals name="off_clear_blocks">
+        <item quantity="one">Clear %1$d block planned in Orbit too</item>
+        <item quantity="other">Clear %1$d blocks planned in Orbit too</item>
+    </plurals>
+    <string name="off_need_day">Tap a day to start.</string>
+    <string name="off_save">Clear these days</string>
+    <string name="off_remove">Bring the classes back</string>
+    <string name="off_snack_added">Those days are clear</string>
+    <string name="off_snack_removed">Classes are back</string>
+    <string name="cd_month_before">Previous month</string>
+    <string name="cd_month_after">Next month</string>
 </resources>

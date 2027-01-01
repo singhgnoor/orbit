@@ -40,9 +40,14 @@ import androidx.lifecycle.viewModelScope
 import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.CalendarState
-import com.gurnoor.orbit.data.ClassUndo
+import com.gurnoor.orbit.data.DayOffEntity
+import com.gurnoor.orbit.data.DayOffResult
 import com.gurnoor.orbit.data.Subject
 import com.gurnoor.orbit.data.Timetable
+import com.gurnoor.orbit.data.range
+import com.gurnoor.orbit.data.term
+import com.gurnoor.orbit.domain.DayOffKind
+import com.gurnoor.orbit.domain.DaysOff
 import com.gurnoor.orbit.ui.OrbitScreen
 import com.gurnoor.orbit.ui.calendar.DateSheet
 import com.gurnoor.orbit.ui.calendar.GentleNote
@@ -62,6 +67,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,17 +77,21 @@ import java.util.Locale
 
 /** The line shown on Classes after something changed, also when it was changed on the class page. */
 object ClassSnack {
-    data class Msg(val text: Int, val undo: ClassUndo?)
+    data class Msg(val text: Int, val undo: (suspend () -> Unit)?)
     val state = MutableStateFlow<Msg?>(null)
 }
 
-data class ClassesUi(val timetable: Timetable, val calendar: CalendarState, val reminder: Int?, val leaving: Int)
+data class ClassesUi(val timetable: Timetable, val calendar: CalendarState, val reminder: Int?, val leaving: Int, val today: LocalDate, val daysOff: List<Pair<DayOffEntity, Int>>)
 
 class ClassesViewModel(private val c: AppContainer) : ViewModel() {
     val ui: StateFlow<ClassesUi?> = combine(
         c.timetable.current, c.calendarService.state,
         c.settings.settings.map { it.classReminderMinutes to it.pendingRemovals.size }.distinctUntilChanged(),
-    ) { tt, cal, (reminder, leaving) -> ClassesUi(tt, cal, reminder, leaving) }
+        c.daysOff.upcoming,
+    ) { tt, cal, (reminder, leaving), off ->
+        // Each card counts the classes its own days hold.
+        ClassesUi(tt, cal, reminder, leaving, c.clock.now().toLocalDate(), off.map { it to DaysOff.classesIn(it.range, tt.slots, tt.semester.term, emptyList()) })
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun refresh() { c.calendarService.refreshAccess(); c.calendarService.resumeRemovals() }
@@ -89,17 +99,52 @@ class ClassesViewModel(private val c: AppContainer) : ViewModel() {
     // Writes run in the app's scope: leaving the screen never stops one halfway.
     fun setTerm(start: LocalDate, end: LocalDate) = c.scope.launch {
         val r = c.timetable.setTerm(start, end)
-        ClassSnack.state.value = ClassSnack.Msg(if (r.onCalendar) R.string.class_snack_dates else R.string.class_snack_trouble, r.undo)
+        ClassSnack.state.value = ClassSnack.Msg(if (r.onCalendar) R.string.class_snack_dates else R.string.class_snack_trouble, { c.timetable.undo(r.undo) })
     }
 
     fun addMissing() = c.scope.launch {
-        ClassSnack.state.value = ClassSnack.Msg(if (c.timetable.addMissing()) R.string.class_snack_added else R.string.class_snack_trouble, null)
+        ClassSnack.state.value = ClassSnack.Msg(if (c.timetable.addMissing() and c.daysOff.addMissing()) R.string.class_snack_added else R.string.class_snack_trouble, null)
     }
 
     fun setReminder(minutes: Int?) = c.scope.launch { if (!c.timetable.setReminder(minutes)) ClassSnack.state.value = ClassSnack.Msg(R.string.class_snack_trouble, null) }
     fun startNextTerm() = c.scope.launch { c.timetable.startNextTerm() }
     fun removeAll() = c.scope.launch { c.timetable.removeAll(); ClassSnack.state.value = ClassSnack.Msg(R.string.cal_snack_removed, null) }
-    fun undo(u: ClassUndo) = c.scope.launch { c.timetable.undo(u) }
+    fun undo(u: suspend () -> Unit) = c.scope.launch { u() }
+
+    // ---------- days off ----------
+
+    /** The open sheet; kept here so turning the phone doesn't lose it. */
+    var dayOff by mutableStateOf<DayOffForm?>(null)
+
+    fun addDayOff(k: DayOffKind) { dayOff = DayOffForm(kind = k) }
+    fun openDayOff(d: DayOffEntity) { dayOff = DayOffForm.of(d, c.clock.now().toLocalDate()) }
+
+    suspend fun effect(f: DayOffForm): DayOffEffect? {
+        val r = f.range ?: return null
+        val tt = c.timetable.current.first()
+        return DayOffEffect(DaysOff.classesIn(r, tt.slots, tt.semester.term, emptyList()), c.daysOff.blocks(r).size, c.study.sessionsIn(r))
+    }
+
+    fun saveDayOff() {
+        val f = dayOff ?: return
+        val row = f.toRow() ?: return
+        dayOff = null
+        report(if (f.id == 0L) R.string.off_snack_added else R.string.class_snack_saved) { c.daysOff.save(row, f.clearBlocks) }
+    }
+
+    fun removeDayOff() {
+        val f = dayOff ?: return
+        dayOff = null
+        report(R.string.off_snack_removed) { c.daysOff.remove(f.id) }
+    }
+
+    private fun report(message: Int, block: suspend () -> DayOffResult?) = c.scope.launch {
+        val canWrite = c.calendarService.state.first().canWrite
+        val r = block() ?: return@launch
+        ClassSnack.state.value = ClassSnack.Msg(
+            if (!canWrite) R.string.class_snack_local else if (r.onCalendar) message else R.string.class_snack_trouble,
+        ) { c.daysOff.undo(r.undo) }
+    }
 }
 
 /** K1 · Classes. */
@@ -135,7 +180,7 @@ fun ClassesScreen(vm: ClassesViewModel, onAdd: () -> Unit, onOpen: (Long) -> Uni
         // One calm line at most, and only when it's true.
         when {
             tt.ended -> item(key = "note") { GentleNote(stringResource(R.string.class_ended_title), stringResource(R.string.class_ended_body), null, {}) }
-            !ui.calendar.canRead || (!ui.calendar.fake && !ui.calendar.access.write) -> item(key = "note") { CalendarOffNote(vm::refresh) }
+            !ui.calendar.canRead || (!ui.calendar.fake && !ui.calendar.access.write) -> item(key = "note") { CalendarOffNote(stringResource(R.string.class_off_body), vm::refresh) }
             !ui.calendar.canWrite -> item(key = "note") {
                 GentleNote(stringResource(R.string.class_no_calendar_title), stringResource(R.string.class_no_calendar_body), stringResource(R.string.class_no_calendar_action), onPickCalendar)
             }
@@ -147,6 +192,9 @@ fun ClassesScreen(vm: ClassesViewModel, onAdd: () -> Unit, onOpen: (Long) -> Uni
         if (tt.subjects.isNotEmpty()) {
             item(key = "subjects") { SectionHeader(stringResource(R.string.class_subjects)) }
             tt.subjects.forEach { s -> item(key = "s-${s.course.id}") { SubjectCard(s) { onOpen(s.course.id) } } }
+        }
+        if (!tt.ended) item(key = "daysOff") { DaysOffSection(ui.daysOff, vm::addDayOff, vm::openDayOff) }
+        if (tt.subjects.isNotEmpty()) {
             item(key = "reminder") {
                 Column {
                     SectionHeader(stringResource(R.string.class_reminder))
@@ -181,6 +229,9 @@ fun ClassesScreen(vm: ClassesViewModel, onAdd: () -> Unit, onOpen: (Long) -> Uni
             notBefore = if (start) null else tt.semester.startDate,
         )
     }
+    vm.dayOff?.let { f ->
+        DayOffSheet(f, ui.today, rememberEffect(f, vm::effect), { vm.dayOff = it }, vm::saveDayOff, vm::removeDayOff, { vm.dayOff = null })
+    }
     if (confirmRemove) OrbitSheet(onDismiss = { confirmRemove = false }) {
         Text(stringResource(R.string.cal_remove_all_title), style = OrbitTheme.type.titleMd, color = c.textPrimary)
         Spacer(Modifier.height(sp.xs))
@@ -193,7 +244,7 @@ fun ClassesScreen(vm: ClassesViewModel, onAdd: () -> Unit, onOpen: (Long) -> Uni
 
 /** Above the button, not over it. */
 @Composable
-private fun UndoSnackbarInline(snack: ClassSnack.Msg?, onUndo: (ClassUndo) -> Unit) = UndoSnackbar(
+private fun UndoSnackbarInline(snack: ClassSnack.Msg?, onUndo: (suspend () -> Unit) -> Unit) = UndoSnackbar(
     snack?.let { stringResource(it.text) },
     onUndo = { snack?.undo?.let(onUndo); ClassSnack.state.value = null },
     onTimeout = { ClassSnack.state.value = null },
@@ -202,7 +253,7 @@ private fun UndoSnackbarInline(snack: ClassSnack.Msg?, onUndo: (ClassUndo) -> Un
 )
 
 @Composable
-private fun CalendarOffNote(onAnswered: () -> Unit) {
+fun CalendarOffNote(body: String, onAnswered: () -> Unit) {
     val ctx = LocalContext.current
     var asked by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
@@ -213,7 +264,7 @@ private fun CalendarOffNote(onAnswered: () -> Unit) {
         }
         asked = true
     }
-    GentleNote(stringResource(R.string.class_off_title), stringResource(R.string.class_off_body), stringResource(R.string.class_off_action), {
+    GentleNote(stringResource(R.string.class_off_title), body, stringResource(R.string.class_off_action), {
         ask.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
     })
 }

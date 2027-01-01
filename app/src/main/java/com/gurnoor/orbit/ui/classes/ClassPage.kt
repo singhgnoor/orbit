@@ -1,8 +1,6 @@
 package com.gurnoor.orbit.ui.classes
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,15 +15,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gurnoor.orbit.R
@@ -58,7 +51,6 @@ import com.gurnoor.orbit.ui.components.OrbitChip
 import com.gurnoor.orbit.ui.components.OrbitSheet
 import com.gurnoor.orbit.ui.components.OrbitTextField
 import com.gurnoor.orbit.ui.components.SectionHeader
-import com.gurnoor.orbit.ui.components.dashedBorder
 import com.gurnoor.orbit.ui.theme.OrbitTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -136,7 +128,7 @@ class ClassPageViewModel(private val c: AppContainer, private val id: Long) : Vi
             val canWrite = context?.canWrite == true
             block()?.let { r ->
                 val text = when { r.onCalendar && canWrite -> message; canWrite -> R.string.class_snack_trouble; message == R.string.class_snack_dropped -> message; else -> R.string.class_snack_local }
-                ClassSnack.state.value = ClassSnack.Msg(text, r.undo)
+                ClassSnack.state.value = ClassSnack.Msg(text, { c.timetable.undo(r.undo) })
             }
             done = true
         }
@@ -212,16 +204,10 @@ fun ClassPage(vm: ClassPageViewModel, onClose: () -> Unit) {
             }
         }
         item(key = "another") {
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = OrbitTheme.sizes.touchTarget).clip(OrbitTheme.shapes.lg)
-                    .dashedBorder(c.accentPowder, OrbitTheme.sizes.hairline, sp.md, OrbitTheme.sizes.dashOn, OrbitTheme.sizes.dashOff)
-                    .clickable(role = Role.Button) {
-                        focus.clearFocus()
-                        vm.change(form.copy(times = form.times + form.times.last().copy(days = emptySet(), room = "")))
-                    }
-                    .padding(sp.sm),
-                contentAlignment = Alignment.Center,
-            ) { Text(stringResource(R.string.class_another), style = OrbitTheme.type.bodyStrong, color = c.textPowder) }
+            DashedAdd(stringResource(R.string.class_another), Modifier.fillMaxWidth()) {
+                focus.clearFocus()
+                vm.change(form.copy(times = form.times + form.times.last().copy(days = emptySet(), room = "")))
+            }
         }
         ClassRules.clash(form.times, x.others)?.let { (title, s) ->
             item(key = "clash") {

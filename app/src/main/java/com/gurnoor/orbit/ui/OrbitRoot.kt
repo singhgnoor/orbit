@@ -95,6 +95,9 @@ private const val MENU_DELAY_MS = 900L
 /** Classes (CLASSES_SPEC K1), and one class ([id] 0 = a new one). */
 @Serializable object ClassesRoute
 @Serializable data class ClassRoute(val id: Long = 0)
+/** Online courses (COURSES_SPEC O1), and one course ([id] 0 = a new one). */
+@Serializable object CoursesRoute
+@Serializable data class CourseRoute(val id: Long = 0)
 /** Orbit 3 · Shape your day (full screen, no nav bar). [epochDay] = the logical date; [shift] opens Shift the rest. */
 @Serializable data class ShapeRoute(val epochDay: Long, val shift: Boolean = false, val thenWindDown: Boolean = false)
 @Serializable object EverydayRoute
@@ -153,6 +156,7 @@ private fun NavDestination?.drawerDestination(): DrawerDestination? = when {
     hasRoute<PlanRoute>() || hasRoute<WindDownRoute>() || hasRoute<EveningRoute>() || hasRoute<ShapeRoute>() -> DrawerDestination.Plan
     hasRoute<PhoneRoute>() -> DrawerDestination.Phone
     hasRoute<ClassesRoute>() || hasRoute<ClassRoute>() -> DrawerDestination.Classes
+    hasRoute<CoursesRoute>() || hasRoute<CourseRoute>() -> DrawerDestination.Courses
     hasRoute<CommitmentsRoute>() || hasRoute<GateRoute>() -> DrawerDestination.Commitments
     hasRoute<DecisionsRoute>() || hasRoute<DecisionRoute>() || hasRoute<DecisionFormRoute>() -> DrawerDestination.Decisions
     hasRoute<LogRoute>() || hasRoute<SealedRoute>() || hasRoute<AnchorsRoute>() -> DrawerDestination.Habits
@@ -238,6 +242,7 @@ fun OrbitRoot(
                             DrawerDestination.Notes -> NotesRoute
                             DrawerDestination.Phone -> PhoneRoute
                             DrawerDestination.Classes -> ClassesRoute
+                            DrawerDestination.Courses -> CoursesRoute
                             DrawerDestination.Commitments -> CommitmentsRoute
                             DrawerDestination.Decisions -> DecisionsRoute
                             DrawerDestination.Settings -> SettingsRoute

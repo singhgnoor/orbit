@@ -12,7 +12,9 @@ import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.ClassResult
 import com.gurnoor.orbit.data.CourseEntity
 import com.gurnoor.orbit.data.CourseSlotEntity
+import com.gurnoor.orbit.data.DayOffEntity
 import com.gurnoor.orbit.data.EventDraft
+import com.gurnoor.orbit.domain.DayOffKind
 import com.gurnoor.orbit.data.SemesterEntity
 import com.gurnoor.orbit.data.Settings
 import com.gurnoor.orbit.domain.ClassTime
@@ -69,15 +71,15 @@ class ClassesFlowTest {
         })!!
         calId = ContentUris.parseId(uri)
         saved = c.settings.current()
-        dao.clearSlots(); dao.clearCourses(); dao.clearSemesters()
+        dao.clearSlots(); dao.clearCourses(); dao.clearSemesters(); dao.clearDaysOff()
         c.settings.update { it.copy(useFakeCalendar = false, orbitCalendarId = calId, classReminderMinutes = null, pendingRemovals = emptySet(), colourMap = emptyMap()) }
         term(monday, monday.plusWeeks(4).minusDays(1))
     }
 
     @After fun tearDown() = runBlocking {
         if (calId == 0L) return@runBlocking
-        dao.eventsBySource(EventSource.TIMETABLE).forEach { dao.deleteEvent(it.id) }
-        dao.clearSlots(); dao.clearCourses(); dao.clearSemesters()
+        (dao.eventsBySource(EventSource.TIMETABLE) + dao.eventsBySource(EventSource.DAY_OFF)).forEach { dao.deleteEvent(it.id) }
+        dao.clearSlots(); dao.clearCourses(); dao.clearSemesters(); dao.clearDaysOff()
         removeCalendar()
         c.settings.update { saved }
     }
@@ -100,6 +102,16 @@ class ClassesFlowTest {
     private fun rows(): List<Pair<Long, String?>> = buildList {
         ctx.contentResolver.query(Events.CONTENT_URI, arrayOf(Events._ID, Events.EVENT_LOCATION), "${Events.CALENDAR_ID} = $calId AND ${Events.DELETED} = 0", null, Events._ID)!!
             .use { while (it.moveToNext()) add(it.getLong(0) to it.getString(1)) }
+    }
+
+    /** As a calendar app writes it: the start together with the rule, so every week moves. */
+    private fun moveInGoogle(id: Long, to: java.time.Instant) {
+        val uri = ContentUris.withAppendedId(Events.CONTENT_URI, id)
+        val v = ctx.contentResolver.query(uri, arrayOf(Events.RRULE, Events.DURATION, Events.EVENT_TIMEZONE), null, null, null)!!.use {
+            it.moveToFirst()
+            ContentValues().apply { put(Events.DTSTART, to.toEpochMilli()); put(Events.RRULE, it.getString(0)); put(Events.DURATION, it.getString(1)); put(Events.EVENT_TIMEZONE, it.getString(2)) }
+        }
+        ctx.contentResolver.update(uri, v, null, null)
     }
 
     @Test fun threeTimesAWeekForFourWeeksAndUndo() = runBlocking {
@@ -182,7 +194,7 @@ class ClassesFlowTest {
         add()
         val moved = rows()[1].first
         val t = c.calendarService.provider.eventTimes(moved)!!.begin.plusSeconds(3 * 3600)
-        ctx.contentResolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, moved), ContentValues().apply { put(Events.DTSTART, t.toEpochMilli()) }, null, null)
+        moveInGoogle(moved, t)
         c.timetable.save(CourseEntity(semesterId = 0, code = "", name = "Probability"), listOf(ClassTime(setOf(2), 540, 50)))
         val course = dao.coursesOnce(dao.latestSemesterOnce()!!.id).first()
         c.timetable.save(c.timetable.subject(course.id)!!.course, listOf(mwf.copy(days = setOf(1, 3)), mwf.copy(days = setOf(5), startMin = 900)))
@@ -225,5 +237,125 @@ class ClassesFlowTest {
         listOf(async { c.timetable.save(course, listOf(mwf.copy(startMin = 660))) }, async { c.timetable.save(course, listOf(mwf.copy(startMin = 660))) }).awaitAll()
         assertEquals(12, classes().size)
         assertNull(classes().firstOrNull { !it.endsWith("T11:00") })
+    }
+
+    // ---------- days off (CLASSES_SPEC §8) ----------
+
+    private fun off(from: LocalDate, to: LocalDate = from, line: Boolean = false, id: Long = 0) =
+        DayOffEntity(id, from, to, if (line) DayOffKind.MIDSEM else DayOffKind.HOLIDAY, onCalendar = line)
+    private fun List<String>.without(from: LocalDate, to: LocalDate = from) = filter { it.take(10) < from.toString() || it.take(10) > to.toString() }
+
+    @Test fun midsemsClearTheWeekKeepTheEventsAndUndo() = runBlocking {
+        add(); val before = classes(); val ids = rows().map { it.first }
+        val mon = monday.plusWeeks(1)
+        val r = c.daysOff.save(off(mon, mon.plusDays(5), line = true), false)
+        assertTrue(r.onCalendar)
+        val after = classes()
+        assertEquals(before.without(mon, mon.plusDays(5)), after.filter { "T10:00" in it })
+        assertEquals(1, after.size - 9)
+        assertEquals("the same weekly events", ids, rows().map { it.first }.filter { it in ids })
+        assertEquals(0, c.timetable.current.first().pending)
+        assertTrue(c.daysOff.undo(r.undo)); settle()
+        assertEquals(before, classes()); assertEquals(ids, rows().map { it.first })
+        assertEquals(0, c.timetable.current.first().pending)
+    }
+
+    @Test fun aHolidayIsChangedThenRemoved() = runBlocking {
+        add(); val before = classes()
+        c.daysOff.save(off(monday), false)
+        assertEquals("the very first class can be off", before.without(monday), classes())
+        val saved = dao.daysOffOnce().single()
+        val moved = c.daysOff.save(saved.copy(fromDate = monday.plusDays(2), toDate = monday.plusDays(4)), false)
+        assertEquals(before.without(monday.plusDays(2), monday.plusDays(4)), classes())
+        c.daysOff.undo(moved.undo)
+        assertEquals(before.without(monday), classes())
+        c.daysOff.remove(saved.id)
+        assertEquals(before, classes())
+        assertTrue(dao.daysOffOnce().isEmpty())
+    }
+
+    @Test fun aClassAddedOrEditedLaterSkipsTheDayToo() = runBlocking {
+        c.daysOff.save(off(monday.plusWeeks(1)), false)
+        add()
+        assertEquals(11, classes().size)
+        c.timetable.save(c.timetable.subject(id())!!.course, listOf(mwf.copy(startMin = 11 * 60)))
+        assertEquals(11, classes().size)
+        assertTrue(classes().all { it.endsWith("T11:00") } && classes().none { it.startsWith(monday.plusWeeks(1).toString()) })
+    }
+
+    @Test fun whenEveryWeekIsOffTheClassGoesAndComesBack() = runBlocking {
+        add(); val before = classes()
+        c.daysOff.save(off(monday, monday.plusWeeks(5)), false); settle()
+        assertEquals(emptyList<String>(), classes())
+        assertEquals(0, c.timetable.current.first().pending)
+        c.daysOff.remove(dao.daysOffOnce().single().id)
+        assertEquals(before, classes())
+    }
+
+    @Test fun aClassMovedInGoogleKeepsItsTimeAndStillGetsTheDayOff() = runBlocking {
+        add()
+        val ev = rows()[0].first
+        val t = c.calendarService.provider.eventTimes(ev)!!.begin.plusSeconds(3 * 3600)
+        moveInGoogle(ev, t)
+        val before = classes()
+        val r = c.daysOff.save(off(monday.plusWeeks(1)), false)
+        assertEquals(before.without(monday.plusWeeks(1)), classes())
+        assertEquals(t, c.calendarService.provider.eventTimes(ev)!!.begin)
+        c.daysOff.undo(r.undo)
+        assertEquals(before, classes())
+    }
+
+    /** One that has begun: taking it away brings back classes from today, not the ones already missed. */
+    @Test fun removingOneThatHasBegunLeavesThePast() = runBlocking {
+        val start = monday.minusWeeks(3)
+        term(start, start.plusWeeks(6).minusDays(1))
+        val course = dao.insertCourse(algorithms.copy(semesterId = dao.latestSemesterOnce()!!.id))
+        (1..7).forEach { dao.insertSlot(CourseSlotEntity(courseId = course, dayOfWeek = it, start = LocalTime.of(10, 0), durationMin = 60)) }
+        c.timetable.addMissing()
+        val before = classes()
+        c.daysOff.save(off(today.minusDays(2), today.plusDays(2)), false)
+        assertEquals(before.size - 5, classes().size)
+        c.daysOff.remove(dao.daysOffOnce().single().id)
+        assertEquals(before.without(today.minusDays(2), today.minusDays(1)), classes())
+        assertTrue(c.daysOff.upcoming.first().isEmpty())
+    }
+
+    @Test fun plannedBlocksMakeWayOnlyWhenAskedAndUndoRestoresThem() = runBlocking {
+        val at = monday.atTime(15, 0).atZone(zone).toInstant()
+        val task = c.db.tasks().insert(com.gurnoor.orbit.data.TaskEntity(title = "Read chapter 4", createdAt = c.clock.now(), plannedFor = monday))
+        val row = c.calendarService.add(EventDraft("Read chapter 4", at, at.plusSeconds(3600), colour = null), OrbitEventKind.BLOCK, EventSource.TASK, "task:$task")!!
+        c.db.tasks().update(c.db.tasks().byId(task)!!.copy(calendarEventId = row.calendarEventId, scheduledStart = row.start, scheduledEnd = row.end))
+        val quiz = c.calendarService.add(EventDraft("Quiz", at.plusSeconds(7200), at.plusSeconds(9000), colour = null), OrbitEventKind.MARKER, EventSource.DUMP, "dump:off-test")!!
+        try {
+            assertEquals(1, c.daysOff.blocks(com.gurnoor.orbit.domain.DayRange(monday, monday)).size)
+            val r = c.daysOff.save(off(monday), clearBlocks = true); settle()
+            assertEquals("the quiz stays", listOf(monday.atTime(17, 0).toString()), classes())
+            assertNull(c.db.tasks().byId(task)!!.scheduledStart)
+            assertEquals(monday, c.db.tasks().byId(task)!!.plannedFor)
+            c.daysOff.undo(r.undo)
+            assertEquals(2, classes().size)
+            assertEquals(at, c.db.tasks().byId(task)!!.scheduledStart)
+        } finally {
+            dao.eventByRef("task:$task")?.let { dao.deleteEvent(it.id) }; dao.deleteEvent(quiz.id)
+            c.db.openHelper.writableDatabase.execSQL("DELETE FROM tasks WHERE id = $task")
+        }
+    }
+
+    @Test fun withoutACalendarDaysOffWaitInOrbit() = runBlocking {
+        c.settings.update { it.copy(orbitCalendarId = -424242L) }
+        add(); c.daysOff.save(off(monday, line = true), false)
+        c.settings.update { it.copy(orbitCalendarId = calId) }
+        assertTrue(c.timetable.addMissing())
+        assertEquals(11, classes().filter { "T10:00" in it }.size)
+        c.daysOff.addMissing()
+        assertEquals("the Midsems line follows", 12, classes().size)
+    }
+
+    /** The queue of events to remove lives in the settings: no change may overwrite another. */
+    @Test fun settingsChangedAtOnceAllCount() = runBlocking {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            (1L..40L).map { n -> async { c.settings.update { it.copy(visibleCalendarIds = it.visibleCalendarIds.orEmpty() + (900_000 + n)) } } }.awaitAll()
+        }
+        assertEquals(40, c.settings.current().visibleCalendarIds!!.count { it > 900_000 })
     }
 }

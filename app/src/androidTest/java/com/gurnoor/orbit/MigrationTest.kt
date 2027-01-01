@@ -201,4 +201,30 @@ class MigrationTest {
             db.query("SELECT id, startDate FROM semesters").use { c -> c.moveToFirst(); assertEquals(1, c.count); assertEquals(1, c.getInt(0)); assertEquals(20822, c.getInt(1)) }
         }
     }
+
+    /** CLASSES_SPEC §8: an empty new table; the timetable and its events stay. */
+    @Test fun v8ToV9AddsDaysOff() {
+        helper.createDatabase(name, 8).use { db ->
+            db.execSQL("INSERT INTO semesters (id, startDate, endDate) VALUES (1, 20822, 20938)")
+            db.execSQL("INSERT INTO course_slots (id, courseId, dayOfWeek, start, durationMin, room) VALUES (1, 1, 1, 32400, 60, 'L3')")
+            db.execSQL("INSERT INTO orbit_events (id, calendarEventId, calendarId, title, start, `end`, allDay, kind, source, sourceRef, createdAt, signature) VALUES (1, 77, 5, 'CS301', 1000, 2000, 0, 'CLASS', 'TIMETABLE', 'slot:1', 500, 'sig')")
+        }
+        helper.runMigrationsAndValidate(name, 9, true, *Migrations.ALL).use { db ->
+            db.query("SELECT COUNT(*) FROM days_off").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+            db.query("SELECT s.room, e.signature FROM course_slots s JOIN orbit_events e ON e.sourceRef = 'slot:' || s.id JOIN semesters m").use { c ->
+                c.moveToFirst(); assertEquals("L3", c.getString(0)); assertEquals("sig", c.getString(1))
+            }
+        }
+    }
+
+    /** COURSES_SPEC: two empty new tables; days off stay. Also straight from 8, as 3.3 updates. */
+    @Test fun v9ToV10AddsCourses() {
+        helper.createDatabase(name, 9).use { db -> db.execSQL("INSERT INTO days_off (id, fromDate, toDate, kind, name, onCalendar) VALUES (1, 20878, 20883, 'MIDSEM', '', 1)") }
+        helper.runMigrationsAndValidate(name, 10, true, *Migrations.ALL).use { db ->
+            db.query("SELECT toDate FROM days_off").use { c -> c.moveToFirst(); assertEquals(20883, c.getInt(0)) }
+            for (t in listOf("study_plans", "study_slots")) db.query("SELECT COUNT(*) FROM `$t`").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+        helper.createDatabase(name, 8).close()
+        helper.runMigrationsAndValidate(name, 10, true, *Migrations.ALL).close()
+    }
 }

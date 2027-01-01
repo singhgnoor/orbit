@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#why-its-built-this-way">Why</a> ·
-  <a href="#new-in-33">New in 3.3</a> ·
+  <a href="#new-in-332">New in 3.3.2</a> ·
   <a href="#a-day-with-orbit">A day with Orbit</a> ·
   <a href="#features">Features</a> ·
   <a href="#xp-and-levels">XP</a> ·
@@ -57,6 +57,26 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | **One calm visual language** | Warm paper only. One powder hero per screen, at most one orange element, and never red. The colour budget is enforced through `OrbitTheme`, so screens can't drift. |
 
 ---
+
+## New in 3.3.2
+
+**An online course, planned around everything else.**
+
+| | |
+|---|---|
+| 💻 **Plan a course** | Name it or paste its Coursera link, say how many hours are left, tap the days and a time. The sessions land in your Google Calendar, and Orbit says when you'd finish. Side menu → Courses. |
+| 🔎 **Finds a free time** | If some sessions meet something in your calendar, it offers the nearest start that's free every time. |
+| 🌊 **It flows** | A holiday moves sessions later instead of dropping them. Change the hours or days any time; what already happened stays. |
+
+## New in 3.3.1
+
+**Midsems and holidays.**
+
+| | |
+|---|---|
+| 📝 **Midsems** | Tap the first and last day. Classes make way, and "Midsems" shows across those days as free time. Side menu → Classes → Days off. |
+| 🌴 **A holiday, just declared** | Today, tomorrow or any day: one tap and the day is clear. Blocks you planned in Orbit can go too. |
+| ↩️ **Nothing is lost** | Take the day off away, or tap Undo, and the classes are back. |
 
 ## New in 3.3
 

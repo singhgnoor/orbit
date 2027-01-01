@@ -8,6 +8,8 @@ import com.gurnoor.orbit.domain.ClassSlot
 import com.gurnoor.orbit.domain.ClassTime
 import com.gurnoor.orbit.domain.ColorKind
 import com.gurnoor.orbit.domain.ColourPicker
+import com.gurnoor.orbit.domain.DayRange
+import com.gurnoor.orbit.domain.DaysOff
 import com.gurnoor.orbit.domain.EventSource
 import com.gurnoor.orbit.domain.OrbitEventKind
 import com.gurnoor.orbit.domain.SlotChanges
@@ -23,6 +25,7 @@ import java.time.LocalDate
 
 val CourseEntity.title: String get() = listOf(code, name).filter { it.isNotBlank() }.joinToString(" · ")
 val SemesterEntity.term: Term get() = Term(startDate, endDate)
+val DayOffEntity.range: DayRange get() = DayRange(fromDate, toDate)
 
 /** One subject as the screens see it: only the classes still running. */
 data class Subject(val course: CourseEntity, val slots: List<ClassSlot>, val colour: CalColour) {
@@ -70,7 +73,8 @@ class TimetableRepository(private val c: AppContainer) {
 
     val current: Flow<Timetable> = dao.latestSemester().flatMapLatest { sem ->
         if (sem == null) flowOf(Timetable(guess(), emptyList(), 0, 0, false))
-        else combine(dao.courses(sem.id), dao.slots(sem.id), dao.events(), c.settings.settings) { courses, rows, ledger, s ->
+        else combine(dao.courses(sem.id), dao.slots(sem.id), dao.events(), c.settings.settings, dao.daysOff()) { courses, rows, ledger, s, daysOff ->
+            val off = daysOff.map { it.range }
             val today = c.clock.now().toLocalDate()
             val signatures = ledger.filter { it.source == EventSource.TIMETABLE && it.id !in s.pendingRemovals }.associate { it.sourceRef to it.signature }
             val byCourse = rows.groupBy { it.courseId }
@@ -80,11 +84,12 @@ class TimetableRepository(private val c: AppContainer) {
                 for (slot in all) {
                     val ref = ref(slot.id)
                     val live = slot.isLive
+                    val now = event(course, slot, sem.term, s, off)
                     if (ref in signatures) {
                         if (live) written++
                         val was = signatures[ref]
-                        if (was != null && slot.meets(sem.term) && was != event(course, slot, sem.term, s).signature) pending++
-                    } else if (live && slot.meets(sem.term)) pending++
+                        if (was != null && now != null && was != now.signature) pending++
+                    } else if (live && now != null) pending++
                 }
                 val live = all.filter { it.isLive }
                 // A dropped subject has nothing left to show; its past weeks stay on the calendar.
@@ -204,11 +209,29 @@ class TimetableRepository(private val c: AppContainer) {
         events.size
     }
 
+    /**
+     * Runs [change] (which edits the days off) and then lets this term's classes follow. Only classes
+     * that were on the calendar, or were only missing because all their weeks were off, are written.
+     */
+    internal suspend fun <T> withDaysOff(change: suspend () -> T): Pair<T, Boolean> = lock.withLock {
+        val sem = dao.latestSemesterOnce()
+        val rows = sem?.let { dao.slotsOnce(it.id) }.orEmpty()
+        val before = dao.daysOffOnce().map { it.range }
+        val hidden = rows.filter { r -> sem != null && r.toSlot(null).let { it.isLive && it.meets(sem.term) && DaysOff.dates(it, sem.term, before).isEmpty() } }.map { it.id }
+        val on = onCalendar(rows)
+        val out = change()
+        out to sync(on + hidden, gentle = true)
+    }
+
     // ---------- the calendar ----------
 
-    /** Makes the calendar match these slots. Unchanged ones aren't touched. False when a write failed. */
-    private suspend fun sync(slotIds: Collection<Long>): Boolean {
+    /**
+     * Makes the calendar match these slots. Unchanged ones aren't touched. False when a write failed.
+     * [gentle]: a class moved in Google keeps its place and only gets its weeks off (§8).
+     */
+    private suspend fun sync(slotIds: Collection<Long>, gentle: Boolean = false): Boolean {
         val s = c.settings.current()
+        val off = dao.daysOffOnce().map { it.range }
         val zone = c.clock.zone()
         var ok = true
         for (id in slotIds) {
@@ -217,27 +240,40 @@ class TimetableRepository(private val c: AppContainer) {
             val term = dao.semester(course.semesterId)?.term ?: continue
             val slot = row.toSlot(course)
             val existing = dao.eventByRef(ref(id))
-            if (!slot.meets(term)) {
+            val e = event(course, slot, term, s, off)
+            if (e == null) {
                 existing?.let { c.calendarService.removeGradually(listOf(it.id)) }
                 continue
             }
-            val e = event(course, slot, term, s)
             if (existing?.signature == e.signature) continue
+            val moved = if (gentle && existing != null) c.calendarService.movedTo(existing)?.atZone(zone) else null
+            if (moved != null) {
+                val starts = DaysOff.weekly(moved.toLocalDate(), slot.last(term), emptyList()).filter { d -> off.any { d in it } }
+                if (!c.calendarService.skip(existing!!, starts.map { it.atTime(moved.toLocalTime()).atZone(zone).toInstant() }, e.signature)) ok = false
+                continue
+            }
             val start = e.first.atTime(e.start).atZone(zone)
             val draft = EventDraft(
                 title = e.title, start = start.toInstant(), end = start.plusMinutes(e.minutes.toLong()).toInstant(),
                 colour = e.colour, rrule = ClassRules.rrule(e.last, zone),
                 reminderMinutes = e.reminder, syncReminder = true, location = e.room.orEmpty(),
+                skip = e.skip.map { it.atTime(e.start).atZone(zone).toInstant() },
             )
             if (c.calendarService.add(draft, OrbitEventKind.CLASS, EventSource.TIMETABLE, ref(id), e.signature) == null) ok = false
         }
         return ok
     }
 
-    private fun event(course: CourseEntity, slot: ClassSlot, term: Term, s: Settings) = ClassEvent(
-        title = course.title, first = slot.first(term), last = slot.last(term), start = slot.start, minutes = slot.minutes,
-        room = slot.room, colour = colour(course, s), reminder = s.classReminderMinutes,
-    )
+    /** Null when the class never meets: its weekday doesn't come round, or every week is off. */
+    private fun event(course: CourseEntity, slot: ClassSlot, term: Term, s: Settings, off: List<DayRange>): ClassEvent? {
+        val dates = DaysOff.dates(slot, term, off)
+        if (dates.isEmpty()) return null
+        return ClassEvent(
+            title = course.title, first = dates.first(), last = slot.last(term), start = slot.start, minutes = slot.minutes,
+            room = slot.room, colour = colour(course, s), reminder = s.classReminderMinutes,
+            skip = DaysOff.weekly(dates.first(), slot.last(term), emptyList()) - dates.toSet(),
+        )
+    }
 
     private fun colour(course: CourseEntity, s: Settings): CalColour = CalColour.ofKey(course.colorKey) ?: ColourPicker.colourFor(ColorKind.CLASS, s.colourMap)
 

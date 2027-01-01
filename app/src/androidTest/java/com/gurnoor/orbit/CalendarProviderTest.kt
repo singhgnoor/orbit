@@ -166,4 +166,26 @@ class CalendarProviderTest {
         provider.update(cal, id, weekly(10, 3, sync = true))
         assertEquals(emptyList<Int>(), provider.reminders(id))
     }
+
+    /** CLASSES_SPEC §8: left-out weeks really disappear, also the first one, and really come back. */
+    @Test fun weeksLeftOutDisappearAndReturn() {
+        val id = provider.insert(cal, weekly(9, 4))!!
+        fun start(w: Long) = day.plusWeeks(w).atTime(9, 0).atZone(zone).toInstant()
+        fun weeks() = series(id).map { Duration.between(start(0), it.begin).toDays() / 7 }
+        assertEquals(listOf(0L, 1, 2, 3, 4), weeks())
+        assertTrue(provider.update(cal, id, weekly(9, 4).copy(skip = listOf(start(1), start(3)))))
+        assertEquals(listOf(0L, 2, 4), weeks())
+        assertTrue(provider.setSkipped(cal, id, listOf(start(0))))
+        assertEquals(listOf(1L, 2, 3, 4), weeks())
+        assertTrue(provider.update(cal, id, weekly(9, 4)))
+        assertEquals(listOf(0L, 1, 2, 3, 4), weeks())
+    }
+
+    @Test fun aDayOffLineIsFreeTimeAndCoversEveryDay() {
+        val start = day.atStartOfDay(ZoneId.of("UTC")).toInstant()
+        val id = provider.insert(cal, EventDraft("Midsems", start, start.plus(Duration.ofDays(6)), allDay = true, colour = null, free = true))!!
+        assertEquals(day to day.plusDays(6), series(id).single().allDayDates)
+        ctx.contentResolver.query(android.content.ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), arrayOf(CalendarContract.Events.AVAILABILITY), null, null, null)!!
+            .use { it.moveToFirst(); assertEquals(CalendarContract.Events.AVAILABILITY_FREE, it.getInt(0)) }
+    }
 }

@@ -46,4 +46,21 @@ What was wrong with C6: it was hidden three levels deep in Settings, a subject t
 `course_slots` += `room`, `fromDate`, `untilDate`; `courses` += `colorKey`; `orbit_events` += `signature`. All nullable. Terms without a single subject are removed: the old screen saved its guess just by being opened. Setting: `classReminderMinutes`.
 
 ## 7. Not in this version
-Holidays and mid-term breaks, every-other-week classes, attendance (it would judge), and clashes with events outside the timetable (Your day already shows those side by side).
+Every-other-week classes, attendance (it would judge), and clashes with events outside the timetable (Your day already shows those side by side).
+
+## 8. Days off (3.3.1)
+"Midsems are 1 to 6 March." "Tomorrow was declared a holiday." Tap the days, and the calendar is free.
+
+- **K1, section Days off:** a card per day off that's today or ahead, plus dashed **+ Midsems** and **+ Holiday**.
+- **K3, the sheet:** a month. First tap = one day, a later tap stretches it, the next starts over. Holiday has Today and Tomorrow. Optional name. "Show its name in the calendar" adds one all-day line, marked as free time (on for midsems, off for a holiday). When Orbit had planned blocks there, one switch clears those too (off by default); their tasks stay on the day without a time. The line above the button says what will happen.
+
+Rules:
+1. A day off **leaves dates out** of the weekly events (`EXDATE`). Nothing is deleted, so it uploads as an edit and everything returns when the day off goes.
+2. It counts for every class in the term, also ones added or edited later.
+3. **Only classes and study sessions** (3.3.2: sessions move later, `COURSES_SPEC.md` §3). Exams, contests, things from a dump and events from other calendars are never touched.
+4. **The past stays as it was:** only today and ahead can be picked. Today counts as a whole, so a class from this morning makes way too. A day off that has begun keeps its first day; removing it brings back classes from today.
+5. A weekly class whose time was moved in Google keeps that time; only its weeks off change. A single class moved by hand in Google stays where it was put.
+6. If every week of a class is off, its event goes, and comes back with the day off's removal.
+7. Undo restores the days, the line and the cleared blocks.
+
+Data (8 → 9): new table `days_off`.

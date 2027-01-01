@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Online courses (docs/COURSES_SPEC.md). -->
+<resources>
+    <string name="drawer_courses">Courses</string>
+    <!-- O1 -->
+    <string name="course_kicker">ONLINE, AT YOUR PACE</string>
+    <string name="course_title">Courses</string>
+    <string name="course_hero_kicker">NEXT SEVEN DAYS</string>
+    <plurals name="course_hero_title">
+        <item quantity="one">%1$d session · %2$s</item>
+        <item quantity="other">%1$d sessions · %2$s</item>
+    </plurals>
+    <string name="course_hero_next">Next: %1$s, %2$s at %3$s.</string>
+    <string name="course_hero_empty">Room for something new.</string>
+    <string name="course_hero_empty_body">Add a Coursera course, or any other, and its sessions find their place.</string>
+    <string name="course_hero_quiet">A quiet week.</string>
+    <string name="course_hero_done_body">Nothing is planned right now.</string>
+    <string name="course_section">YOUR COURSES</string>
+    <string name="course_until">Until around %1$s</string>
+    <string name="course_done">Every planned session is behind you.</string>
+    <string name="course_add">Add a course</string>
+    <string name="course_off_body">Sessions stay in Orbit until you turn it on.</string>
+    <string name="course_no_calendar_body">Sessions stay in Orbit until you pick one.</string>
+    <string name="course_pending_title">Some sessions aren\'t on your calendar yet.</string>
+    <string name="course_snack_added">Your sessions are in your calendar</string>
+    <string name="course_snack_removed">Course removed</string>
+    <!-- O2 -->
+    <string name="course_new_kicker">A LITTLE, OFTEN</string>
+    <string name="course_edit_title">Edit course</string>
+    <string name="course_name_label">COURSE</string>
+    <string name="course_name_hint">Like Machine Learning</string>
+    <string name="course_link_hint">Coursera link (optional)</string>
+    <string name="course_link_open">Open the course</string>
+    <string name="course_link_odd">That doesn\'t look like a web link, so it won\'t be saved.</string>
+    <string name="course_hours_label">HOURS LEFT</string>
+    <string name="course_hours_caption">Coursera shows this on the course page. A rough number is fine.</string>
+    <string name="course_hours_counted">Sessions that went by are counted. Change it if it\'s different.</string>
+    <string name="course_less">One hour less</string>
+    <string name="course_more">One hour more</string>
+    <string name="course_when">WHEN</string>
+    <string name="course_first_day">First day</string>
+    <string name="course_days_off">Also on days off</string>
+    <string name="course_reminder">REMIND ME BEFORE</string>
+    <string name="course_colour_default">%1$s, like your focus time.</string>
+    <string name="course_colour_picked">%1$s, just for this course.</string>
+    <plurals name="course_clash">
+        <item quantity="one">%1$d of %2$d sessions meets something else.</item>
+        <item quantity="other">%1$d of %2$d sessions meet something else.</item>
+    </plurals>
+    <string name="course_clash_free">%1$s is free every time.</string>
+    <string name="course_clash_keep">Keeping it is fine too.</string>
+    <string name="course_clash_use">Use %1$s</string>
+    <string name="course_need_days">Tap the days you\'d like to study.</string>
+    <string name="course_need_hours">Add some hours to plan more sessions.</string>
+    <plurals name="course_sentence">
+        <item quantity="one">%1$d session of %2$s, on %4$s.</item>
+        <item quantity="other">%1$d sessions of %2$s, every %3$s from %4$s. You\'d finish around %5$s.</item>
+    </plurals>
+    <string name="course_save_local">Save course</string>
+    <string name="course_remove">Remove this course</string>
+    <plurals name="off_sessions">
+        <item quantity="one">%1$d study session moves later</item>
+        <item quantity="other">%1$d study sessions move later</item>
+    </plurals>
+</resources>

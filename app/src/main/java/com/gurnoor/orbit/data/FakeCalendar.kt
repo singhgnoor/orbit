@@ -30,6 +30,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
         val colorKey: String? = null,
         val rrule: String? = null,
         val location: String? = null,
+        val skip: List<Long> = emptyList(),
     )
 
     @Serializable
@@ -76,7 +77,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
         val out = ArrayList<Pair<Long, Long>>()
         var b = e.begin + maxOf(0L, (f - e.begin) / week - 1) * week
         while (b < t && b < until) {
-            if (b >= e.begin) out += b to b + len
+            if (b >= e.begin && b !in e.skip) out += b to b + len
             b += week
         }
         return out
@@ -84,7 +85,7 @@ class FakeCalendar(context: Context) : CalendarBackend {
 
     override fun insert(calendar: CalendarSource, draft: EventDraft): Long? {
         val s = state.value
-        val e = Event(s.nextId, calendar.id, draft.title, draft.start.toEpochMilli(), draft.end.toEpochMilli(), draft.allDay, draft.colour?.key, draft.rrule, draft.location?.ifBlank { null })
+        val e = Event(s.nextId, calendar.id, draft.title, draft.start.toEpochMilli(), draft.end.toEpochMilli(), draft.allDay, draft.colour?.key, draft.rrule, draft.location?.ifBlank { null }, draft.skip.map { it.toEpochMilli() })
         save(s.copy(nextId = s.nextId + 1, events = s.events + e))
         return e.id
     }
@@ -93,9 +94,16 @@ class FakeCalendar(context: Context) : CalendarBackend {
         val s = state.value
         if (s.events.none { it.id == eventId }) return false
         save(s.copy(events = s.events.map {
-            if (it.id == eventId) it.copy(title = draft.title, begin = draft.start.toEpochMilli(), end = draft.end.toEpochMilli(), allDay = draft.allDay, colorKey = draft.colour?.key, rrule = draft.rrule,
+            if (it.id == eventId) it.copy(title = draft.title, begin = draft.start.toEpochMilli(), end = draft.end.toEpochMilli(), allDay = draft.allDay, colorKey = draft.colour?.key, rrule = draft.rrule, skip = draft.skip.map { d -> d.toEpochMilli() },
                 location = if (draft.location == null) it.location else draft.location.ifBlank { null }) else it
         }))
+        return true
+    }
+
+    override fun setSkipped(calendar: CalendarSource, eventId: Long, skip: List<Instant>): Boolean {
+        val s = state.value
+        if (s.events.none { it.id == eventId }) return false
+        save(s.copy(events = s.events.map { if (it.id == eventId) it.copy(skip = skip.map { d -> d.toEpochMilli() }) else it }))
         return true
     }
 

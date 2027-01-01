@@ -88,6 +88,7 @@ interface CalendarBackend {
     fun instances(from: Instant, to: Instant, calendarIds: Set<Long>): List<ProviderEvent>
     fun insert(calendar: CalendarSource, draft: EventDraft): Long?
     fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft): Boolean
+    fun setSkipped(calendar: CalendarSource, eventId: Long, skip: List<Instant>): Boolean
     fun delete(calendar: CalendarSource?, eventId: Long): Boolean
     fun eventTimes(eventId: Long): EventTimes?
     /** Many at once; an id missing from the map is gone. Null = the calendar couldn't be read. */
@@ -99,6 +100,7 @@ private class ProviderBackend(val p: CalendarProvider) : CalendarBackend {
     override fun instances(from: Instant, to: Instant, calendarIds: Set<Long>) = p.instances(from, to, calendarIds)
     override fun insert(calendar: CalendarSource, draft: EventDraft) = p.insert(calendar, draft)
     override fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft) = p.update(calendar, eventId, draft)
+    override fun setSkipped(calendar: CalendarSource, eventId: Long, skip: List<Instant>) = p.setSkipped(calendar, eventId, skip)
     override fun delete(calendar: CalendarSource?, eventId: Long) = p.delete(calendar, eventId)
     override fun eventTimes(eventId: Long) = p.eventTimes(eventId)
     override fun eventTimes(ids: Collection<Long>) = p.eventTimes(ids)
@@ -217,6 +219,15 @@ class CalendarService(
         if (!settings.current().useFakeCalendar && !provider.canRead()) null else read(date)
     }
 
+    /** Everything timed in the visible calendars, minus what's on its way out. */
+    suspend fun timed(from: Instant, to: Instant): List<ProviderEvent> = withContext(Dispatchers.IO) {
+        val s = settings.current()
+        if (!s.useFakeCalendar && !provider.canRead()) return@withContext emptyList()
+        val b = backend()
+        val leaving = db.calendar().eventsOnce().filter { it.id in s.pendingRemovals }.map { it.calendarEventId }.toSet()
+        b.instances(from, to, visibleIds(b.calendars())).filter { !it.allDay && it.eventId !in leaving }
+    }
+
     private suspend fun read(date: LocalDate): DayView {
         val b = backend()
         val zone = clock.zone()
@@ -276,6 +287,25 @@ class CalendarService(
                 saved
             }
         }
+
+    /**
+     * Where a weekly event was moved to in Google, or null when it's where Orbit wrote it (or gone).
+     * Days off must not pull such an event back (CLASSES_SPEC §8).
+     */
+    suspend fun movedTo(row: OrbitEventEntity): Instant? = withContext(Dispatchers.IO) {
+        backend().eventTimes(row.calendarEventId)?.begin?.takeIf { it != row.start }
+    }
+
+    /** Changes only which weeks are left out. */
+    suspend fun skip(row: OrbitEventEntity, starts: List<Instant>, signature: String): Boolean = withContext(Dispatchers.IO) {
+        writeLock.withLock {
+            val cal = calendarFor(row) ?: return@withLock false
+            if (!backend().setSkipped(cal, row.calendarEventId, starts)) return@withLock false
+            db.calendar().updateEvent(row.copy(signature = signature))
+            pokes.tryEmit(Unit)
+            true
+        }
+    }
 
     override suspend fun update(ledgerId: Long, draft: EventDraft): Boolean = withContext(Dispatchers.IO) {
         writeLock.withLock {
@@ -391,7 +421,7 @@ class CalendarService(
             val b = backend()
             val horizon = Instant.now().minusSeconds(2 * 86_400)
             val rows = db.calendar().eventsOnce().filter { row ->
-                (row.source == EventSource.TIMETABLE || row.end >= horizon) &&
+                (row.source in WEEKLY || row.end >= horizon) &&
                     // Rows from the other backend (fake vs real) are left alone.
                     FakeCalendar.isFakeId(row.calendarEventId) == fake &&
                     // Rows in a bulk removal are handled by the removal queue.
@@ -404,7 +434,7 @@ class CalendarService(
                 val t = times[row.calendarEventId]
                 if (t == null) {
                     forget(row)
-                } else if (row.source != EventSource.TIMETABLE && (t.begin != row.start || t.end != row.end)) {
+                } else if (row.source !in WEEKLY && (t.begin != row.start || t.end != row.end)) {
                     db.calendar().updateEvent(row.copy(start = t.begin, end = t.end))
                     if (row.source == EventSource.BIG3) db.tasks().byCalendarEventId(row.calendarEventId)?.let { task ->
                         db.tasks().update(task.copy(scheduledStart = t.begin, scheduledEnd = t.end))
@@ -427,6 +457,8 @@ class CalendarService(
 
     companion object {
         const val ORBIT_NAME = "Orbit"
+        /** Repeating events: their row says where the series starts, so a date in the past isn't "over". */
+        private val WEEKLY = setOf(EventSource.TIMETABLE, EventSource.STUDY)
         /** Events removed per pass during a bulk removal (single deletes are proven to sync). */
         const val BATCH = 2
     }
