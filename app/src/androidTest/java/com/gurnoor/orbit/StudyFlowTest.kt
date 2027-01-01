@@ -99,6 +99,16 @@ class StudyFlowTest {
         return p.copy(id = id)
     }
 
+    /** As a calendar app writes it: the start together with the rule, so every week moves. */
+    private fun moveInGoogle(id: Long, to: java.time.Instant) {
+        val uri = ContentUris.withAppendedId(Events.CONTENT_URI, id)
+        val v = ctx.contentResolver.query(uri, arrayOf(Events.RRULE, Events.DURATION, Events.EVENT_TIMEZONE), null, null, null)!!.use {
+            it.moveToFirst()
+            ContentValues().apply { put(Events.DTSTART, to.toEpochMilli()); put(Events.RRULE, it.getString(0)); put(Events.DURATION, it.getString(1)); put(Events.EVENT_TIMEZONE, it.getString(2)) }
+        }
+        ctx.contentResolver.update(uri, v, null, null)
+    }
+
     @Test fun sixHoursOnTwoDaysAndUndo() = runBlocking {
         val r = c.study.save(new())
         assertTrue(r.onCalendar)
@@ -182,7 +192,7 @@ class StudyFlowTest {
         c.study.save(new())
         val ev = ids()[0]
         val t = c.calendarService.provider.eventTimes(ev)!!.begin.plusSeconds(3600)
-        ctx.contentResolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, ev), ContentValues().apply { put(Events.DTSTART, t.toEpochMilli()) }, null, null)
+        moveInGoogle(ev, t)
         for (w in 1L..2) c.daysOff.save(DayOffEntity(0, monday.plusWeeks(w), monday.plusWeeks(w), DayOffKind.HOLIDAY), false)
         assertEquals(t, c.calendarService.provider.eventTimes(ev)!!.begin)
         assertEquals(6, sessions().size)

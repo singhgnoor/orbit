@@ -213,10 +213,25 @@ class CalendarProvider(private val context: Context) {
         return n > 0
     }
 
-    /** Only the left-out weeks change: for a weekly event whose time was moved in Google. */
+    /**
+     * Only the left-out weeks change: for a weekly event whose time was moved in Google. The provider
+     * lays the weeks out again only when the start is written too (seen on Android 17), so the event's
+     * own start, length and rule go back in unchanged.
+     */
     fun setSkipped(calendar: CalendarSource, eventId: Long, skip: List<Instant>): Boolean {
         if (!canWrite() || eventTimes(eventId) == null) return false
-        val v = ContentValues().apply { putSkip(skip) }
+        val v = runCatching {
+            resolver.query(
+                ContentUris.withAppendedId(Events.CONTENT_URI, eventId),
+                arrayOf(Events.DTSTART, Events.DURATION, Events.RRULE, Events.EVENT_TIMEZONE, Events.ALL_DAY), null, null, null,
+            )?.use { c ->
+                if (!c.moveToFirst() || c.isNull(2)) null else ContentValues().apply {
+                    put(Events.DTSTART, c.getLong(0)); put(Events.DURATION, c.getString(1)); put(Events.RRULE, c.getString(2))
+                    put(Events.EVENT_TIMEZONE, c.getString(3)); put(Events.ALL_DAY, c.getInt(4))
+                }
+            }
+        }.getOrNull() ?: return false
+        v.putSkip(skip)
         val n = runCatching { resolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, eventId), v, null, null) }.getOrDefault(0)
         if (n > 0) requestSync(calendar)
         return n > 0

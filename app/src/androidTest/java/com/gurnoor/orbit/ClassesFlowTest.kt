@@ -104,6 +104,16 @@ class ClassesFlowTest {
             .use { while (it.moveToNext()) add(it.getLong(0) to it.getString(1)) }
     }
 
+    /** As a calendar app writes it: the start together with the rule, so every week moves. */
+    private fun moveInGoogle(id: Long, to: java.time.Instant) {
+        val uri = ContentUris.withAppendedId(Events.CONTENT_URI, id)
+        val v = ctx.contentResolver.query(uri, arrayOf(Events.RRULE, Events.DURATION, Events.EVENT_TIMEZONE), null, null, null)!!.use {
+            it.moveToFirst()
+            ContentValues().apply { put(Events.DTSTART, to.toEpochMilli()); put(Events.RRULE, it.getString(0)); put(Events.DURATION, it.getString(1)); put(Events.EVENT_TIMEZONE, it.getString(2)) }
+        }
+        ctx.contentResolver.update(uri, v, null, null)
+    }
+
     @Test fun threeTimesAWeekForFourWeeksAndUndo() = runBlocking {
         val r = add()
         assertTrue(r.onCalendar)
@@ -184,7 +194,7 @@ class ClassesFlowTest {
         add()
         val moved = rows()[1].first
         val t = c.calendarService.provider.eventTimes(moved)!!.begin.plusSeconds(3 * 3600)
-        ctx.contentResolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, moved), ContentValues().apply { put(Events.DTSTART, t.toEpochMilli()) }, null, null)
+        moveInGoogle(moved, t)
         c.timetable.save(CourseEntity(semesterId = 0, code = "", name = "Probability"), listOf(ClassTime(setOf(2), 540, 50)))
         val course = dao.coursesOnce(dao.latestSemesterOnce()!!.id).first()
         c.timetable.save(c.timetable.subject(course.id)!!.course, listOf(mwf.copy(days = setOf(1, 3)), mwf.copy(days = setOf(5), startMin = 900)))
@@ -286,7 +296,7 @@ class ClassesFlowTest {
         add()
         val ev = rows()[0].first
         val t = c.calendarService.provider.eventTimes(ev)!!.begin.plusSeconds(3 * 3600)
-        ctx.contentResolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, ev), ContentValues().apply { put(Events.DTSTART, t.toEpochMilli()) }, null, null)
+        moveInGoogle(ev, t)
         val before = classes()
         val r = c.daysOff.save(off(monday.plusWeeks(1)), false)
         assertEquals(before.without(monday.plusWeeks(1)), classes())
@@ -339,5 +349,13 @@ class ClassesFlowTest {
         assertEquals(11, classes().filter { "T10:00" in it }.size)
         c.daysOff.addMissing()
         assertEquals("the Midsems line follows", 12, classes().size)
+    }
+
+    /** The queue of events to remove lives in the settings: no change may overwrite another. */
+    @Test fun settingsChangedAtOnceAllCount() = runBlocking {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            (1L..40L).map { n -> async { c.settings.update { it.copy(visibleCalendarIds = it.visibleCalendarIds.orEmpty() + (900_000 + n)) } } }.awaitAll()
+        }
+        assertEquals(40, c.settings.current().visibleCalendarIds!!.count { it > 900_000 })
     }
 }

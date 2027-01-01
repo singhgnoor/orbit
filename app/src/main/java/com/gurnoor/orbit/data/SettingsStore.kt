@@ -20,6 +20,7 @@ import com.gurnoor.orbit.domain.NudgePolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "orbit_settings")
@@ -312,7 +313,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun recordMorningSent(date: LocalDate) = context.dataStore.edit { it[K.nMorning] = date.toEpochDay() }
 
-    suspend fun update(transform: (Settings) -> Settings) {
+    private val updates = kotlinx.coroutines.sync.Mutex()
+
+    /** One at a time: this writes every key, so two at once would undo each other (the removal queue lost events that way). */
+    suspend fun update(transform: (Settings) -> Settings) = updates.withLock {
         val old = current()
         val s = transform(old)
         context.dataStore.edit { p ->
@@ -382,6 +386,7 @@ class SettingsStore(private val context: Context) {
             s.sleepOnItHandled?.let { p[K.sleepOnIt] = it.toEpochDay() }
             s.decisionReviewHandled?.let { p[K.decisionReview] = it.toEpochDay() }
         }
+        Unit
     }
 
     /**
