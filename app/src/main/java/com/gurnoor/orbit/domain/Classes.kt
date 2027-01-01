@@ -175,7 +175,10 @@ data class ClassEvent(
     val room: String?,
     val colour: CalColour,
     val reminder: Int?,
+    /** Weeks left out between [first] and [last]: days off. */
+    val skip: List<LocalDate> = emptyList(),
 ) {
-    /** Local values only, so a time-zone change never looks like an edit. */
-    val signature: String get() = listOf(first, last, start, minutes, colour.key, reminder ?: "-", room.orEmpty(), title).joinToString("|")
+    /** Local values only, so a time-zone change never looks like an edit. Days off are only named when there are some, so events from 3.3 still match. */
+    val signature: String get() = (if (skip.isEmpty()) "" else "off=${skip.joinToString(",")}|") +
+        listOf(first, last, start, minutes, colour.key, reminder ?: "-", room.orEmpty(), title).joinToString("|")
 }

@@ -60,4 +60,18 @@ class MigrationSqlTest {
         )
         assertEquals(true, added.values.flatten().none { it["notNull"]?.jsonPrimitive?.content?.toBoolean() ?: false })
     }
+
+    /** Only [added] is new between two versions, and [sql] creates it exactly as Room expects. */
+    private fun onlyNewTables(from: Int, to: Int, added: Set<String>, sql: List<String>) {
+        val a = tables(from); val b = tables(to)
+        assertEquals(added, b.keys - a.keys)
+        assertEquals(emptyList<String>(), a.keys.filter { a[it] != b[it] })
+        val expected = added.flatMap { t ->
+            val e = b.getValue(t)
+            (listOf(e) + e["indices"]?.jsonArray.orEmpty().map { it.jsonObject }).map { it["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", t) }
+        }
+        assertEquals(expected.toSet(), sql.toSet())
+    }
+
+    @Test fun v9AddsOnlyDaysOff() = onlyNewTables(8, 9, setOf("days_off"), Migrations.CREATE_9)
 }

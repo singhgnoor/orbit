@@ -20,8 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import com.gurnoor.orbit.R
 import com.gurnoor.orbit.ui.components.OrbitIcons
 import com.gurnoor.orbit.ui.components.OrbitSheet
 import com.gurnoor.orbit.ui.theme.OrbitTheme
@@ -30,43 +34,49 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** An OrbitTheme month picker: ‹ Month › and a calm 7-column grid. */
+/** An OrbitTheme month picker for one date. */
 @Composable
 fun DateSheet(title: String, selected: LocalDate, onDismiss: () -> Unit, onPick: (LocalDate) -> Unit, notBefore: LocalDate? = null) {
     var month by remember { mutableStateOf(YearMonth.from(selected)) }
-    val c = OrbitTheme.colors
     OrbitSheet(onDismiss = onDismiss) {
-        Text(title, style = OrbitTheme.type.titleMd, color = c.textPrimary)
+        Text(title, style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
         Spacer(Modifier.height(OrbitTheme.spacing.md))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(OrbitIcons.ArrowLeft, null, tint = c.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.touchTarget).clip(OrbitTheme.shapes.pill).clickable(role = Role.Button) { month = month.minusMonths(1) }.padding(OrbitTheme.spacing.sm))
-            Text(
-                "${month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${month.year}",
-                style = OrbitTheme.type.bodyEmphasis, color = c.textPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-            )
-            Icon(OrbitIcons.ArrowRight, null, tint = c.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.touchTarget).clip(OrbitTheme.shapes.pill).clickable(role = Role.Button) { month = month.plusMonths(1) }.padding(OrbitTheme.spacing.sm))
-        }
-        Spacer(Modifier.height(OrbitTheme.spacing.xs))
-        val first = month.atDay(1)
-        val lead = first.dayOfWeek.value - 1
-        val cells = List(lead) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
-        cells.chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth()) {
-                (0 until 7).forEach { i ->
-                    val d = week.getOrNull(i)
-                    Box(Modifier.weight(1f).height(OrbitTheme.sizes.touchTarget), contentAlignment = Alignment.Center) {
-                        if (d != null) {
-                            val sel = d == selected
-                            val open = notBefore == null || !d.isBefore(notBefore)
-                            Text(
-                                "${d.dayOfMonth}", style = OrbitTheme.type.bodyMd, color = if (sel) c.textPowder else if (open) c.textPrimary else c.textMuted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.size(OrbitTheme.sizes.touchTarget - OrbitTheme.spacing.xs).clip(OrbitTheme.shapes.pill)
-                                    .background(if (sel) c.accentPowderWash else Color.Transparent)
-                                    .clickable(enabled = open, role = Role.Button) { onPick(d) }
-                                    .padding(top = OrbitTheme.spacing.sm),
-                            )
-                        }
+        MonthGrid(month, { month = it }, isOn = { it == selected }, isOpen = { notBefore == null || !it.isBefore(notBefore) }, onPick = onPick)
+    }
+}
+
+/** ‹ Month › and a calm 7-column grid. */
+@Composable
+fun MonthGrid(month: YearMonth, onMonth: (YearMonth) -> Unit, isOn: (LocalDate) -> Boolean, isOpen: (LocalDate) -> Boolean, onPick: (LocalDate) -> Unit) {
+    val c = OrbitTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(OrbitIcons.ArrowLeft, stringResource(R.string.cd_month_before), tint = c.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.touchTarget).clip(OrbitTheme.shapes.pill).clickable(role = Role.Button) { onMonth(month.minusMonths(1)) }.padding(OrbitTheme.spacing.sm))
+        Text(
+            "${month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${month.year}",
+            style = OrbitTheme.type.bodyEmphasis, color = c.textPrimary, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+        )
+        Icon(OrbitIcons.ArrowRight, stringResource(R.string.cd_month_after), tint = c.textSecondary, modifier = Modifier.size(OrbitTheme.sizes.touchTarget).clip(OrbitTheme.shapes.pill).clickable(role = Role.Button) { onMonth(month.plusMonths(1)) }.padding(OrbitTheme.spacing.sm))
+    }
+    Spacer(Modifier.height(OrbitTheme.spacing.xs))
+    val lead = month.atDay(1).dayOfWeek.value - 1
+    val cells = List(lead) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
+    cells.chunked(7).forEach { week ->
+        Row(Modifier.fillMaxWidth()) {
+            (0 until 7).forEach { i ->
+                val d = week.getOrNull(i)
+                Box(Modifier.weight(1f).height(OrbitTheme.sizes.touchTarget), contentAlignment = Alignment.Center) {
+                    if (d != null) {
+                        val on = isOn(d)
+                        val open = isOpen(d)
+                        Text(
+                            "${d.dayOfMonth}", style = OrbitTheme.type.bodyMd, color = if (on) c.textPowder else if (open) c.textPrimary else c.textMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.size(OrbitTheme.sizes.touchTarget - OrbitTheme.spacing.xs).clip(OrbitTheme.shapes.pill)
+                                .background(if (on) c.accentPowderWash else Color.Transparent)
+                                .clickable(enabled = open, role = Role.Button) { onPick(d) }
+                                .semantics { selected = on }
+                                .padding(top = OrbitTheme.spacing.sm),
+                        )
                     }
                 }
             }

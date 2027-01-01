@@ -77,6 +77,10 @@ data class EventDraft(
     val location: String? = null,
     /** True = an update also makes the reminders match [reminderMinutes]. */
     val syncReminder: Boolean = false,
+    /** Starts of a weekly event that don't happen (EXDATE): days off. */
+    val skip: List<Instant> = emptyList(),
+    /** True = shown as free time, so a day off never looks busy. */
+    val free: Boolean = false,
 ) {
     companion object {
         const val DESCRIPTION = "Added from Orbit"
@@ -209,6 +213,18 @@ class CalendarProvider(private val context: Context) {
         return n > 0
     }
 
+    /** Only the left-out weeks change: for a weekly event whose time was moved in Google. */
+    fun setSkipped(calendar: CalendarSource, eventId: Long, skip: List<Instant>): Boolean {
+        if (!canWrite() || eventTimes(eventId) == null) return false
+        val v = ContentValues().apply { putSkip(skip) }
+        val n = runCatching { resolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, eventId), v, null, null) }.getOrDefault(0)
+        if (n > 0) requestSync(calendar)
+        return n > 0
+    }
+
+    private fun ContentValues.putSkip(skip: List<Instant>) =
+        if (skip.isEmpty()) putNull(Events.EXDATE) else put(Events.EXDATE, skip.joinToString(",") { EXDATE.format(it.atOffset(ZoneOffset.UTC)) })
+
     fun delete(calendar: CalendarSource?, eventId: Long): Boolean {
         if (!canWrite()) return false
         val n = runCatching { resolver.delete(ContentUris.withAppendedId(Events.CONTENT_URI, eventId), null, null) }.getOrDefault(0)
@@ -328,16 +344,20 @@ class CalendarProvider(private val context: Context) {
             put(Events.RRULE, d.rrule)
             put(Events.DURATION, "P${(d.end.epochSecond - d.start.epochSecond).coerceAtLeast(60)}S")
             putNull(Events.DTEND)
+            putSkip(d.skip)
         } else {
             put(Events.DTEND, d.end.toEpochMilli())
             putNull(Events.RRULE)
             putNull(Events.DURATION)
         }
+        if (d.free) put(Events.AVAILABILITY, Events.AVAILABILITY_FREE)
         val key = d.colour?.key?.takeIf { it in colourKeys(calendar.account, calendar.accountType) }
         if (key != null) put(Events.EVENT_COLOR_KEY, key) else putNull(Events.EVENT_COLOR_KEY)
     }
 
     companion object {
+        private val EXDATE = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+
         /** "P3600S", "PT1H30M", "P1D" → millis (enough for the forms the provider writes). */
         fun durationMillis(rfc: String?): Long {
             if (rfc.isNullOrBlank()) return 0

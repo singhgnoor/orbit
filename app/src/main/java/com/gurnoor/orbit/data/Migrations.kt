@@ -171,5 +171,14 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8)
+    /** 8 → 9, days off (CLASSES_SPEC §8): one new table. */
+    val M8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) = CREATE_9.forEach(db::execSQL)
+    }
+
+    internal val CREATE_9 = listOf(
+        "CREATE TABLE IF NOT EXISTS `days_off` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `fromDate` INTEGER NOT NULL, `toDate` INTEGER NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, `onCalendar` INTEGER NOT NULL)",
+    )
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9)
 }

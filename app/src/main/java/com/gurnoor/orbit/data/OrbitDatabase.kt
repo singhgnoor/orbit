@@ -12,11 +12,11 @@ import androidx.room.TypeConverters
         HabitCheckEntity::class, RestDayEntity::class, DayPlanEntity::class, XpEventEntity::class,
         TreatEntity::class, TreatRedemptionEntity::class, IntentionEntity::class, DropEventEntity::class,
         MoodEntryEntity::class, SleepEntryEntity::class,
-        OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class,
+        OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class, DayOffEntity::class,
         TaskReviewEntity::class, EverydayBlockEntity::class, EverydayOverrideEntity::class, TaskDurationEntity::class,
         CommitmentEntity::class, CommitmentChangeEntity::class, DecisionEntity::class, DecisionNoteEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

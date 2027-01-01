@@ -77,6 +77,7 @@ class AppContainer(context: Context) {
     val contests by lazy { ContestRepository(db, settings) }
     val dumpCalendar by lazy { DumpCalendar(this) }
     val timetable by lazy { TimetableRepository(this) }
+    val daysOff by lazy { DaysOffRepository(this) }
     /** Phone wellbeing (ORBIT_3_SPEC Part E): its own wellbeing.db, never synced, never deleted. */
     val wellbeing by lazy {
         com.gurnoor.orbit.wellbeing.Wellbeing(

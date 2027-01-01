@@ -88,6 +88,7 @@ interface CalendarBackend {
     fun instances(from: Instant, to: Instant, calendarIds: Set<Long>): List<ProviderEvent>
     fun insert(calendar: CalendarSource, draft: EventDraft): Long?
     fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft): Boolean
+    fun setSkipped(calendar: CalendarSource, eventId: Long, skip: List<Instant>): Boolean
     fun delete(calendar: CalendarSource?, eventId: Long): Boolean
     fun eventTimes(eventId: Long): EventTimes?
     /** Many at once; an id missing from the map is gone. Null = the calendar couldn't be read. */
@@ -99,6 +100,7 @@ private class ProviderBackend(val p: CalendarProvider) : CalendarBackend {
     override fun instances(from: Instant, to: Instant, calendarIds: Set<Long>) = p.instances(from, to, calendarIds)
     override fun insert(calendar: CalendarSource, draft: EventDraft) = p.insert(calendar, draft)
     override fun update(calendar: CalendarSource, eventId: Long, draft: EventDraft) = p.update(calendar, eventId, draft)
+    override fun setSkipped(calendar: CalendarSource, eventId: Long, skip: List<Instant>) = p.setSkipped(calendar, eventId, skip)
     override fun delete(calendar: CalendarSource?, eventId: Long) = p.delete(calendar, eventId)
     override fun eventTimes(eventId: Long) = p.eventTimes(eventId)
     override fun eventTimes(ids: Collection<Long>) = p.eventTimes(ids)
@@ -276,6 +278,25 @@ class CalendarService(
                 saved
             }
         }
+
+    /**
+     * Where a weekly event was moved to in Google, or null when it's where Orbit wrote it (or gone).
+     * Days off must not pull such an event back (CLASSES_SPEC §8).
+     */
+    suspend fun movedTo(row: OrbitEventEntity): Instant? = withContext(Dispatchers.IO) {
+        backend().eventTimes(row.calendarEventId)?.begin?.takeIf { it != row.start }
+    }
+
+    /** Changes only which weeks are left out. */
+    suspend fun skip(row: OrbitEventEntity, starts: List<Instant>, signature: String): Boolean = withContext(Dispatchers.IO) {
+        writeLock.withLock {
+            val cal = calendarFor(row) ?: return@withLock false
+            if (!backend().setSkipped(cal, row.calendarEventId, starts)) return@withLock false
+            db.calendar().updateEvent(row.copy(signature = signature))
+            pokes.tryEmit(Unit)
+            true
+        }
+    }
 
     override suspend fun update(ledgerId: Long, draft: EventDraft): Boolean = withContext(Dispatchers.IO) {
         writeLock.withLock {
