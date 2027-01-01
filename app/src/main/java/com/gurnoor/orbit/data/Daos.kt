@@ -368,3 +368,25 @@ interface DecisionDao {
     @Query("DELETE FROM decisions") suspend fun clearSample()
     @Query("DELETE FROM decision_notes") suspend fun clearSampleNotes()
 }
+
+/** Orbit 4 (ORBIT_4_SPEC §10). */
+@Dao
+interface WeekDao {
+    @Query("SELECT * FROM rhythm_sessions WHERE date >= :from AND date <= :to ORDER BY date, start") fun sessions(from: LocalDate, to: LocalDate): Flow<List<RhythmSessionEntity>>
+    @Query("SELECT * FROM rhythm_sessions WHERE date >= :from AND date <= :to ORDER BY date, start") suspend fun sessionsOnce(from: LocalDate, to: LocalDate): List<RhythmSessionEntity>
+    @Query("SELECT * FROM rhythm_sessions WHERE id = :id") suspend fun session(id: Long): RhythmSessionEntity?
+    @Insert suspend fun insertSession(s: RhythmSessionEntity): Long
+    @Update suspend fun updateSession(s: RhythmSessionEntity)
+    @Delete suspend fun deleteSession(s: RhythmSessionEntity)
+
+    @Query("SELECT * FROM week_plans WHERE weekStart = :weekStart") fun plan(weekStart: LocalDate): Flow<WeekPlanEntity?>
+    @Upsert suspend fun upsertPlan(p: WeekPlanEntity)
+
+    @Query("SELECT * FROM week_rhythms WHERE weekStart = :weekStart") fun rhythms(weekStart: LocalDate): Flow<List<WeekRhythmEntity>>
+    @Query("SELECT * FROM week_rhythms WHERE weekStart = :weekStart") suspend fun rhythmsOnce(weekStart: LocalDate): List<WeekRhythmEntity>
+    @Upsert suspend fun upsertRhythm(r: WeekRhythmEntity)
+
+    @Query("DELETE FROM rhythm_sessions") suspend fun clearSessions()
+    @Query("DELETE FROM week_plans") suspend fun clearPlans()
+    @Query("DELETE FROM week_rhythms") suspend fun clearRhythms()
+}

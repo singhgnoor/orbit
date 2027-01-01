@@ -76,4 +76,26 @@ class MigrationSqlTest {
     @Test fun v9AddsOnlyDaysOff() = onlyNewTables(8, 9, setOf("days_off"), Migrations.CREATE_9)
 
     @Test fun v10AddsOnlyCourses() = onlyNewTables(9, 10, setOf("study_plans", "study_slots"), Migrations.CREATE_10)
+
+    /** ORBIT_4_SPEC §10: three tables exactly as Room expects, and only nullable columns elsewhere. */
+    @Test fun v11AddsTheWeek() {
+        val a = tables(10); val b = tables(11)
+        val new = setOf("rhythm_sessions", "week_plans", "week_rhythms")
+        assertEquals(new, b.keys - a.keys)
+        assertEquals(emptySet<String>(), a.keys - b.keys)
+        val expected = new.flatMap { t ->
+            val e = b.getValue(t)
+            (listOf(e) + e["indices"]?.jsonArray.orEmpty().map { it.jsonObject }).map { it["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", t) }
+        }
+        assertEquals(expected.toSet(), Migrations.CREATE_11.toSet())
+        val added = a.keys.filter { a[it] != b[it] }.associateWith { t ->
+            (b.getValue(t)["fields"]!!.jsonArray.toSet() - a.getValue(t)["fields"]!!.jsonArray.toSet()).map { it.jsonObject }
+        }
+        assertEquals(
+            mapOf("habits" to setOf("timesPerWeek", "sessionMin", "windowStart", "windowEnd", "preferredDays"), "tasks" to setOf("weekOf"), "intentions" to setOf("habitId")),
+            added.mapValues { (_, f) -> f.map { it["columnName"]!!.jsonPrimitive.content }.toSet() },
+        )
+        assertEquals(true, added.values.flatten().all { it["affinity"]!!.jsonPrimitive.content == "INTEGER" })
+        assertEquals(true, added.values.flatten().none { it["notNull"]?.jsonPrimitive?.content?.toBoolean() ?: false })
+    }
 }

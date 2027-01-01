@@ -15,8 +15,9 @@ import androidx.room.TypeConverters
         OrbitEventEntity::class, ContestCacheEntity::class, SemesterEntity::class, CourseEntity::class, CourseSlotEntity::class, DayOffEntity::class, StudyPlanEntity::class, StudySlotEntity::class,
         TaskReviewEntity::class, EverydayBlockEntity::class, EverydayOverrideEntity::class, TaskDurationEntity::class,
         CommitmentEntity::class, CommitmentChangeEntity::class, DecisionEntity::class, DecisionNoteEntity::class,
+        RhythmSessionEntity::class, WeekPlanEntity::class, WeekRhythmEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -37,6 +38,8 @@ abstract class OrbitDatabase : RoomDatabase() {
     /** Orbit 3.1. */
     abstract fun commitments(): CommitmentDao
     abstract fun decisions(): DecisionDao
+    /** Orbit 4. */
+    abstract fun week(): WeekDao
 
     companion object {
         fun build(context: Context): OrbitDatabase =

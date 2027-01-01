@@ -21,14 +21,13 @@ import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.domain.TaskSize
 import com.gurnoor.orbit.domain.TaskSizer
 import com.gurnoor.orbit.domain.Triage
+import com.gurnoor.orbit.domain.Weeks
 import com.gurnoor.orbit.domain.XpRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.temporal.TemporalAdjusters
 
 // ---------- XP ----------
 
@@ -558,7 +557,7 @@ class TreatRepository(private val db: OrbitDatabase, private val clock: AppClock
     suspend fun saveIntention(i: IntentionEntity) = db.treats().upsertIntention(i)
 
     companion object {
-        fun weekStart(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        fun weekStart(date: LocalDate): LocalDate = Weeks.start(date)
     }
 }
 

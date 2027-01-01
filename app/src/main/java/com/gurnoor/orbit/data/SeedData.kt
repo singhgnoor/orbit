@@ -142,6 +142,7 @@ object SeedData {
         db.withTransaction {
             db.tasks().clear(); db.dump().clear(); db.notes().clear()
             db.habits().clearChecks(); db.habits().clearHabits(); db.habits().clearRest()
+            db.week().clearSessions(); db.week().clearPlans(); db.week().clearRhythms()
             db.plans().clear(); db.xp().clear(); db.treats().clearRedemptions(); db.treats().clearTreats()
             db.treats().clearIntentions(); db.drops().clear()
             db.log().clearMoods(); db.log().clearSleep()

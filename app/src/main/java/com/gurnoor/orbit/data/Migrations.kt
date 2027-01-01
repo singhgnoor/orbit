@@ -191,5 +191,25 @@ object Migrations {
         "CREATE INDEX IF NOT EXISTS `index_study_slots_planId` ON `study_slots` (`planId`)",
     )
 
-    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9, M9_10)
+    /** 10 → 11, plan your week (ORBIT_4_SPEC §10): seven nullable columns and three new tables. */
+    val M10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (column in listOf("timesPerWeek", "sessionMin", "windowStart", "windowEnd", "preferredDays")) {
+                db.execSQL("ALTER TABLE `habits` ADD COLUMN `$column` INTEGER")
+            }
+            db.execSQL("ALTER TABLE `tasks` ADD COLUMN `weekOf` INTEGER")
+            db.execSQL("ALTER TABLE `intentions` ADD COLUMN `habitId` INTEGER")
+            CREATE_11.forEach(db::execSQL)
+        }
+    }
+
+    internal val CREATE_11 = listOf(
+        "CREATE TABLE IF NOT EXISTS `rhythm_sessions` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `habitId` INTEGER NOT NULL, `date` INTEGER NOT NULL, `start` INTEGER NOT NULL, `minutes` INTEGER NOT NULL, `letGo` INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS `index_rhythm_sessions_habitId` ON `rhythm_sessions` (`habitId`)",
+        "CREATE INDEX IF NOT EXISTS `index_rhythm_sessions_date` ON `rhythm_sessions` (`date`)",
+        "CREATE TABLE IF NOT EXISTS `week_plans` (`weekStart` INTEGER NOT NULL, `setAt` INTEGER, `skippedAt` INTEGER, PRIMARY KEY(`weekStart`))",
+        "CREATE TABLE IF NOT EXISTS `week_rhythms` (`weekStart` INTEGER NOT NULL, `habitId` INTEGER NOT NULL, `times` INTEGER NOT NULL, PRIMARY KEY(`weekStart`, `habitId`))",
+    )
+
+    val ALL = arrayOf(M1_2, M2_3, M3_4, M4_5, M5_6, M6_7, M7_8, M8_9, M9_10, M10_11)
 }
