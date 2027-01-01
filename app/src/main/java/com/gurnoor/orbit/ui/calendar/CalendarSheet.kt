@@ -295,7 +295,10 @@ fun GentleNote(title: String?, body: String, action: String?, onAction: () -> Un
 
 /** A calm snackbar: white card on paper, one line and "Undo". Disappears after [millis]. */
 @Composable
-fun UndoSnackbar(message: String?, onUndo: () -> Unit, onTimeout: () -> Unit, modifier: Modifier = Modifier, millis: Long = 5_000, showUndo: Boolean = true) {
+fun UndoSnackbar(message: String?, onUndo: () -> Unit, onTimeout: () -> Unit, modifier: Modifier = Modifier, millis: Long = 5_000, showUndo: Boolean = true,
+    /** False inside a screen's bottom area, which already has the side padding. */
+    inset: Boolean = true,
+) {
     val on = LocalAnimationsOn.current
     LaunchedEffect(message) {
         if (message != null) { delay(millis); onTimeout() }
@@ -309,7 +312,7 @@ fun UndoSnackbar(message: String?, onUndo: () -> Unit, onTimeout: () -> Unit, mo
         var last by remember { mutableStateOf(message ?: "") }
         if (message != null) last = message
         Row(
-            Modifier.padding(horizontal = OrbitTheme.spacing.screen, vertical = OrbitTheme.spacing.sm)
+            Modifier.padding(horizontal = if (inset) OrbitTheme.spacing.screen else OrbitTheme.spacing.xxs * 0, vertical = OrbitTheme.spacing.sm)
                 .fillMaxWidth()
                 .shadow(OrbitTheme.spacing.xs, OrbitTheme.shapes.lg, ambientColor = OrbitTheme.colors.textPrimary.copy(alpha = 0.2f), spotColor = OrbitTheme.colors.textPrimary.copy(alpha = 0.2f))
                 .clip(OrbitTheme.shapes.lg)

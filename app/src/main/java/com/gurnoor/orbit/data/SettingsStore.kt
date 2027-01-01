@@ -71,6 +71,8 @@ data class Settings(
     val contestDivisions: Set<Division> = DEFAULT_DIVISIONS,
     val defaultBlockMinutes: Int = 60,
     val fallbackReminderMinutes: Int = 10,
+    /** Minutes before each class for the calendar's own reminder; null = none (CLASSES_SPEC §3). */
+    val classReminderMinutes: Int? = null,
     /** The one-screen calendar explainer (read + write) was answered. */
     val calendarFeatureExplained: Boolean = false,
     /** "We picked your Orbit calendar" was shown once in Settings. */
@@ -198,6 +200,7 @@ class SettingsStore(private val context: Context) {
         val orbitCalNotice = booleanPreferencesKey("orbit_calendar_notice_shown")
         val fakeCalendar = booleanPreferencesKey("use_fake_calendar")
         val debugTime = intPreferencesKey("debug_time_of_day")
+        val classReminder = intPreferencesKey("class_reminder_minutes")
         val pendingRemovals = stringSetPreferencesKey("pending_removals")
         val checkInsOn = booleanPreferencesKey("check_ins_on")
         val breathingRoom = booleanPreferencesKey("breathing_room")
@@ -247,6 +250,7 @@ class SettingsStore(private val context: Context) {
             contestDivisions = p[K.divisions]?.mapNotNull { runCatching { Division.valueOf(it) }.getOrNull() }?.toSet() ?: Settings.DEFAULT_DIVISIONS,
             defaultBlockMinutes = p[K.blockMinutes] ?: 60,
             fallbackReminderMinutes = p[K.reminderMinutes] ?: 10,
+            classReminderMinutes = p[K.classReminder],
             calendarFeatureExplained = p[K.calFeatureExplained] ?: false,
             orbitCalendarNoticeShown = p[K.orbitCalNotice] ?: false,
             useFakeCalendar = p[K.fakeCalendar] ?: false,
@@ -350,6 +354,8 @@ class SettingsStore(private val context: Context) {
             p[K.divisions] = s.contestDivisions.map { it.name }.toSet()
             p[K.blockMinutes] = s.defaultBlockMinutes
             p[K.reminderMinutes] = s.fallbackReminderMinutes
+            val cr = s.classReminderMinutes
+            if (cr == null) p.remove(K.classReminder) else p[K.classReminder] = cr
             p[K.calFeatureExplained] = s.calendarFeatureExplained
             p[K.orbitCalNotice] = s.orbitCalendarNoticeShown
             p[K.fakeCalendar] = s.useFakeCalendar

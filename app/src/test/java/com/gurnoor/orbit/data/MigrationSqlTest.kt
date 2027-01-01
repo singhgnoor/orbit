@@ -47,4 +47,17 @@ class MigrationSqlTest {
         assertEquals("TEXT", added.single().jsonObject["affinity"]!!.jsonPrimitive.content)
         assertEquals(false, added.single().jsonObject["notNull"]?.jsonPrimitive?.content?.toBoolean() ?: false)
     }
+
+    @Test fun v8AddsOnlyNullableClassColumns() {
+        val v7 = tables(7); val v8 = tables(8)
+        assertEquals(v7.keys, v8.keys)
+        val added = v8.keys.filter { v7[it] != v8[it] }.associateWith { t ->
+            (v8.getValue(t)["fields"]!!.jsonArray.toSet() - v7.getValue(t)["fields"]!!.jsonArray.toSet()).map { it.jsonObject }
+        }
+        assertEquals(
+            mapOf("course_slots" to setOf("room", "fromDate", "untilDate"), "courses" to setOf("colorKey"), "orbit_events" to setOf("signature")),
+            added.mapValues { (_, f) -> f.map { it["columnName"]!!.jsonPrimitive.content }.toSet() },
+        )
+        assertEquals(true, added.values.flatten().none { it["notNull"]?.jsonPrimitive?.content?.toBoolean() ?: false })
+    }
 }

@@ -52,7 +52,7 @@ import com.gurnoor.orbit.ui.theme.OrbitTheme
 val LocalOpenDrawer = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Every place the side menu can take you. */
-enum class DrawerDestination { Today, Plan, Habits, Dump, Notes, Phone, Commitments, Decisions, Settings }
+enum class DrawerDestination { Today, Plan, Habits, Dump, Notes, Classes, Phone, Commitments, Decisions, Settings }
 
 /** The three-line menu button at the top-left of a screen. Its glyph lines up with the 24dp text edge. */
 @Composable
@@ -123,6 +123,7 @@ fun OrbitDrawerContent(
         DrawerItem(stringResource(R.string.drawer_habits), OrbitIcons.Flame, selected == DrawerDestination.Habits) { onSelect(DrawerDestination.Habits) }
         DrawerItem(stringResource(R.string.drawer_dump), OrbitIcons.Pen, selected == DrawerDestination.Dump) { onSelect(DrawerDestination.Dump) }
         DrawerItem(stringResource(R.string.drawer_notes), OrbitIcons.Book, selected == DrawerDestination.Notes) { onSelect(DrawerDestination.Notes) }
+        DrawerItem(stringResource(R.string.drawer_classes), OrbitIcons.Grid, selected == DrawerDestination.Classes) { onSelect(DrawerDestination.Classes) }
         DrawerItem(stringResource(R.string.drawer_phone), OrbitIcons.PhoneOff, selected == DrawerDestination.Phone) { onSelect(DrawerDestination.Phone) }
         DrawerItem(stringResource(R.string.drawer_commitments), OrbitIcons.Layers, selected == DrawerDestination.Commitments) { onSelect(DrawerDestination.Commitments) }
         DrawerItem(stringResource(R.string.drawer_decisions), OrbitIcons.Split, selected == DrawerDestination.Decisions) { onSelect(DrawerDestination.Decisions) }

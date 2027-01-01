@@ -73,6 +73,10 @@ data class EventDraft(
     /** Null = let the calendar's default notification apply. */
     val reminderMinutes: Int? = null,
     val description: String = DESCRIPTION,
+    /** Null = leave the event's location alone (it may have been set in Google); "" clears it. */
+    val location: String? = null,
+    /** True = an update also makes the reminders match [reminderMinutes]. */
+    val syncReminder: Boolean = false,
 ) {
     companion object {
         const val DESCRIPTION = "Added from Orbit"
@@ -197,6 +201,10 @@ class CalendarProvider(private val context: Context) {
         if (eventTimes(eventId) == null) return false
         val v = values(calendar, draft).apply { remove(Events.CALENDAR_ID) }
         val n = runCatching { resolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, eventId), v, null, null) }.getOrDefault(0)
+        if (n > 0 && draft.syncReminder && reminders(eventId) != listOfNotNull(draft.reminderMinutes)) {
+            runCatching { resolver.delete(Reminders.CONTENT_URI, "${Reminders.EVENT_ID} = ?", arrayOf(eventId.toString())) }
+            draft.reminderMinutes?.let { addReminder(eventId, it) }
+        }
         if (n > 0) requestSync(calendar)
         return n > 0
     }
@@ -305,6 +313,7 @@ class CalendarProvider(private val context: Context) {
         put(Events.CALENDAR_ID, calendar.id)
         put(Events.TITLE, d.title)
         put(Events.DESCRIPTION, d.description)
+        d.location?.let { if (it.isBlank()) putNull(Events.EVENT_LOCATION) else put(Events.EVENT_LOCATION, it) }
         if (d.allDay) {
             // The provider requires UTC for all-day events.
             put(Events.ALL_DAY, 1)

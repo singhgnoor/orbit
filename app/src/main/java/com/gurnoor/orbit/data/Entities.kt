@@ -298,6 +298,8 @@ data class OrbitEventEntity(
     val source: EventSource,
     val sourceRef: String? = null,
     val createdAt: Instant,
+    /** Classes only: what Orbit last wrote (ClassEvent.signature). Null = written before 3.3. */
+    val signature: String? = null,
 )
 
 @Entity(tableName = "contest_cache")
@@ -324,7 +326,10 @@ data class CourseEntity(
     val semesterId: Long,
     val code: String,
     val name: String = "",
+    /** Before 3.3 a subject had one room; now each [CourseSlotEntity] has its own and this is the fallback. */
     val room: String? = null,
+    /** The colour picked for this subject; null follows Settings → Event colours → Classes. */
+    val colorKey: String? = null,
 )
 
 /** [dayOfWeek] is ISO (1 = Monday … 7 = Sunday). */
@@ -335,6 +340,10 @@ data class CourseSlotEntity(
     val dayOfWeek: Int,
     val start: LocalTime,
     val durationMin: Int,
+    val room: String? = null,
+    /** Narrow the term when a class changed or was dropped partway (CLASSES_SPEC §5.3). */
+    val fromDate: LocalDate? = null,
+    val untilDate: LocalDate? = null,
 )
 
 // ---------- Orbit 3.1 (ORBIT_3_1_SPEC §3–§5). Never deleted, never synced. ----------

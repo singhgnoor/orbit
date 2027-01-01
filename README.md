@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#why-its-built-this-way">Why</a> ·
-  <a href="#new-in-32">New in 3.2</a> ·
+  <a href="#new-in-33">New in 3.3</a> ·
   <a href="#a-day-with-orbit">A day with Orbit</a> ·
   <a href="#features">Features</a> ·
   <a href="#xp-and-levels">XP</a> ·
@@ -55,6 +55,20 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser`, `DayShape`, `PatternFinder` and the rest have no Android dependencies and about 260 unit tests. The rules that protect you are exactly the ones that must never regress. |
 | **Small and boring on purpose** | A manual `AppContainer` instead of Hilt, `AlarmManager.setWindow` instead of the exact-alarm permission, and everything on the device. It means fewer moving parts and no permissions the app doesn't need. |
 | **One calm visual language** | Warm paper only. One powder hero per screen, at most one orange element, and never red. The colour budget is enforced through `OrbitTheme`, so screens can't drift. |
+
+---
+
+## New in 3.3
+
+**Your classes, in your Google Calendar, in one pass.**
+
+| | |
+|---|---|
+| 🎓 **Add a class** | Name the subject, tap **M W F**, set the time, **Add to calendar**. It repeats every week until the term ends. Side menu → Classes. |
+| 🧪 **Labs and odd days** | *+ Another time* gives one subject a second time, with its own days and room. |
+| 🗓️ **Your week at a glance** | Every class in one small grid, each subject in the colour you pick. |
+| ✏️ **Change it mid-term** | Weeks that already happened stay as they were; only what you changed is written. Every change has Undo. |
+| 🔔 **A reminder, if you want one** | 5, 10 or 15 minutes before, from your calendar app. Off by default. |
 
 ---
 

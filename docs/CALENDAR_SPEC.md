@@ -293,6 +293,8 @@ Opens from Settings → "Calendar". Sections:
 - **Timetable:** "Set up my week" → C6. Once a timetable exists: "<Semester> · N classes · Edit · Remove all".
 
 ### 6.7 C6 · Set up my week (`48:778`)
+> **Since 3.3:** replaced by the Classes screens in `CLASSES_SPEC.md`.
+
 - **Semester dates:** two white cards (Starts / Ends) that open date pickers.
 - **Hero** (the one powder block): "YOUR WEEK", "<n> classes · about <h> h", "Everything else in the week stays yours.", and a Mon–Sat grid (09–18) of white mini-blocks with a Blueberry bar and the course code (Label 9).
 - **"Courses · N"** with an **Add course** action. Course cards show the code · name, the room, mono slot chips (tap to edit, long-press to delete) and a dashed "+ slot" chip (a day + start + length picker).
