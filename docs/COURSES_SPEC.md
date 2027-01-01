@@ -20,7 +20,7 @@
 1. Writes come only from a tap, only to the Orbit calendar. Changing days off is such a tap.
 2. **One weekly event per study day** (`study:<slot id>`), ending with that day's last session.
 3. **Sessions needed = hours left ÷ session length, rounded up.** They're laid out from now on, skipping days off. A new day off moves the finish later instead of dropping a session.
-4. **Past sessions stay as they were.** Re-planning ends the old events at the last session that happened and starts new ones.
+4. **Past sessions stay as they were.** Re-planning ends the old events at the last session that happened and starts new ones. The one exception: a day off that includes today covers all of today, so a session from this morning moves later as well.
 5. **Hours left counts sessions that went by as done.** Orbit never asks and never says "missed"; change the number if it's different.
 6. Name, link, colour and reminder change in place.
 7. A weekly session whose time was moved in Google keeps that time when days off change. Deleted in Google = not recreated unless I tap Update or save.

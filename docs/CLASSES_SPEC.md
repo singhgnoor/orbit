@@ -58,7 +58,7 @@ Rules:
 1. A day off **leaves dates out** of the weekly events (`EXDATE`). Nothing is deleted, so it uploads as an edit and everything returns when the day off goes.
 2. It counts for every class in the term, also ones added or edited later.
 3. **Only classes and study sessions** (3.3.2: sessions move later, `COURSES_SPEC.md` §3). Exams, contests, things from a dump and events from other calendars are never touched.
-4. **The past stays as it was:** only today and ahead can be picked. A day off that has begun keeps its first day; removing it brings back classes from today.
+4. **The past stays as it was:** only today and ahead can be picked. Today counts as a whole, so a class from this morning makes way too. A day off that has begun keeps its first day; removing it brings back classes from today.
 5. A weekly class whose time was moved in Google keeps that time; only its weeks off change. A single class moved by hand in Google stays where it was put.
 6. If every week of a class is off, its event goes, and comes back with the day off's removal.
 7. Undo restores the days, the line and the cleared blocks.
