@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="#why-its-built-this-way">Why</a> ·
-  <a href="#new-in-332">New in 3.3.2</a> ·
+  <a href="#new-in-40">New in 4.0</a> ·
   <a href="#a-day-with-orbit">A day with Orbit</a> ·
   <a href="#features">Features</a> ·
   <a href="#xp-and-levels">XP</a> ·
@@ -23,7 +23,7 @@
 
 ---
 
-Orbit is a personal Android app: one calm place for reminders, thoughts, plans and progress. It replaces Notion, Google Calendar and paper notes, works hand in hand with Google Calendar since 2.0, since 3.0 helps you shape the day and see where your phone time goes, and since 3.1 gives you a calm minute before a new yes. It's built for one phone and isn't for release.
+Orbit is a personal Android app: one calm place for reminders, thoughts, plans and progress. It replaces Notion, Google Calendar and paper notes, works hand in hand with Google Calendar since 2.0, since 3.0 helps you shape the day and see where your phone time goes, since 3.1 gives you a calm minute before a new yes, and since 4.0 plans the week with you. It's built for one phone and isn't for release.
 
 > [!IMPORTANT]
 > **The one rule: Orbit never makes you feel unproductive.**
@@ -52,11 +52,23 @@ Most planners run on streaks, red "overdue" labels and reminders that get louder
 | **The day ends at 04:00** | `DayClock` treats *now − 4 h* as today. A late night still counts as the day you were living, and midnight doesn't cut it in half. |
 | **Two nudges, then silence** | `NudgePolicy` allows at most two notifications an evening, nothing from 22:00 to 07:30, and every nudge has a "Not tonight" that cancels the follow-up. |
 | **Nothing happens without a tap** | Calendar suggestions stay dashed until you add them. Orbit writes only to its own calendar, and a clash is a note, never a warning. |
-| **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser`, `DayShape`, `PatternFinder` and the rest have no Android dependencies and about 260 unit tests. The rules that protect you are exactly the ones that must never regress. |
+| **The rules live in pure Kotlin** | `DayClock`, `PlanSizing`, `NudgePolicy`, `XpRules`, `DumpParser`, `DayShape`, `PatternFinder` and the rest have no Android dependencies and more than 400 unit tests. The rules that protect you are exactly the ones that must never regress. |
 | **Small and boring on purpose** | A manual `AppContainer` instead of Hilt, `AlarmManager.setWindow` instead of the exact-alarm permission, and everything on the device. It means fewer moving parts and no permissions the app doesn't need. |
 | **One calm visual language** | Warm paper only. One powder hero per screen, at most one orange element, and never red. The colour budget is enforced through `OrbitTheme`, so screens can't drift. |
 
 ---
+
+## New in 4.0
+
+**Plan your week.**
+
+| | |
+|---|---|
+| 🏋️ **A few times a week** | "Gym, four times a week", on any days. Say how long it takes and when you like it, and Orbit finds times that fit around your classes and calendar. |
+| 🗓️ **Your week** | Monday to Sunday on one screen: what's on, what's free, and a place for each rhythm. Hold a session to move it to another day. Dashed ones are only ideas until you set the week; then each gets its own calendar event. |
+| 🌱 **Nothing is missed** | A day went by? Orbit may offer another time that week, or you let it go. Counts only say what's done and planned. Rest days stay free. |
+| 📌 **This week's things** | Tasks for "sometime this week", with no day. They come up first when you plan one. |
+| 🌙 **Sunday evening** | One extra step for the coming week, with "Same as last week". Easy to skip, and no new notification. |
 
 ## New in 3.3.2
 
@@ -487,7 +499,7 @@ Debug builds are several times slower than what users get. To judge speed, use `
 
 The animated splash plays only when the app is launched from the launcher (or via `monkey`), not from Android Studio's Run button.
 
-**Tests:** about 300 JVM unit tests across the `domain/` rules (including a 39-row `DumpParser` table), plus Compose UI tests, calendar-provider tests and Room migration tests in `androidTest/`.
+**Tests:** more than 400 JVM unit tests across the `domain/` rules (including a 39-row `DumpParser` table), plus Compose UI tests, calendar-provider tests and Room migration tests in `androidTest/`.
 
 ---
 
@@ -512,6 +524,9 @@ The animated splash plays only when the app is launched from the launcher (or vi
 | Speed and smoothness | ✅ | R8, baseline and startup profiles, lazy lists, linear-time phone history, sliding pages. Not yet tried on phones with 2–3 GB of memory or on Android 10–11 |
 | **v3.2** | ✅ | `versionCode 5` |
 | **v3.2.1** · Block colours on Shape | ✅ | `versionCode 6` |
+| **v3.3–v3.3.2** · Classes, days off, online courses | ✅ | `versionCode 7–9` |
+| W1–W2 · Plan your week | 🟡 | Weekly rhythms, Your week, this week's things, Sunday's step: built and unit tested, not yet checked on the phone. Notes in [`docs/ORBIT_4_SPEC.md`](docs/ORBIT_4_SPEC.md) |
+| **v4.0** | 🟡 | `versionCode 10` |
 
 ---
 

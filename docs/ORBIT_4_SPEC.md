@@ -108,7 +108,8 @@ The encrypted backup copies the whole database, so it needs no change.
 - [x] **2** · Weekly rhythms: the sheet, Log, Today and day planning
 - [x] **3** · Your week, dragging, calendar writes. Still to check on the phone: `WeekFlowTest`, and that class events and cleared dates reach real Google Calendar.
 - [x] **4** · Sunday's step, this week's things, intentions
-- [ ] **5** · Bug pass, README, version 4.0
+- [x] **5** · Bug pass, README, version 4.0
+- [ ] **On the phone, in Orbit dev, before the real app is updated:** `MigrationTest#v10ToV11AddsTheWeek`, `WeekFlowTest`, `WeekUiTest`, a look at every new screen, and one session set, moved and removed in real Google Calendar
 
 ## 12. Not in 4.0
 - **4.1:** a short look back at the week; placing commitment hours the same way.

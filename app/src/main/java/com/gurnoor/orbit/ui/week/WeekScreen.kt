@@ -26,11 +26,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -255,7 +257,7 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions, onNext: (() -> U
                                         act.onMoveTo(k.item, day)
                                     }
                                 },
-                                onCancel = { carry = null },
+                                onCancel = { if (carry?.item?.key == item.key) carry = null },
                             )
                         }
                     }
@@ -467,6 +469,8 @@ private fun CarriedPill(
     val drag by rememberUpdatedState(onDrag)
     val drop by rememberUpdatedState(onDrop)
     val cancel by rememberUpdatedState(onCancel)
+    // Gone while it's held (scrolled away, or the week changed): a cancelled gesture says nothing, so let go here.
+    DisposableEffect(item.key) { onDispose { cancel() } }
     val s = item.session
     val label = stringResource(
         if (item.kind == ItemKind.SUGGESTED) R.string.week_pill_suggested_cd else R.string.week_pill_cd,
@@ -504,7 +508,7 @@ private fun SessionSheet(item: WeekItem, ui: WeekUi, onDismiss: () -> Unit, a: W
     val s = item.session ?: return
     val c = OrbitTheme.colors
     val sp = OrbitTheme.spacing
-    var day by rememberSaveable { mutableStateOf(item.date.toEpochDay()) }
+    var day by rememberSaveable { mutableLongStateOf(item.date.toEpochDay()) }
     var start by rememberSaveable { mutableIntStateOf(s.span.start) }
     var minutes by rememberSaveable { mutableIntStateOf(s.span.minutes) }
     var picking by rememberSaveable { mutableStateOf(false) }
