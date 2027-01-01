@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import com.gurnoor.orbit.R
+import com.gurnoor.orbit.data.EverydayBlockEntity
 import com.gurnoor.orbit.data.HabitEntity
 import com.gurnoor.orbit.data.IntentionEntity
 import com.gurnoor.orbit.data.TreatEntity
@@ -56,6 +57,9 @@ import com.gurnoor.orbit.ui.components.ProgressBar
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.dashedBorder
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import com.gurnoor.orbit.ui.week.RhythmSheet
+import com.gurnoor.orbit.ui.week.WeekSnackbar
+import com.gurnoor.orbit.ui.week.rhythmCaption
 import java.time.LocalDate
 
 data class RhythmsActions(
@@ -63,6 +67,8 @@ data class RhythmsActions(
     val onToggleRest: () -> Unit = {},
     val onSaveHabit: (HabitEntity) -> Unit = {},
     val onArchiveHabit: (HabitEntity) -> Unit = {},
+    val onHandOver: (EverydayBlockEntity) -> Unit = {},
+    val onUndo: (suspend () -> Unit) -> Unit = {},
     val onSaveIntention: (String, Int, Long?) -> Unit = { _, _, _ -> },
     val onRedeem: (TreatRow) -> Unit = {},
 )
@@ -73,7 +79,7 @@ fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions, afterHeader: (LazyListScope.
     var editingIntention by rememberSaveable { mutableStateOf(false) }
     var redeeming by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    OrbitScreen {
+    OrbitScreen(overlay = { WeekSnackbar(a.onUndo) }) {
         item(key = "header") {
             Row(Modifier.fillMaxWidth().padding(top = OrbitTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -105,7 +111,7 @@ fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions, afterHeader: (LazyListScope.
                         pair.forEach { row ->
                             HabitTile(
                                 name = row.habit.name,
-                                schedule = row.habit.scheduleCaption,
+                                schedule = rhythmCaption(row.habit),
                                 week = row.week,
                                 monthLabel = stringResource(R.string.month_count, row.monthCount),
                                 onClick = { a.onCheckIn(row.habit) },
@@ -137,7 +143,7 @@ fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions, afterHeader: (LazyListScope.
 
     editingHabit?.let { id ->
         val h = ui.habits.firstOrNull { it.habit.id == id }?.habit ?: HabitEntity(name = "")
-        HabitSheet(h, onDismiss = { editingHabit = null }, onSave = a.onSaveHabit, onArchive = a.onArchiveHabit)
+        RhythmSheet(h, ui.everyday, onDismiss = { editingHabit = null }, onSave = a.onSaveHabit, onPutAway = a.onArchiveHabit, onHandOver = a.onHandOver)
     }
     if (editingIntention) {
         IntentionSheet(ui.intention, ui.treats.map { it.treat }, onDismiss = { editingIntention = false }, onSave = a.onSaveIntention)
@@ -260,25 +266,6 @@ private fun TreatsCard(treats: List<TreatRow>, onRedeem: (TreatRow) -> Unit) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun HabitSheet(habit: HabitEntity, onDismiss: () -> Unit, onSave: (HabitEntity) -> Unit, onArchive: (HabitEntity) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(habit.name) }
-    var schedule by rememberSaveable { mutableStateOf(habit.scheduleCaption) }
-    OrbitSheet(onDismiss = onDismiss) {
-        Text(stringResource(R.string.habit_edit_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
-        Spacer(Modifier.height(OrbitTheme.spacing.md))
-        OrbitTextField(name, { name = it }, stringResource(R.string.habit_name_hint), focusBorder = true)
-        Spacer(Modifier.height(OrbitTheme.spacing.sm))
-        OrbitTextField(schedule, { schedule = it }, stringResource(R.string.habit_schedule_hint), focusBorder = true)
-        Spacer(Modifier.height(OrbitTheme.spacing.lg))
-        OrbitButton(stringResource(R.string.action_save), {
-            if (name.isNotBlank()) onSave(habit.copy(name = name.trim(), scheduleCaption = schedule.trim()))
-            onDismiss()
-        }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
-        if (habit.id != 0L) CalmLink(stringResource(R.string.habit_archive), { onArchive(habit); onDismiss() }, Modifier.fillMaxWidth())
     }
 }
 

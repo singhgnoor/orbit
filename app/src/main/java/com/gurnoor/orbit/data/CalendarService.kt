@@ -9,8 +9,11 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
+import com.gurnoor.orbit.domain.ColorKind
+import com.gurnoor.orbit.domain.ColourPicker
 import com.gurnoor.orbit.domain.EventSource
 import com.gurnoor.orbit.domain.OrbitEventKind
+import com.gurnoor.orbit.domain.SessionFollow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.awaitClose
@@ -60,6 +63,8 @@ data class DayEvent(
     val start: ZonedDateTime,
     val end: ZonedDateTime,
     val ledger: OrbitEventEntity?,
+    /** A weekly rhythm's session (ORBIT_4_SPEC §9): always read from Orbit, never from its calendar event. */
+    val session: LiveSession? = null,
 ) {
     val isBig3: Boolean get() = ledger?.source == EventSource.BIG3
 }
@@ -203,20 +208,36 @@ class CalendarService(
 
     override fun day(date: LocalDate): Flow<DayView?> = dayFlow { date }
 
+    /** A day also without calendar access: then it holds only what Orbit itself knows. */
+    fun dayInOrbit(date: LocalDate): Flow<DayView> = daysFlow(listOf(date)).map { it.views.first() }
+
+    suspend fun dayInOrbitOnce(date: LocalDate): DayView = dayOnce(date) ?: local(listOf(date), settings.current(), db.week().liveOnce()).first()
+
+    /** Days read together. [fromCalendar] false = no access, so only Orbit's own sessions are in [views]. */
+    data class Days(val views: List<DayView>, val fromCalendar: Boolean)
+
+    fun daysFlow(dates: List<LocalDate>): Flow<Days> = refreshes { sessions ->
+        if (!settings.current().useFakeCalendar && !access.value.read) Days(local(dates, settings.current(), sessions), false)
+        else { reconcileThrottled(); Days(read(dates), true) }
+    }
+
+    private fun <T> refreshes(f: suspend (List<LiveSession>) -> T): Flow<T> =
+        combine(
+            access,
+            settings.settings.map { listOf(it.useFakeCalendar, it.visibleCalendarIds, it.orbitCalendarId, it.calendarIds, it.colourMap) }.distinctUntilChanged(),
+            changes, db.week().live().distinctUntilChanged(),
+        ) { _, _, _, sessions -> sessions }.mapLatest { f(it) }.flowOn(Dispatchers.IO)
+
     /** A day picked fresh on every refresh (e.g. "tomorrow", which moves at 04:00). */
-    fun dayFlow(date: () -> LocalDate): Flow<DayView?> =
-        combine(access, settings.settings.map { listOf(it.useFakeCalendar, it.visibleCalendarIds, it.orbitCalendarId, it.calendarIds) }.distinctUntilChanged(), changes) { a, _, _ -> a }
-            .mapLatest { a ->
-                val fake = settings.current().useFakeCalendar
-                if (!fake && !a.read) null else {
-                    reconcileThrottled()
-                    read(date())
-                }
-            }
-            .flowOn(Dispatchers.IO)
+    fun dayFlow(date: () -> LocalDate): Flow<DayView?> = refreshes {
+        if (!settings.current().useFakeCalendar && !access.value.read) null else {
+            reconcileThrottled()
+            read(listOf(date())).first()
+        }
+    }
 
     override suspend fun dayOnce(date: LocalDate): DayView? = withContext(Dispatchers.IO) {
-        if (!settings.current().useFakeCalendar && !provider.canRead()) null else read(date)
+        if (!settings.current().useFakeCalendar && !provider.canRead()) null else read(listOf(date)).first()
     }
 
     /** Everything timed in the visible calendars, minus what's on its way out. */
@@ -224,26 +245,45 @@ class CalendarService(
         val s = settings.current()
         if (!s.useFakeCalendar && !provider.canRead()) return@withContext emptyList()
         val b = backend()
-        val leaving = db.calendar().eventsOnce().filter { it.id in s.pendingRemovals }.map { it.calendarEventId }.toSet()
-        b.instances(from, to, visibleIds(b.calendars())).filter { !it.allDay && it.eventId !in leaving }
+        val skip = db.calendar().eventsOnce().filter { it.id in s.pendingRemovals || it.source == EventSource.RHYTHM }.map { it.calendarEventId }.toSet()
+        b.instances(from, to, visibleIds(b.calendars())).filter { !it.allDay && it.eventId !in skip } +
+            db.week().liveOnce().map { sessionEvent(it, s).event }.filter { it.end > from && it.begin < to }
     }
 
-    private suspend fun read(date: LocalDate): DayView {
+    /** A session as the day sees it. Wall-clock minutes, so a clock change never shifts it. */
+    private fun sessionEvent(x: LiveSession, s: Settings): DayEvent {
+        val start = x.date.atStartOfDay().plusMinutes(x.start.toLong()).atZone(clock.zone())
+        val end = x.date.atStartOfDay().plusMinutes((x.start + x.minutes).toLong()).atZone(clock.zone())
+        val colour = ColourPicker.colourFor(ColorKind.PERSONAL, s.colourMap)
+        // Below zero, so it can never be taken for a real event's id.
+        return DayEvent(ProviderEvent(-1 - x.id, 0, x.name, start.toInstant(), end.toInstant(), false, colour.key, 0, null), start, end, null, x)
+    }
+
+    private fun local(dates: List<LocalDate>, s: Settings, sessions: List<LiveSession>): List<DayView> =
+        dates.map { d -> DayView(d, sessions.filter { it.date == d }.map { sessionEvent(it, s) }, emptyList()) }
+
+    /** Each day's events, read in one go, plus Orbit's own sessions (their calendar copies are left out). */
+    private suspend fun read(dates: List<LocalDate>): List<DayView> {
         val b = backend()
         val zone = clock.zone()
         val dc = clock.dayClock()
+        val ids = visibleIds(b.calendars())
+        val all = b.instances(dc.startOf(dates.min()).atZone(zone).toInstant(), dc.endOf(dates.max()).atZone(zone).toInstant(), ids)
+        val s = settings.current()
+        val ledger = db.calendar().eventsOnce().associateBy { it.calendarEventId }
+        // Removed by the user but still being worked through: gone from here at once.
+        val rows = all.filter { e -> ledger[e.eventId]?.let { it.id in s.pendingRemovals || it.source == EventSource.RHYTHM } != true }
+        val sessions = local(dates, s, db.week().liveOnce())
+        return dates.mapIndexed { i, d -> day(d, rows, ledger, zone).let { it.copy(timed = (it.timed + sessions[i].timed).sortedBy { e -> e.start.toInstant() }) } }
+    }
+
+    private fun day(date: LocalDate, rows: List<ProviderEvent>, ledger: Map<Long, OrbitEventEntity>, zone: ZoneId): DayView {
+        val dc = clock.dayClock()
         val from = dc.startOf(date).atZone(zone)
         val to = dc.endOf(date).atZone(zone)
-        val cals = b.calendars()
-        val ids = visibleIds(cals)
-        val rows = b.instances(from.toInstant(), to.toInstant(), ids)
-        val ledger = db.calendar().eventsOnce().associateBy { it.calendarEventId }
         val timed = ArrayList<DayEvent>()
         val allDay = ArrayList<DayEvent>()
-        val leaving = settings.current().pendingRemovals
         for (e in rows) {
-            // Removed by the user, still being worked through: gone from here at once.
-            if (ledger[e.eventId]?.let { it.id in leaving } == true) continue
             if (e.allDay) {
                 // UTC dates; keep the row only if it covers this logical date (note i).
                 val (s, en) = e.allDayDates
@@ -430,9 +470,13 @@ class CalendarService(
             if (rows.isEmpty()) return@withLock
             // One question for all of them; no answer means "leave everything as it is".
             val times = b.eventTimes(rows.map { it.calendarEventId }) ?: return@withLock
+            // No calendars at all means the question failed, not that they're gone.
+            val cals = b.calendars().map { it.id }.toSet().ifEmpty { null }
             for (row in rows) {
                 val t = times[row.calendarEventId]
-                if (t == null) {
+                if (row.source == EventSource.RHYTHM) {
+                    followSession(row, t, cals)
+                } else if (t == null) {
                     forget(row)
                 } else if (row.source !in WEEKLY && (t.begin != row.start || t.end != row.end)) {
                     db.calendar().updateEvent(row.copy(start = t.begin, end = t.end))
@@ -440,6 +484,24 @@ class CalendarService(
                         db.tasks().update(task.copy(scheduledStart = t.begin, scheduledEnd = t.end))
                     }
                 }
+            }
+        }
+    }
+
+    /** A session goes where its event went (ORBIT_4_SPEC §9). Nothing is taken for "deleted in Google" unless that's certain. */
+    private suspend fun followSession(seen: OrbitEventEntity, t: EventTimes?, calendars: Set<Long>?) {
+        // Orbit may have moved or removed it since [seen] was read: then this answer is an old one.
+        val row = db.calendar().event(seen.id) ?: return
+        val removing = row.sourceRef == null || row.id in settings.current().pendingRemovals || row.start != seen.start || row.end != seen.end
+        val session = row.sourceRef?.removePrefix(WeekRepository.REF)?.toLongOrNull()?.let { db.week().session(it) }
+        fun local(a: Instant, b: Instant) = clock.toLocal(a) to clock.toLocal(b)
+        when (val f = SessionFollow.of(calendars?.contains(row.calendarId), removing, local(row.start, row.end), t?.let { local(it.begin, it.end) }, clock.dayClock())) {
+            SessionFollow.Keep -> Unit
+            SessionFollow.Unlink -> db.calendar().deleteEvent(row.id)
+            SessionFollow.Remove -> { db.calendar().deleteEvent(row.id); session?.let { db.week().deleteSession(it) } }
+            is SessionFollow.Move -> {
+                db.calendar().updateEvent(row.copy(start = t!!.begin, end = t.end))
+                session?.let { db.week().updateSession(it.copy(date = f.date, start = f.start, minutes = f.minutes)) }
             }
         }
     }

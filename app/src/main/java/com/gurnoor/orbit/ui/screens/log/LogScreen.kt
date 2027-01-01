@@ -6,6 +6,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,12 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +47,7 @@ import com.gurnoor.orbit.domain.LogMode
 import com.gurnoor.orbit.domain.Mood
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
+import com.gurnoor.orbit.ui.calendar.longDuration
 import com.gurnoor.orbit.ui.components.AnchorTile
 import com.gurnoor.orbit.ui.components.AnchorTileState
 import com.gurnoor.orbit.ui.components.CalmLink
@@ -65,7 +67,10 @@ import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.SkyStrip
 import com.gurnoor.orbit.ui.components.motion
 import com.gurnoor.orbit.ui.components.starLeavesHere
+import com.gurnoor.orbit.ui.shape.hhmm
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import com.gurnoor.orbit.ui.week.rhythmCaption
+import com.gurnoor.orbit.ui.week.weekLine
 import kotlinx.coroutines.delay
 
 data class LogActions(
@@ -105,6 +110,53 @@ fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit, onLook
     var stepper by rememberSaveable { mutableStateOf<Long?>(null) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val tiles: @Composable (List<AnchorUi>) -> Unit = { list ->
+        Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.sm)) {
+            list.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.sm)) {
+                    pair.forEach { an ->
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            val counted = an.habit.target > 1
+                            AnchorTile(
+                                s = tileState(an, ui.cfHandleMissing),
+                                onTap = {
+                                    if (counted) stepper = if (stepper == an.habit.id) null else an.habit.id
+                                    else a.onTap(an)
+                                },
+                                onLongPress = if (an.day.autoDone || (an.habit.kind.isAuto && an.day.done)) ({ undoFor = an.habit.id }) else null,
+                                modifier = Modifier.fillMaxHeight().testTag("anchor-${an.habit.name}"),
+                                shimmer = remember(an.habit.id, an.day.autoDone) { a.shouldShimmer(an) },
+                                stepperOpen = stepper == an.habit.id,
+                                onStep = { n -> a.onStep(an, n) },
+                                xpPop = pop?.takeIf { it.habitId == an.habit.id }?.amount,
+                                stateDone = stringResource(R.string.log_state_done),
+                                stateOpen = stringResource(R.string.log_state_open),
+                                undoLabel = stringResource(R.string.log_undo_today),
+                            )
+                            DropdownMenu(
+                                expanded = undoFor == an.habit.id,
+                                onDismissRequest = { undoFor = null },
+                                containerColor = OrbitTheme.colors.bgCard,
+                                shape = OrbitTheme.shapes.md,
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(stringResource(R.string.log_undo_today), style = OrbitTheme.type.bodyStrong, color = OrbitTheme.colors.textPrimary)
+                                            Text(stringResource(R.string.log_undo_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+                                        }
+                                    },
+                                    onClick = { undoFor = null; a.onUndo(an) },
+                                )
+                            }
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
     OrbitScreen {
         item(key = "header") {
             Column(Modifier.padding(top = OrbitTheme.spacing.xs)) {
@@ -136,49 +188,14 @@ fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit, onLook
                     CalmLink(stringResource(R.string.log_add_anchor), a.onEditAnchors)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.sm)) {
-                ui.anchors.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.sm)) {
-                        pair.forEach { an ->
-                            Box(Modifier.weight(1f).fillMaxHeight()) {
-                                val counted = an.habit.target > 1
-                                AnchorTile(
-                                    s = tileState(an, ui.cfHandleMissing),
-                                    onTap = {
-                                        if (counted) stepper = if (stepper == an.habit.id) null else an.habit.id
-                                        else a.onTap(an)
-                                    },
-                                    onLongPress = if (an.day.autoDone || (an.habit.kind.isAuto && an.day.done)) ({ undoFor = an.habit.id }) else null,
-                                    modifier = Modifier.fillMaxHeight().testTag("anchor-${an.habit.name}"),
-                                    shimmer = remember(an.habit.id, an.day.autoDone) { a.shouldShimmer(an) },
-                                    stepperOpen = stepper == an.habit.id,
-                                    onStep = { n -> a.onStep(an, n) },
-                                    xpPop = pop?.takeIf { it.habitId == an.habit.id }?.amount,
-                                    stateDone = stringResource(R.string.log_state_done),
-                                    stateOpen = stringResource(R.string.log_state_open),
-                                    undoLabel = stringResource(R.string.log_undo_today),
-                                )
-                                DropdownMenu(
-                                    expanded = undoFor == an.habit.id,
-                                    onDismissRequest = { undoFor = null },
-                                    containerColor = OrbitTheme.colors.bgCard,
-                                    shape = OrbitTheme.shapes.md,
-                                ) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(stringResource(R.string.log_undo_today), style = OrbitTheme.type.bodyStrong, color = OrbitTheme.colors.textPrimary)
-                                                Text(stringResource(R.string.log_undo_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
-                                            }
-                                        },
-                                        onClick = { undoFor = null; a.onUndo(an) },
-                                    )
-                                }
-                            }
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
+            tiles(ui.anchors)
+        }
+        if (ui.also.isNotEmpty()) item(key = "also") {
+            Column {
+                SectionHeader(stringResource(R.string.week_also))
+                Text(stringResource(R.string.week_also_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+                Spacer(Modifier.height(OrbitTheme.spacing.sm))
+                tiles(ui.also)
             }
         }
         item(key = "mood") { MoodCard(ui, a, onRename = { renaming = it }) }
@@ -222,7 +239,10 @@ fun EveningLog(ui: LogUi, pop: XpPop?, a: LogActions, onWeek: () -> Unit, onLook
 private fun tileState(an: AnchorUi, cfHandleMissing: Boolean): AnchorTileState {
     val h = an.habit
     val counted = h.target > 1
+    val ctx = LocalContext.current
     val detail = when {
+        !counted && an.weekly?.session != null -> an.weekly.session.let { stringResource(R.string.week_session_line, hhmm(it.start), ctx.longDuration(it.minutes.toLong())) }
+        !counted && an.weekly != null -> weekLine(an.weekly.week) ?: rhythmCaption(h)
         !counted -> h.scheduleCaption
         an.day.effective > h.target -> stringResource(R.string.log_count_over, an.day.effective, h.unit ?: "")
         else -> stringResource(R.string.log_count_of, an.day.effective, h.target, h.unit ?: "")
@@ -248,9 +268,9 @@ private fun tileState(an: AnchorUi, cfHandleMissing: Boolean): AnchorTileState {
 /** The one powder block: DayRing + an adaptive line. */
 @Composable
 private fun DayHero(ui: LogUi) {
-    val total = ui.anchors.size
+    val total = ui.counted.size
     val done = ui.doneCount
-    val autoNames = ui.anchors.filter { it.day.autoDone }.map {
+    val autoNames = ui.counted.filter { it.day.autoDone }.map {
         if (it.habit.kind == HabitKind.AUTO_PLAN) stringResource(R.string.log_the_plan) else it.habit.name
     }
     val title = stringResource(
@@ -273,7 +293,7 @@ private fun DayHero(ui: LogUi) {
     }
     HeroCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            DayRing(ui.anchors.map { it.day.done }, label = stringResource(R.string.log_ring_label))
+            DayRing(ui.counted.map { it.day.done }, label = stringResource(R.string.log_ring_label))
             Spacer(Modifier.width(OrbitTheme.spacing.lg))
             Column(Modifier.weight(1f)) {
                 Text(title, style = OrbitTheme.type.titleSm, color = OrbitTheme.colors.textOnPowder)

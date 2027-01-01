@@ -10,16 +10,17 @@ import com.gurnoor.orbit.data.toRow
 import com.gurnoor.orbit.domain.AnchorStatus
 import com.gurnoor.orbit.domain.CheckSource
 import com.gurnoor.orbit.domain.DialMath
+import com.gurnoor.orbit.domain.LogPlace
 import com.gurnoor.orbit.domain.Moment
 import com.gurnoor.orbit.domain.Night
 import com.gurnoor.orbit.domain.SleepSource
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 /** A stored night in local time. */
 data class NightRow(val date: LocalDate, val bed: LocalDateTime, val wake: LocalDateTime, val confirmed: Boolean, val source: SleepSource, val fallback: Boolean) {
@@ -50,9 +51,12 @@ class MorningViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { c.sleepSources.ensureGuess(c.log) }
     }
 
-    private val anchors = combine(c.habits.habits, c.habits.rows(today, today)) { hs, rows -> hs to rows }
+    private val anchors = combine(c.habits.habits, c.habits.rows(today, today), c.week.standing(today)) { hs, rows, weekly ->
+        hs.filter { it.activeInLog && it.moment == Moment.MORNING }.map { h -> anchorUi(c, today, h, rows.filter { it.habitId == h.id }, weekly[h.id]) }
+            .filter { it.place == LogPlace.ANCHOR }
+    }
 
-    val ui: StateFlow<MorningUi> = combine(c.log.sleepBetween(from, today), c.settings.settings, anchors) { entries, s, (habits, rows) ->
+    val ui: StateFlow<MorningUi> = combine(c.log.sleepBetween(from, today), c.settings.settings, anchors) { entries, s, morning ->
         val all = entries.map { it.toRow() }
         MorningUi(
             loaded = true,
@@ -64,18 +68,13 @@ class MorningViewModel(private val c: AppContainer) : ViewModel() {
             targetMinutes = s.sleepTargetMinutes,
             targetMidpoint = s.targetMidpointMinutes,
             quietStart = s.quietStartMinutes,
-            morningAnchors = habits.filter { it.activeInLog && it.moment == Moment.MORNING }.map { anchorUi(it, rows.filter { r -> r.habitId == it.id }) },
+            morningAnchors = morning,
             reveal = s.scoreRevealedFor != today,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MorningUi())
 
     private fun SleepEntryEntity.toRow() =
         NightRow(date, c.clock.toLocal(bedAt), c.clock.toLocal(wakeAt), confirmedAt != null, source, isFallback)
-
-    private fun anchorUi(h: HabitEntity, rows: List<HabitCheckEntity>): AnchorUi {
-        val day = AnchorStatus.days(rows.map { it.toRow() }, mapOf(h.id to h.target))[h.id to today] ?: AnchorStatus.Day(h.target)
-        return AnchorUi(h, day, rows.firstOrNull { it.source == CheckSource.MANUAL }?.at?.let(c.clock::toLocal), rows.firstOrNull { it.source == CheckSource.AUTO }?.at?.let(c.clock::toLocal))
-    }
 
     /** Dragging, a pill edit, or a tap outside the dial confirms the night. */
     fun confirm(n: DialMath.Night) = viewModelScope.launch {

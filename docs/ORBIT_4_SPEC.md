@@ -34,6 +34,9 @@ Orbit plans tomorrow well, but nothing held a **count with flexible days**. Ever
 - **One week can differ.** "Only twice this week" changes that week, not the rhythm. 0 = not this week. Changing the rhythm later never changes a week that was set.
 - **On the daily log** it shows on days with a session. On other days it sits under "Also this week", and it never counts as an open anchor.
 - **Gym counted twice:** when an everyday block has the same name, Orbit offers to turn it into the weekly rhythm (the block is switched off, not deleted). Until then the block isn't counted as busy for weeks where the rhythm is on.
+- **A rest day on a day with a session:** the session stays. Only suggestions keep off rest days.
+- **Put away, or back to every day:** the sessions from today on go, with their events, and one Undo brings them back. What's been stays.
+- **A lower number than what's placed:** placed sessions stay. Only 0 takes that week's remaining ones away.
 
 ## 4. How times are found (`WeekPlanner`, pure Kotlin)
 **In:** the rhythms, each day's busy time (events, classes, study, task blocks, everyday blocks, tasks with a time), rest days, sessions already placed, and check-ins.
@@ -77,7 +80,10 @@ Full screen, from Today and from the side menu (**Your week**, after Today). Not
 ## 9. Calendar
 - **One event per session** (`rhythm:<session id>`), never a repeating one, because the days differ. New `EventSource.RHYTHM`, kind BLOCK, colour PERSONAL.
 - Moving a session updates its event in place. Removing it, or letting it go, removes the event.
-- Moved in Google: `reconcile` copies the new day and time to the session, if it's still in the same week. Deleted in Google: the session goes too, and isn't recreated.
+- Moved in Google: `reconcile` copies the new day and time to the session, also into another week: then it's that week's session. Deleted in Google: the session goes too, and isn't recreated.
+- An event only counts as deleted when its calendar is still there and could be read, and Orbit isn't removing it itself (`SessionFollow`). Otherwise the session stays.
+- A day is read as the calendar's events plus the sessions from `rhythm_sessions`; their calendar copies are left out. So a session shows once, also without calendar access.
+- No reminder on these events (§2.10).
 - **Free time:** sessions count as busy, once. Like task blocks they belong in `OWN_BLOCKS`, and their time is added from `rhythm_sessions`, so it's right with and without a calendar.
 - Days off and "clear Orbit's blocks" leave sessions alone.
 
@@ -93,7 +99,7 @@ The encrypted backup copies the whole database, so it needs no change.
 
 ## 11. Milestones
 - [x] **1** · This spec, `WeekPlanner` with tests, database 11
-- [ ] **2** · Weekly rhythms: the sheet, Log, Today and day planning
+- [x] **2** · Weekly rhythms: the sheet, Log, Today and day planning
 - [ ] **3** · Your week, dragging, calendar writes. First check on the phone that class events and cleared dates reach real Google Calendar.
 - [ ] **4** · Sunday's step, this week's things, intentions
 - [ ] **5** · Bug pass, README, version 4.0

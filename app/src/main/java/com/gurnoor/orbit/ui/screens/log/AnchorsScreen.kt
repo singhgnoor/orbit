@@ -71,6 +71,9 @@ import com.gurnoor.orbit.ui.components.OrbitTextField
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.combinedClickableCompat
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import com.gurnoor.orbit.ui.week.RhythmSheet
+import com.gurnoor.orbit.ui.week.WeekSnackbar
+import com.gurnoor.orbit.ui.week.rhythmCaption
 
 /** L4 · Choose your anchors (`35:742`). */
 @Composable
@@ -79,6 +82,7 @@ fun AnchorsScreen(vm: AnchorsViewModel, ui: AnchorsUi) {
     val ctx = LocalContext.current
     var explain by rememberSaveable { mutableStateOf<Needs?>(null) }
     var askHandle by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val healthLauncher = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.refreshPermissions() }
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refreshPermissions() }
@@ -101,7 +105,7 @@ fun AnchorsScreen(vm: AnchorsViewModel, ui: AnchorsUi) {
         if (!granted(idea.needs) && !explained(idea.needs)) explain = idea.needs
     }
 
-    OrbitScreen {
+    OrbitScreen(overlay = { WeekSnackbar { vm.undo(it) } }) {
         item(key = "header") {
             Column(Modifier.padding(top = OrbitTheme.spacing.xs)) {
                 Kicker(stringResource(R.string.anchors_kicker, ui.active.size))
@@ -113,7 +117,7 @@ fun AnchorsScreen(vm: AnchorsViewModel, ui: AnchorsUi) {
         }
         item(key = "active-header") { SectionHeader(stringResource(R.string.anchors_active_header)) }
         item(key = "active") {
-            ActiveList(ui, onReorder = vm::reorder, onArchive = vm::archive, onTap = { h -> if (h.kind == HabitKind.AUTO_CODEFORCES) askHandle = true })
+            ActiveList(ui, onReorder = vm::reorder, onArchive = vm::archive, onTap = { h -> if (h.kind == HabitKind.AUTO_CODEFORCES) askHandle = true else editing = h.id })
         }
         if (ui.active.size >= 6) {
             item(key = "many") { Text(stringResource(R.string.anchors_many), style = OrbitTheme.type.caption, color = c.textSecondary) }
@@ -157,6 +161,9 @@ fun AnchorsScreen(vm: AnchorsViewModel, ui: AnchorsUi) {
         }
     }
 
+    ui.active.firstOrNull { it.id == editing }?.let { h ->
+        RhythmSheet(h, ui.everyday, onDismiss = { editing = null }, onSave = { vm.save(it) }, onPutAway = { vm.archive(it) }, onHandOver = { vm.handOver(it) })
+    }
     explain?.let { n ->
         val (title, body) = when (n) {
             Needs.USAGE -> R.string.explain_usage_title to R.string.explain_usage_body
@@ -230,7 +237,7 @@ private fun tagFor(h: HabitEntity, ui: AnchorsUi): Pair<String, Boolean> {
 @Composable
 private fun ActiveList(ui: AnchorsUi, onReorder: (List<HabitEntity>) -> Unit, onArchive: (HabitEntity) -> Unit, onTap: (HabitEntity) -> Unit) {
     val c = OrbitTheme.colors
-    val items = remember(ui.active.map { it.id to it.order }) { ui.active.toMutableStateList() }
+    val items = remember(ui.active) { ui.active.toMutableStateList() }
     var dragging by remember { mutableStateOf<Long?>(null) }
     var dragY by remember { mutableFloatStateOf(0f) }
     var rowH by remember { mutableIntStateOf(1) }
@@ -310,7 +317,7 @@ private fun ActiveList(ui: AnchorsUi, onReorder: (List<HabitEntity>) -> Unit, on
                             Spacer(Modifier.width(OrbitTheme.spacing.md))
                             Column(Modifier.weight(1f).padding(vertical = OrbitTheme.spacing.sm)) {
                                 Text(h.name, style = OrbitTheme.type.bodyStrong, color = c.textPrimary)
-                                Text(h.scheduleCaption, style = OrbitTheme.type.caption, color = c.textSecondary)
+                                Text(rhythmCaption(h), style = OrbitTheme.type.caption, color = c.textSecondary)
                             }
                             Spacer(Modifier.width(OrbitTheme.spacing.xs))
                             Box(

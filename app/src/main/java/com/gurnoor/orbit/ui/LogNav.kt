@@ -95,6 +95,8 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
                 onToggleRest = { rvm.toggleRest() },
                 onSaveHabit = { rvm.saveHabit(it) },
                 onArchiveHabit = { rvm.archiveHabit(it) },
+                onHandOver = { rvm.handOver(it) },
+                onUndo = { rvm.undo(it) },
                 onSaveIntention = { t, n, r -> rvm.saveIntention(t, n, r) },
                 onRedeem = { rvm.redeem(it) },
             ),

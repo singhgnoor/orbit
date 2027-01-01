@@ -3,19 +3,23 @@ package com.gurnoor.orbit.ui.screens.rhythms
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gurnoor.orbit.data.AppContainer
+import com.gurnoor.orbit.data.EverydayBlockEntity
 import com.gurnoor.orbit.data.HabitEntity
 import com.gurnoor.orbit.data.IntentionEntity
 import com.gurnoor.orbit.data.TreatEntity
 import com.gurnoor.orbit.data.TreatRepository
 import com.gurnoor.orbit.domain.DropPicker
+import com.gurnoor.orbit.ui.week.handOver
+import com.gurnoor.orbit.ui.week.putRhythmAway
+import com.gurnoor.orbit.ui.week.saveRhythm
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import java.time.LocalDate
+import java.time.temporal.IsoFields
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.temporal.IsoFields
 
 enum class DayState { DONE, REST, OPEN, FUTURE }
 
@@ -37,6 +41,8 @@ data class RhythmsUi(
     val rewardName: String? = null,
     val treats: List<TreatRow> = emptyList(),
     val spendable: Int = 0,
+    /** Everyday blocks, to offer handing one over to a weekly rhythm (ORBIT_4_SPEC §3). */
+    val everyday: List<EverydayBlockEntity> = emptyList(),
 )
 
 class RhythmsViewModel(private val c: AppContainer) : ViewModel() {
@@ -56,7 +62,7 @@ class RhythmsViewModel(private val c: AppContainer) : ViewModel() {
 
     private data class WeekData(val intention: IntentionEntity?, val planned: Int, val treats: List<TreatEntity>, val discounted: Set<Long>, val spendable: Int)
 
-    val ui: StateFlow<RhythmsUi> = combine(habitData, weekData) { (habits, checks, rest), w ->
+    val ui: StateFlow<RhythmsUi> = combine(habitData, weekData, c.db.shape().everyday()) { (habits, checks, rest), w, everyday ->
         val days = (0..6).map { monday.plusDays(it.toLong()) }
         val restSet = rest.map { it.date }.toSet()
         val checkedDays = checks.filter { !it.date.isBefore(monday) }.map { it.date }.toSet()
@@ -94,13 +100,16 @@ class RhythmsViewModel(private val c: AppContainer) : ViewModel() {
                 TreatRow(t, if (off) DropPicker.discounted(t.cost) else t.cost, off)
             },
             spendable = w.spendable,
+            everyday = everyday,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RhythmsUi())
 
     fun checkIn(h: HabitEntity) = viewModelScope.launch { c.habits.checkIn(h, today); OrbitWidgetUpdater.update(c.appContext) }
     fun toggleRest() = viewModelScope.launch { c.habits.setRestDay(today, !ui.value.restToday) }
-    fun saveHabit(h: HabitEntity) = viewModelScope.launch { c.habits.save(h.copy(order = if (h.id == 0L) ui.value.habits.size else h.order)) }
-    fun archiveHabit(h: HabitEntity) = viewModelScope.launch { c.habits.archive(h) }
+    fun saveHabit(h: HabitEntity) = c.saveRhythm(h.copy(order = if (h.id == 0L) ui.value.habits.size else h.order))
+    fun archiveHabit(h: HabitEntity) = c.putRhythmAway(h)
+    fun handOver(b: EverydayBlockEntity) = c.handOver(b)
+    fun undo(u: suspend () -> Unit) = c.scope.launch { u() }
     fun saveIntention(text: String, target: Int, rewardId: Long?) =
         viewModelScope.launch { c.treats.saveIntention(IntentionEntity(monday, text.trim().ifBlank { "plan most evenings" }, target.coerceIn(1, 7), rewardId)) }
     fun redeem(row: TreatRow) = viewModelScope.launch { c.treats.redeem(row.treat, row.cost) }

@@ -6,28 +6,30 @@ import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.HabitCheckEntity
 import com.gurnoor.orbit.data.HabitEntity
 import com.gurnoor.orbit.data.MoodEntryEntity
+import com.gurnoor.orbit.data.RhythmToday
 import com.gurnoor.orbit.data.toRow
 import com.gurnoor.orbit.domain.AnchorStatus
 import com.gurnoor.orbit.domain.CheckSource
 import com.gurnoor.orbit.domain.LogMode
 import com.gurnoor.orbit.domain.LogModes
+import com.gurnoor.orbit.domain.LogPlace
 import com.gurnoor.orbit.domain.Mood
+import com.gurnoor.orbit.ui.WarmPages
 import com.gurnoor.orbit.ui.components.SkyDay
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOn
-import com.gurnoor.orbit.ui.WarmPages
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 /** Process-lifetime state: the manual mode switch and which auto tiles already shimmered today. */
 object LogSession {
@@ -41,6 +43,8 @@ data class AnchorUi(
     val day: AnchorStatus.Day,
     val manualAt: LocalDateTime?,
     val autoAt: LocalDateTime?,
+    /** A weekly rhythm (ORBIT_4_SPEC §3): its session today, if any, and how its week stands. */
+    val weekly: RhythmToday? = null,
 )
 
 data class XpPop(val habitId: Long, val amount: Int)
@@ -50,6 +54,8 @@ data class LogUi(
     val today: LocalDate = LocalDate.now(),
     val mode: LogMode = LogMode.DAY,
     val anchors: List<AnchorUi> = emptyList(),
+    /** Weekly rhythms with no session today. Never open, only there to tick. */
+    val also: List<AnchorUi> = emptyList(),
     val mood: MoodEntryEntity? = null,
     val strip: List<SkyDay> = emptyList(),
     val month: Map<LocalDate, SkyDay> = emptyMap(),
@@ -59,7 +65,9 @@ data class LogUi(
     val cfHandleMissing: Boolean = false,
 ) {
     val sealed: Boolean get() = mood?.sealedAt != null
-    val doneCount: Int get() = anchors.count { it.day.done }
+    /** What the day's ring counts: a weekly rhythm is in it only once it's done. */
+    val counted: List<AnchorUi> get() = (anchors + also).filter { LogPlace.counts(it.weekly != null, it.day.done) }
+    val doneCount: Int get() = counted.count { it.day.done }
 }
 
 fun MoodEntryEntity.toSky() = SkyDay(date, mood, logged = mood != null || sealedAt != null, sealed = sealedAt != null)
@@ -137,14 +145,16 @@ class LogViewModel(private val c: AppContainer, initialMode: LogMode?) : ViewMod
 fun logUi(c: AppContainer, today: LocalDate, manual: Flow<LogMode?>): Flow<LogUi> {
     val monthStart = today.withDayOfMonth(1)
     val stripStart = today.minusDays(13)
-    val anchorData = combine(c.habits.habits, c.habits.rows(today, today)) { hs, rows -> hs to rows }
+    val anchorData = combine(c.habits.habits, c.habits.rows(today, today), c.week.standing(today)) { hs, rows, weekly ->
+        hs.filter { it.activeInLog }.map { h -> anchorUi(c, today, h, rows.filter { it.habitId == h.id }, weekly[h.id]) }
+    }
     return combine(
         anchorData,
         c.log.moods(minOf(monthStart, stripStart), today),
         c.log.sleep(today),
         c.settings.settings,
         manual,
-    ) { (habits, rows), moods, sleep, settings, chosen ->
+    ) { anchors, moods, sleep, settings, chosen ->
         val byDate = moods.associateBy { it.date }
         val now = c.clock.now()
         val auto = LogModes.mode(
@@ -157,7 +167,8 @@ fun logUi(c: AppContainer, today: LocalDate, manual: Flow<LogMode?>): Flow<LogUi
             loaded = true,
             today = today,
             mode = chosen ?: auto,
-            anchors = habits.filter { it.activeInLog }.map { h -> anchorUi(c, today, h, rows.filter { it.habitId == h.id }) },
+            anchors = anchors.filter { it.place == LogPlace.ANCHOR },
+            also = anchors.filter { it.place == LogPlace.ALSO },
             mood = byDate[today],
             strip = (0..13).map { stripStart.plusDays(it.toLong()) }.map { d -> byDate[d]?.toSky() ?: SkyDay(d, null, false, false) },
             month = month,
@@ -168,12 +179,15 @@ fun logUi(c: AppContainer, today: LocalDate, manual: Flow<LogMode?>): Flow<LogUi
     }.flowOn(Dispatchers.Default)
 }
 
-private fun anchorUi(c: AppContainer, today: LocalDate, h: HabitEntity, rows: List<HabitCheckEntity>): AnchorUi {
+val AnchorUi.place: LogPlace get() = LogPlace.of(weekly?.times, weekly?.session != null, day.done)
+
+internal fun anchorUi(c: AppContainer, today: LocalDate, h: HabitEntity, rows: List<HabitCheckEntity>, weekly: RhythmToday? = null): AnchorUi {
     val day = AnchorStatus.days(rows.map { it.toRow() }, mapOf(h.id to h.target))[h.id to today] ?: AnchorStatus.Day(h.target)
     return AnchorUi(
         habit = h,
         day = day,
         manualAt = rows.firstOrNull { it.source == CheckSource.MANUAL }?.at?.let(c.clock::toLocal),
         autoAt = rows.firstOrNull { it.source == CheckSource.AUTO }?.at?.let(c.clock::toLocal),
+        weekly = weekly,
     )
 }

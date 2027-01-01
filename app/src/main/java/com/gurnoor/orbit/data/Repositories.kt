@@ -421,7 +421,6 @@ class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock
         if (rest) db.habits().addRestDay(RestDayEntity(date)) else db.habits().removeRestDay(date)
 
     suspend fun save(habit: HabitEntity) = if (habit.id == 0L) db.habits().insert(habit) else { db.habits().update(habit); habit.id }
-    suspend fun archive(habit: HabitEntity) = db.habits().update(habit.copy(archived = true))
 
     /**
      * Adds an idea from L4. If the same anchor was removed earlier (same name and kind), it comes back
@@ -436,7 +435,10 @@ class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock
             db.habits().insert(template.copy(id = 0, order = order, archived = false, activeInLog = true))
         }
     }
-    suspend fun reorder(ordered: List<HabitEntity>) = db.habits().updateAll(ordered.mapIndexed { i, h -> h.copy(order = i) })
+    /** Only the order changes: the list on screen may be older than the rows. */
+    suspend fun reorder(ordered: List<HabitEntity>) = db.withTransaction {
+        db.habits().updateAll(ordered.mapIndexedNotNull { i, h -> db.habits().byId(h.id)?.copy(order = i) })
+    }
 
     /** Default anchors on first run (DAILY_LOG_SPEC §4). Only when there are no habits at all. */
     suspend fun ensureDefaults() = db.withTransaction {

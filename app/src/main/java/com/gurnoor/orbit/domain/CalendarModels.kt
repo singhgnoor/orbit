@@ -23,8 +23,8 @@ enum class EventKind { BLOCK, MARKER, DEADLINE }
 enum class OrbitEventKind { BLOCK, MARKER, CONTEST, CLASS }
 
 /** TASK (Orbit 3): a placed block from Shape your day (`task:<id>`); QUICK: the day's Quick ones (`quick:<date>`). */
-/** DAY_OFF: the all-day "Midsems" line (`off:<id>`). STUDY: one weekday of an online course (`study:<slot>`). */
-enum class EventSource { DUMP, BIG3, CONTEST, TIMETABLE, TASK, QUICK, DAY_OFF, STUDY }
+/** DAY_OFF: the all-day "Midsems" line (`off:<id>`). STUDY: one weekday of an online course (`study:<slot>`). RHYTHM: one session of a weekly rhythm (`rhythm:<session>`). */
+enum class EventSource { DUMP, BIG3, CONTEST, TIMETABLE, TASK, QUICK, DAY_OFF, STUDY, RHYTHM }
 
 /** The meaning behind a colour; mapped to a Google colour key by [ColourPicker]. */
 enum class ColorKind { FOCUS, EXAM, CONTEST, CLASS, PEOPLE, PERSONAL, DEADLINE }

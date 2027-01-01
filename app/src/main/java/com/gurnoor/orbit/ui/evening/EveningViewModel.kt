@@ -9,14 +9,16 @@ import com.gurnoor.orbit.data.TaskDurationEntity
 import com.gurnoor.orbit.data.TaskEntity
 import com.gurnoor.orbit.data.TaskReviewEntity
 import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.everydayFor
+import com.gurnoor.orbit.data.isWeekly
 import com.gurnoor.orbit.data.minutes
 import com.gurnoor.orbit.domain.CommitmentStatus
 import com.gurnoor.orbit.domain.DecisionOutcome
 import com.gurnoor.orbit.domain.DurationLearner
 import com.gurnoor.orbit.domain.Energy
-import com.gurnoor.orbit.domain.EverydayBlock
 import com.gurnoor.orbit.domain.EverydayPlacer
 import com.gurnoor.orbit.domain.Fixed
+import com.gurnoor.orbit.domain.LogPlace
 import com.gurnoor.orbit.domain.Mood
 import com.gurnoor.orbit.domain.ReviewQueue
 import com.gurnoor.orbit.domain.ShapeMath
@@ -27,6 +29,8 @@ import com.gurnoor.orbit.domain.TaskSizer
 import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.notify.NudgeEngine
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import java.time.Duration
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,8 +38,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Duration
-import java.time.LocalDate
 
 /** Look back reasons (§7.1). Optional, one tap. */
 enum class Reason(val key: String) { DAY_FULL("DAY_FULL"), BIGGER("BIGGER"), CAME_UP("CAME_UP"), DIDNT_FEEL("DIDNT_FEEL") }
@@ -142,10 +144,11 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
 
     private suspend fun openAnchors(): Int {
         val list = c.db.habits().checksBetween(today, today).first()
-        val dow = today.dayOfWeek.value - 1
         return c.db.habits().activeOnce().count { h ->
-            h.activeInLog && (h.daysMask == null || (h.daysMask shr dow) and 1 == 1) &&
-                (list.filter { it.habitId == h.id }.maxOfOrNull { it.value } ?: 0) < h.target
+            h.activeInLog && LogPlace.isOpen(
+                h.isWeekly, h.daysMask, today.dayOfWeek,
+                done = (list.filter { it.habitId == h.id }.maxOfOrNull { it.value } ?: 0) >= h.target,
+            )
         }
     }
 
@@ -287,9 +290,9 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
         val zone = c.clock.zone()
         val start = tomorrow.atStartOfDay(zone)
         fun m(i: java.time.Instant) = Duration.between(start.toInstant(), i).toMinutes().toInt()
-        val view = runCatching { c.calendarService.dayOnce(tomorrow) }.getOrNull()
+        val view = runCatching { c.calendarService.dayInOrbitOnce(tomorrow) }.getOrNull()
         val fixed = view?.timed.orEmpty().map { Fixed(it.event.title, Span(m(it.start.toInstant()), m(it.end.toInstant()))) }
-        val everyday = c.db.shape().everydayOnce().map { EverydayBlock(it.id, it.name, it.minutes, it.windowStart, it.windowEnd, it.daysMask, it.enabled) }
+        val everyday = c.db.everydayFor(tomorrow)
         val placed = EverydayPlacer.place(everyday, tomorrow.dayOfWeek, fixed, emptyList(), c.db.shape().overridesOnce(tomorrow).map { com.gurnoor.orbit.domain.EverydayOverride(it.blockId, it.start, it.skipped) })
         val busy = fixed.map { it.span } + placed.map { it.span }
         val from = 9 * 60

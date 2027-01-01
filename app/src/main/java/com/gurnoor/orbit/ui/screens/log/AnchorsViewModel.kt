@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.DefaultAnchors
+import com.gurnoor.orbit.data.EverydayBlockEntity
 import com.gurnoor.orbit.data.HabitEntity
 import com.gurnoor.orbit.domain.HabitKind
 import com.gurnoor.orbit.domain.Moment
+import com.gurnoor.orbit.ui.week.handOver
+import com.gurnoor.orbit.ui.week.putRhythmAway
+import com.gurnoor.orbit.ui.week.saveRhythm
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,13 +67,14 @@ data class AnchorsUi(
     val hasHealth: Boolean = false,
     val healthAvailable: Boolean = false,
     val hasCalendar: Boolean = false,
+    val everyday: List<EverydayBlockEntity> = emptyList(),
 )
 
 class AnchorsViewModel(private val c: AppContainer) : ViewModel() {
     private val perms = MutableStateFlow(Triple(false, false, false))
     private val healthAvailable = MutableStateFlow(false)
 
-    val ui: StateFlow<AnchorsUi> = combine(c.habits.habits, c.settings.settings, perms, healthAvailable) { hs, s, (usage, health, cal), hcAvail ->
+    val ui: StateFlow<AnchorsUi> = combine(c.habits.habits, c.settings.settings, perms, healthAvailable, c.db.shape().everyday()) { hs, s, (usage, health, cal), hcAvail, everyday ->
         AnchorsUi(
             loaded = true,
             active = hs.filter { it.activeInLog },
@@ -77,7 +82,7 @@ class AnchorsViewModel(private val c: AppContainer) : ViewModel() {
             usageExplained = s.usageAccessExplained,
             healthExplained = s.healthExplained,
             calendarExplained = s.calendarExplained,
-            hasUsage = usage, hasHealth = health, healthAvailable = hcAvail, hasCalendar = cal,
+            hasUsage = usage, hasHealth = health, healthAvailable = hcAvail, hasCalendar = cal, everyday = everyday,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnchorsUi())
 
@@ -97,10 +102,13 @@ class AnchorsViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Tapping a checked idea removes it again (archived like a swipe, history kept). */
     fun remove(idea: AnchorIdea) = viewModelScope.launch {
-        ui.value.active.firstOrNull { it.name.equals(idea.template.name, ignoreCase = true) }?.let { c.habits.archive(it) }
+        ui.value.active.firstOrNull { it.name.equals(idea.template.name, ignoreCase = true) }?.let { c.putRhythmAway(it) }
     }
 
-    fun archive(h: HabitEntity) = viewModelScope.launch { c.habits.archive(h) }
+    fun archive(h: HabitEntity) = c.putRhythmAway(h)
+    fun save(h: HabitEntity) = c.saveRhythm(h)
+    fun handOver(b: EverydayBlockEntity) = c.handOver(b)
+    fun undo(u: suspend () -> Unit) = c.scope.launch { u() }
     fun reorder(list: List<HabitEntity>) = viewModelScope.launch { c.habits.reorder(list) }
     fun setHandle(handle: String) = viewModelScope.launch {
         c.settings.update { it.copy(codeforcesHandle = handle.trim()) }

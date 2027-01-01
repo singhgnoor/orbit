@@ -55,6 +55,7 @@ fun TodayEntry(
     onDump: () -> Unit,
     onCloseDay: () -> Unit = {},
     onShape: (shift: Boolean) -> Unit = {},
+    onWeek: () -> Unit = {},
 ) {
     val vm: TodayViewModel = viewModel { TodayViewModel(container, container.todayEvents()) }
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -90,6 +91,10 @@ fun TodayEntry(
             onCloseDay = onCloseDay,
             onAddContest = { vm.addContest(it) },
             onContestMenu = { contestMenu = it },
+            onSession = { vm.toggleSession(it) },
+            onMoveSession = { vm.moveSession(it) },
+            onLetSessionGo = { vm.letSessionGo(it) },
+            onWeek = onWeek,
         ),
         day = day,
         overlay = {

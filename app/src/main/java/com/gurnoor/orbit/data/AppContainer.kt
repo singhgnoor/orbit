@@ -80,6 +80,8 @@ class AppContainer(context: Context) {
     /** Online courses, planned as weekly study sessions (COURSES_SPEC). */
     val study by lazy { StudyRepository(this) }
     val daysOff by lazy { DaysOffRepository(this) }
+    /** Plan your week (ORBIT_4_SPEC). */
+    val week by lazy { WeekRepository(this) }
     /** Phone wellbeing (ORBIT_3_SPEC Part E): its own wellbeing.db, never synced, never deleted. */
     val wellbeing by lazy {
         com.gurnoor.orbit.wellbeing.Wellbeing(

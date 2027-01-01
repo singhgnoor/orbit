@@ -298,6 +298,9 @@ data class RhythmSessionEntity(
     val letGo: Boolean = false,
 )
 
+/** A session with its rhythm's name: a place taken in the day. */
+data class LiveSession(val id: Long, val habitId: Long, val name: String, val date: LocalDate, val start: Int, val minutes: Int)
+
 /** A week that was set, or left for now. [weekStart] is its Monday. */
 @Entity(tableName = "week_plans")
 data class WeekPlanEntity(

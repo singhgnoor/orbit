@@ -1,7 +1,9 @@
 package com.gurnoor.orbit.domain
 
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.temporal.TemporalAdjusters
 
 /** Plan your week (ORBIT_4_SPEC), pure Kotlin. Dates are DayClock days; times are minutes of the day, as in DayShape. */
@@ -79,11 +81,13 @@ object WeekPlanner {
         fun letGo(rhythm: Long): Int = open(rhythm).count { it.letGo }
     }
 
-    fun count(rhythm: Long, week: Week): RhythmWeek = RhythmWeek(week.doneDates(rhythm).size, week.ahead(rhythm).size)
+    /** Days, not rows: a second one moved onto the same day in Google is still one day. */
+    fun count(rhythm: Long, week: Week): RhythmWeek =
+        RhythmWeek(week.doneDates(rhythm).size, week.ahead(rhythm).distinctBy { it.date }.size)
 
     /** How many more sessions this week could get a place. */
     fun toPlace(r: WeeklyRhythm, week: Week): Int =
-        (r.times - week.doneDates(r.id).size - week.ahead(r.id).size - week.letGo(r.id)).coerceAtLeast(0)
+        (r.times - week.doneDates(r.id).size - week.ahead(r.id).distinctBy { it.date }.size - week.letGo(r.id)).coerceAtLeast(0)
 
     /** Dashed suggestions for whatever has no place yet (§4). Fewer than asked when the week is full. */
     fun suggest(rhythms: List<WeeklyRhythm>, week: Week): List<RhythmSession> {
@@ -136,6 +140,16 @@ object WeekPlanner {
         val names = rhythms.filter { it.times > 0 }.map { it.name.trim().lowercase() }.toSet()
         return blocks.filter { it.name.trim().lowercase() in names }.map { it.id }.toSet()
     }
+
+    /**
+     * Everything on a day except the sessions: events, tasks with a time, and the everyday blocks, which
+     * find their place around all of it and around the [sessions] too.
+     */
+    fun busy(
+        date: LocalDate, events: List<Fixed>, tasks: List<Span>, sessions: List<Span>,
+        everyday: List<EverydayBlock>, overrides: List<EverydayOverride> = emptyList(),
+    ): List<Span> = events.map { it.span } + tasks +
+        EverydayPlacer.place(everyday, date.dayOfWeek, events, tasks + sessions, overrides).map { it.span }
 
     // ---------- days ----------
 
@@ -196,6 +210,64 @@ object WeekPlanner {
     }
 
     private val ORDER = compareBy<RhythmSession>({ it.date }, { it.span.start }, { it.rhythmId })
+}
+
+/** Where a rhythm shows on the daily log (§3). The one place that decides it, for every screen. */
+enum class LogPlace {
+    /** An anchor of the day. */
+    ANCHOR,
+    /** "Also this week": there to tick, never open. */
+    ALSO,
+    /** Not this week. */
+    HIDDEN;
+
+    companion object {
+        /** [times] = this week's number for a weekly rhythm, null for a daily one. */
+        fun of(times: Int?, hasSession: Boolean, done: Boolean): LogPlace = when {
+            times == null || hasSession -> ANCHOR
+            times > 0 || done -> ALSO
+            else -> HIDDEN
+        }
+
+        /** Whether it counts towards the day. A weekly one only adds once it's done: until then it isn't open. */
+        fun counts(weekly: Boolean, done: Boolean): Boolean = !weekly || done
+
+        /** Still open today, for the evening. [daysMask]: bit 0 = Monday, null = every day. Never a weekly one. */
+        fun isOpen(weekly: Boolean, daysMask: Int?, day: DayOfWeek, done: Boolean): Boolean =
+            !weekly && !done && (daysMask == null || (daysMask shr (day.value - 1)) and 1 == 1)
+    }
+}
+
+/** What a session does after its event changed in Google (§9). */
+sealed interface SessionFollow {
+    /** Nothing to do, or no way to tell. */
+    data object Keep : SessionFollow
+    /** Its calendar is gone from the phone: the session stays, only the link goes. */
+    data object Unlink : SessionFollow
+    /** The event was deleted in Google: the session goes too. */
+    data object Remove : SessionFollow
+    data class Move(val date: LocalDate, val start: Int, val minutes: Int) : SessionFollow
+
+    companion object {
+        private const val LONGEST = 16 * 60
+
+        /**
+         * [written] is when Orbit last saw the event, [now] where it is now (null = not found).
+         * [calendarThere] null = the calendars couldn't be read, [removing] = Orbit itself is taking it away.
+         */
+        fun of(calendarThere: Boolean?, removing: Boolean, written: Pair<LocalDateTime, LocalDateTime>, now: Pair<LocalDateTime, LocalDateTime>?, clock: DayClock): SessionFollow {
+            if (removing || calendarThere == null) return Keep
+            if (!calendarThere) return Unlink
+            if (now == null) return Remove
+            if (now == written) return Keep
+            val (from, to) = now
+            val minutes = Duration.between(from, to).toMinutes().toInt()
+            // Made all-day or stretched over days: that's no session any more, so leave Orbit's own time alone.
+            if (minutes !in 1..LONGEST) return Keep
+            val date = clock.today(from)
+            return Move(date, Duration.between(date.atStartOfDay(), from).toMinutes().toInt(), minutes)
+        }
+    }
 }
 
 /** What the weekly intention counts (§8): a rhythm's check-in days, or the evenings that were planned. */
