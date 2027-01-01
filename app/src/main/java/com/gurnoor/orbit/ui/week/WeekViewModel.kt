@@ -6,6 +6,7 @@ import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.EverydayBlockEntity
 import com.gurnoor.orbit.data.HabitEntity
+import com.gurnoor.orbit.data.TaskEntity
 import com.gurnoor.orbit.data.WeekResult
 import com.gurnoor.orbit.data.WeekState
 import com.gurnoor.orbit.domain.RhythmSession
@@ -14,6 +15,8 @@ import com.gurnoor.orbit.domain.Span
 import com.gurnoor.orbit.domain.WeekPlanner
 import com.gurnoor.orbit.domain.WeeklyRhythm
 import com.gurnoor.orbit.domain.Weeks
+import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +27,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /** How a session stands on its day. PASSED gets no mark and no word: it's only quieter (ORBIT_4_SPEC §2.4). */
 enum class ItemKind { DONE, PLANNED, PASSED, SUGGESTED }
@@ -60,6 +62,8 @@ data class WeekUi(
     val today: LocalDate,
     val drafted: Boolean,
     val everyday: List<EverydayBlockEntity>,
+    /** "Sometime this week": tasks with no day, and the ones that got one. */
+    val things: List<TaskEntity> = emptyList(),
 ) {
     val canCopy: Boolean get() = shown.isNotEmpty() && state.lastWeek.any { !it.letGo }
     fun rhythm(id: Long): WeeklyRhythm? = state.rhythms.firstOrNull { it.id == id }
@@ -116,7 +120,7 @@ class WeekViewModel(private val c: AppContainer, current: Boolean = false) : Vie
     /** Dashed sessions I've touched, or copied from last week. Empty = only suggestions. */
     private val draft = MutableStateFlow<List<RhythmSession>>(emptyList())
 
-    val ui: StateFlow<WeekUi?> = combine(start.flatMapLatest { c.week.week(it) }, draft, c.db.shape().everyday()) { s, d, e -> weekUi(s, d, e) }
+    val ui: StateFlow<WeekUi?> = combine(start.flatMapLatest { c.week.week(it) }, draft, c.db.shape().everyday(), start.flatMapLatest { c.tasks.forWeek(it) }) { s, d, e, t -> weekUi(s, d, e).copy(things = t) }
         .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** On resume: calendar access may have changed, and after 04:00 it's another day. */
@@ -178,6 +182,19 @@ class WeekViewModel(private val c: AppContainer, current: Boolean = false) : Vie
         save(R.string.week_snack_number) { c.week.oneFewer(u.state.start, item.rhythm.id, s.id.takeIf { it != 0L }) }
     }
     fun letGo(item: WeekItem) { item.session?.takeIf { it.id != 0L }?.let { s -> save(R.string.week_snack_let_go) { c.week.letGo(s.id) } } }
+
+    /** "Not this week" in Sunday's evening: nothing else changes. */
+    fun skip() { val u = ui.value ?: return; c.scope.launch { c.week.skip(u.state.start) } }
+
+    // ---------- this week's things ----------
+
+    private fun changed() = c.scope.launch { OrbitWidgetUpdater.update(c.appContext) }
+    fun addThing(title: String) { val u = ui.value ?: return; if (title.isNotBlank()) c.scope.launch { c.tasks.add(title, weekOf = u.state.start) } }
+    fun toggleThing(t: TaskEntity) = c.scope.launch { c.tasks.toggle(t); changed() }
+    fun anyWeek(t: TaskEntity) = c.scope.launch {
+        c.tasks.setWeek(t.id, null)
+        WeekSnack.state.value = WeekSnack.Msg(R.string.week_snack_any) { c.tasks.setWeek(t.id, t.weekOf) }
+    }
 
     fun addMissing() {
         val u = ui.value ?: return

@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,8 +54,10 @@ import kotlinx.coroutines.launch
 
 /** The line shown after a change to the week, on whichever screen is open then. */
 object WeekSnack {
-    data class Msg(val text: Int, val undo: (suspend () -> Unit)?)
+    data class Msg(val text: Int, val undo: (suspend () -> Unit)?) { val at: Long = System.currentTimeMillis() }
     val state = MutableStateFlow<Msg?>(null)
+    /** A line about something done a while ago on another screen has nothing to say here. */
+    fun dropOld() { if (state.value?.let { System.currentTimeMillis() - it.at > 5_000 } == true) state.value = null }
 }
 
 // Changes to a rhythm run in the app's scope, so leaving the screen never stops one halfway.
@@ -79,6 +82,7 @@ fun AppContainer.handOver(b: EverydayBlockEntity) = scope.launch {
 @Composable
 fun WeekSnackbar(onUndo: (suspend () -> Unit) -> Unit) {
     val snack by WeekSnack.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { WeekSnack.dropOld() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         UndoSnackbar(
             snack?.let { stringResource(it.text) }, onUndo = { snack?.undo?.let(onUndo); WeekSnack.state.value = null },

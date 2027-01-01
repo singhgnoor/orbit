@@ -97,7 +97,7 @@ private fun LogEntry(nav: NavHostController, container: AppContainer, initial: L
                 onArchiveHabit = { rvm.archiveHabit(it) },
                 onHandOver = { rvm.handOver(it) },
                 onUndo = { rvm.undo(it) },
-                onSaveIntention = { t, n, r -> rvm.saveIntention(t, n, r) },
+                onSaveIntention = { t, n, r, h -> rvm.saveIntention(t, n, r, h) },
                 onRedeem = { rvm.redeem(it) },
             ),
             afterHeader = { modeChips(ui.mode, true, onMode, onWeek = {}); weekCards(container) },

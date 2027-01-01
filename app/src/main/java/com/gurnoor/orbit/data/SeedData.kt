@@ -135,6 +135,7 @@ object SeedData {
         c.settings.update { it.copy(name = it.name.ifBlank { "Singh" }, onboardingDone = true, freshStartDismissed = null) }
         CalendarSeed.seed(c)
         ChoicesSeed.seed(c)
+        WeekSeed.seed(c)
     }
 
     suspend fun clear(c: AppContainer) {

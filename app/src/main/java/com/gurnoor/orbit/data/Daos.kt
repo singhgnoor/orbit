@@ -37,6 +37,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE status = 'OPEN' AND plannedFor IS NULL ORDER BY suggestNext DESC, priority, createdAt DESC")
     fun unscheduledOpen(): Flow<List<TaskEntity>>
 
+    /** "Sometime this week", the done ones too. */
+    @Query("SELECT * FROM tasks WHERE weekOf = :weekStart AND status != 'LET_GO' ORDER BY createdAt, id") fun forWeek(weekStart: LocalDate): Flow<List<TaskEntity>>
+
     /** Open tasks with a time that only Orbit knows about (the others are on the calendar). */
     @Query("SELECT * FROM tasks WHERE status = 'OPEN' AND calendarEventId IS NULL AND scheduledStart >= :from AND scheduledStart < :to")
     fun timedInOrbit(from: Instant, to: Instant): Flow<List<TaskEntity>>

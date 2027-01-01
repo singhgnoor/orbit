@@ -144,7 +144,7 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
 
     private val inputs = combine(
         c.db.tasks().plannedFor(date),
-        c.tasks.candidates,
+        c.tasks.candidatesFor(date),
         c.calendarService.dayInOrbit(date),
         c.calendarService.state,
         combine(c.db.everydayFlow(date), c.db.shape().overrides(date), c.settings.settings) { e, o, s -> Triple(e, o, s) },

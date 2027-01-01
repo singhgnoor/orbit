@@ -27,6 +27,7 @@ import com.gurnoor.orbit.domain.Span
 import com.gurnoor.orbit.domain.TaskSize
 import com.gurnoor.orbit.domain.TaskSizer
 import com.gurnoor.orbit.domain.TaskStatus
+import com.gurnoor.orbit.domain.Weeks
 import com.gurnoor.orbit.notify.NudgeEngine
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
 import java.time.Duration
@@ -278,7 +279,7 @@ class EveningViewModel(private val c: AppContainer) : ViewModel() {
     /** Three suggestions: what moved on from today first, then other open tasks. */
     suspend fun shortNightSuggestions(): List<Suggestion> {
         val movedOn = c.db.tasks().plannedForOnce(today).filter { it.status == TaskStatus.OPEN }.sortedBy { it.slot ?: 9 }
-        val open = c.db.tasks().allOpen().filter { it.plannedFor == null }.sortedWith(compareBy({ !it.suggestNext }, { it.priority }))
+        val open = c.db.tasks().allOpen().filter { it.plannedFor == null }.sortedWith(compareBy({ !it.suggestNext }, { !Weeks.isFor(it.weekOf, c.clock.tomorrow()) }, { it.priority }))
         return (movedOn + open).distinctBy { it.id }.take(3).map { t ->
             Suggestion(t, t.title, t.blockMinutes(), t.effectiveSize, t in movedOn, PlanPick.Existing(t.id))
         }

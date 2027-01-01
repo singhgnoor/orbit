@@ -9,6 +9,8 @@ import com.gurnoor.orbit.data.IntentionEntity
 import com.gurnoor.orbit.data.TreatEntity
 import com.gurnoor.orbit.data.TreatRepository
 import com.gurnoor.orbit.domain.DropPicker
+import com.gurnoor.orbit.domain.IntentionCount
+import com.gurnoor.orbit.domain.WeekPlanner
 import com.gurnoor.orbit.ui.week.handOver
 import com.gurnoor.orbit.ui.week.putRhythmAway
 import com.gurnoor.orbit.ui.week.saveRhythm
@@ -93,7 +95,7 @@ class RhythmsViewModel(private val c: AppContainer) : ViewModel() {
             restToday = today in restSet,
             habits = rows,
             intention = w.intention,
-            intentionProgress = w.planned,
+            intentionProgress = IntentionCount.of(w.intention?.habitId, monday, w.planned, checks.map { WeekPlanner.Done(it.habitId, it.date) }),
             rewardName = w.intention?.rewardTreatId?.let { id -> w.treats.firstOrNull { it.id == id }?.name },
             treats = w.treats.map { t ->
                 val off = t.id in w.discounted
@@ -110,7 +112,10 @@ class RhythmsViewModel(private val c: AppContainer) : ViewModel() {
     fun archiveHabit(h: HabitEntity) = c.putRhythmAway(h)
     fun handOver(b: EverydayBlockEntity) = c.handOver(b)
     fun undo(u: suspend () -> Unit) = c.scope.launch { u() }
-    fun saveIntention(text: String, target: Int, rewardId: Long?) =
-        viewModelScope.launch { c.treats.saveIntention(IntentionEntity(monday, text.trim().ifBlank { "plan most evenings" }, target.coerceIn(1, 7), rewardId)) }
+    /** [habitId] = the rhythm it counts; null = the evenings that were planned. */
+    fun saveIntention(text: String, target: Int, rewardId: Long?, habitId: Long?) = viewModelScope.launch {
+        val words = text.trim().ifBlank { habitId?.let { c.db.habits().byId(it)?.name } ?: "plan most evenings" }
+        c.treats.saveIntention(IntentionEntity(monday, words, target.coerceIn(1, 7), rewardId, habitId))
+    }
     fun redeem(row: TreatRow) = viewModelScope.launch { c.treats.redeem(row.treat, row.cost) }
 }

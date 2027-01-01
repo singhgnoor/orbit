@@ -108,7 +108,7 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
 
     private val totals = combine(c.xp.lifetime, c.plans.plannedDays, c.settings.settings) { xp, days, s -> Triple(xp, days, s) }
 
-    val ui: StateFlow<TodayUi> = combine(day, dayData, totals, c.dump.inbox, combine(c.tasks.candidates, events, rhythms) { a, b, r -> Triple(a, b, r) }) { d, data, tot, inbox, extra ->
+    val ui: StateFlow<TodayUi> = combine(day, dayData, totals, c.dump.inbox, combine(day.flatMapLatest { c.tasks.candidatesFor(it) }, events, rhythms) { a, b, r -> Triple(a, b, r) }) { d, data, tot, inbox, extra ->
         val (plan, tasks, drop, sealed) = data
         val (xp, days, s) = tot
         TodayUi(
@@ -199,8 +199,8 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
     private fun changed() = c.scope.launch { OrbitWidgetUpdater.update(c.appContext) }
 
     fun toggle(task: TaskEntity) = viewModelScope.launch { c.tasks.toggle(task); changed() }
-    fun edit(task: TaskEntity, title: String, note: String, size: com.gurnoor.orbit.domain.TaskSize? = null, commitmentId: Long? = task.commitmentId) =
-        viewModelScope.launch { c.tasks.edit(task, title, note, size, commitmentId); changed() }
+    fun edit(task: TaskEntity, title: String, note: String, size: com.gurnoor.orbit.domain.TaskSize? = null, commitmentId: Long? = task.commitmentId, weekOf: java.time.LocalDate? = task.weekOf) =
+        viewModelScope.launch { c.tasks.edit(task, title, note, size, commitmentId); if (weekOf != task.weekOf) c.tasks.setWeek(task.id, weekOf); changed() }
 
     /** 3.1 "Part of": what a task can belong to. */
     val commitments = c.commitments.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

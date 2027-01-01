@@ -102,7 +102,7 @@ private const val MENU_DELAY_MS = 900L
 @Serializable data class ShapeRoute(val epochDay: Long, val shift: Boolean = false, val thenWindDown: Boolean = false)
 @Serializable object EverydayRoute
 /** Orbit 4 · Your week (W1). [current] = this week also on a Sunday, when it opens on the coming one otherwise. */
-@Serializable data class WeekRoute(val current: Boolean = false)
+@Serializable data class WeekRoute(val current: Boolean = false, val evening: Boolean = false)
 /** Orbit 3 · Phone (P1), from the drawer and the evening's phone line. */
 @Serializable object PhoneRoute
 /** Orbit 3.1 · What your week holds, and the gate before a new yes ([dumpId] = the thought it came from). */
@@ -315,6 +315,7 @@ fun OrbitRoot(
                     val r = back.toRoute<EveningRoute>()
                     val vm: com.gurnoor.orbit.ui.evening.EveningViewModel = viewModel { com.gurnoor.orbit.ui.evening.EveningViewModel(container) }
                     val evUi by vm.ui.collectAsStateWithLifecycle()
+                    val weekStep by container.week.eveningStep.collectAsStateWithLifecycle(false)
                     // After 23:00 the flow opens on the short night, with "Do the full evening" as the link.
                     val late = remember { container.clock.now().let { it.hour >= 23 || it.hour * 60 + it.minute < 4 * 60 } }
                     var short by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(r.short || (!r.alone && late)) }
@@ -332,12 +333,14 @@ fun OrbitRoot(
                             onShortNight = { short = true },
                             onAnchors = { nav.goTop(LogRoute(com.gurnoor.orbit.domain.LogMode.EVENING.name)) },
                             onPhone = { nav.navigate(PhoneRoute) },
+                            weekStep = weekStep,
                         )
                     }
                 }
                 composable<PlanRoute> { back ->
                     val forToday = back.toRoute<PlanRoute>().forToday
                     val evening = back.toRoute<PlanRoute>().evening
+                    val weekStep by container.week.eveningStep.collectAsStateWithLifecycle(false)
                     val vm: PlanViewModel = viewModel(key = "plan-$forToday-$evening") { PlanViewModel(container, forToday) }
                     val ui by vm.ui.collectAsStateWithLifecycle()
                     val day by vm.day.collectAsStateWithLifecycle()
@@ -357,11 +360,14 @@ fun OrbitRoot(
                         onSet = {
                             vm.setPlan {
                                 if (forToday) nav.popBackStack()
+                                // Sundays: the coming week first (ORBIT_4_SPEC §7).
+                                else if (evening && weekStep) nav.navigate(WeekRoute(evening = true))
                                 // Step 3 · Place: Shape tomorrow, then the wind-down.
                                 else nav.navigate(ShapeRoute(container.clock.tomorrow().toEpochDay(), thenWindDown = true))
                             }
                         },
                         evening = evening,
+                        weekStep = weekStep,
                         onShortNight = if (evening) ({ nav.navigate(EveningRoute(short = true)) }) else null,
                         onNotTonight = { vm.notTonight { if (!nav.popBackStack()) nav.goTab(TodayRoute) } },
                         dayActions = com.gurnoor.orbit.ui.screens.plan.PlanDayActions(

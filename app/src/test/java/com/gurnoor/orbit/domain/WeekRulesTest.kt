@@ -168,4 +168,22 @@ class WeekRulesTest {
         val other = RhythmSession(8, mon.plusDays(4), Span(1080, 1140), 5)
         assertEquals(Span(1140, 1200), WeekPlanner.timeOn(gymRhythm, mon.plusDays(4), 1110, 60, week(sessions = listOf(other)), listOf(other)))
     }
+
+    // ---------- the evening and this week's things ----------
+
+    @Test fun onlySundayHasTheWeekStep() {
+        assertTrue(Weeks.eveningStep(mon.plusDays(6), true))
+        assertFalse(Weeks.eveningStep(mon.plusDays(6), false))
+        (0L..5L).forEach { assertFalse(Weeks.eveningStep(mon.plusDays(it), true)) }
+    }
+
+    @Test fun aThingBelongsToItsWeekOnly() {
+        // Saved on Sunday for the coming week: first when Monday is planned, ordinary the week after.
+        val week = Weeks.toPlan(mon.minusDays(1))
+        assertEquals(mon, week)
+        assertFalse(Weeks.isFor(week, mon.minusDays(1)))
+        assertTrue(Weeks.isFor(week, mon) && Weeks.isFor(week, mon.plusDays(6)))
+        assertFalse(Weeks.isFor(week, mon.plusDays(7)))
+        assertFalse(Weeks.isFor(null, mon))
+    }
 }

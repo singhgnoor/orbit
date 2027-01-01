@@ -72,8 +72,13 @@ import com.gurnoor.orbit.data.DEFAULT_SESSION_MIN
 import com.gurnoor.orbit.data.DayEvent
 import com.gurnoor.orbit.data.EverydayBlockEntity
 import com.gurnoor.orbit.data.HabitEntity
+import com.gurnoor.orbit.data.TaskEntity
 import com.gurnoor.orbit.data.WeekDayState
+import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.minutes
+import com.gurnoor.orbit.data.sizeIsGuess
 import com.gurnoor.orbit.domain.Span
+import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
 import com.gurnoor.orbit.ui.calendar.GentleNote
@@ -92,14 +97,19 @@ import com.gurnoor.orbit.ui.components.OrbitCard
 import com.gurnoor.orbit.ui.components.OrbitChip
 import com.gurnoor.orbit.ui.components.OrbitIcons
 import com.gurnoor.orbit.ui.components.OrbitSheet
+import com.gurnoor.orbit.ui.components.OrbitTextField
 import com.gurnoor.orbit.ui.components.ScreenTitle
 import com.gurnoor.orbit.ui.components.SectionHeader
+import com.gurnoor.orbit.ui.components.TaskRow
+import com.gurnoor.orbit.ui.components.TextAction
 import com.gurnoor.orbit.ui.components.dashedBorder
+import com.gurnoor.orbit.ui.evening.EveningSteps
+import com.gurnoor.orbit.ui.rows
 import com.gurnoor.orbit.ui.shape.hhmm
 import com.gurnoor.orbit.ui.theme.OrbitTheme
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 data class WeekActions(
     val onShow: (LocalDate) -> Unit = {},
@@ -116,11 +126,15 @@ data class WeekActions(
     val onHandOver: (EverydayBlockEntity) -> Unit = {},
     val onAddMissing: () -> Unit = {},
     val onUndo: (suspend () -> Unit) -> Unit = {},
+    val onAddThing: (String) -> Unit = {},
+    val onToggleThing: (TaskEntity) -> Unit = {},
+    val onAnyWeek: (TaskEntity) -> Unit = {},
+    val onSkip: () -> Unit = {},
 )
 
-/** W1, wired. */
+/** W1, wired. [onNext] = it's Sunday's step in the evening (W2), and where that goes on. */
 @Composable
-fun WeekEntry(vm: WeekViewModel) {
+fun WeekEntry(vm: WeekViewModel, onNext: (() -> Unit)? = null) {
     val state by vm.ui.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) { vm.refresh(); onPauseOrDispose { } }
     val ui = state ?: return
@@ -131,7 +145,9 @@ fun WeekEntry(vm: WeekViewModel) {
             onMoveTo = vm::moveTo, onPlace = vm::place, onOneFewer = vm::oneFewer, onLetGo = vm::letGo, onTimes = vm::setTimes,
             onSaveRhythm = { vm.saveRhythm(it) }, onPutAway = { vm.putAway(it) }, onHandOver = { vm.handOver(it) },
             onAddMissing = vm::addMissing, onUndo = { vm.undo(it) },
+            onAddThing = vm::addThing, onToggleThing = { vm.toggleThing(it) }, onAnyWeek = { vm.anyWeek(it) }, onSkip = vm::skip,
         ),
+        onNext,
     )
 }
 
@@ -140,7 +156,7 @@ private data class Carry(val item: WeekItem, val pointer: Offset, val grab: Offs
 
 /** W1 · Your week: seven days, what's on them, and a place for each rhythm. */
 @Composable
-fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions) {
+fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions, onNext: (() -> Unit)? = null) {
     val sp = OrbitTheme.spacing
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
@@ -148,6 +164,7 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var number by rememberSaveable { mutableStateOf<Long?>(null) }
     var rhythm by rememberSaveable { mutableStateOf<Long?>(null) }
+    var thing by rememberSaveable { mutableStateOf("") }
     var carry by remember { mutableStateOf<Carry?>(null) }
     val rows = remember { mutableStateMapOf<LocalDate, Rect>() }
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -159,6 +176,8 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions) {
     fun dayUnder(p: Offset): LocalDate? = rows.entries.firstOrNull { p.y >= it.value.top && p.y < it.value.bottom }?.key
     val target = carry?.let { k -> dayUnder(k.pointer)?.takeIf { it in ui.days(k.item) } }
     LaunchedEffect(target) { if (target != null && target != carry?.item?.date) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+
+    LaunchedEffect(Unit) { WeekSnack.dropOld() }
 
     // Near the top or bottom edge the list follows the finger.
     val held by rememberUpdatedState(carry)
@@ -179,6 +198,7 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions) {
     OrbitScreen(
         Modifier.onGloballyPositioned { origin = it.positionInRoot(); bottomEdge = origin.y + it.size.height },
         state = list,
+        showMenu = onNext == null,
         bottom = {
             UndoSnackbar(
                 snack?.let { stringResource(it.text) }, onUndo = { snack?.undo?.let(a.onUndo); WeekSnack.state.value = null },
@@ -189,6 +209,10 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions) {
                 stringResource(R.string.week_set), { haptics.performHapticFeedback(HapticFeedbackType.Confirm); a.onSet() },
                 Modifier.fillMaxWidth().testTag("set-week"),
             )
+            if (onNext != null) {
+                if (ui.shown.isEmpty()) OrbitButton(stringResource(R.string.week_evening_next), onNext, Modifier.fillMaxWidth())
+                else CalmLink(stringResource(R.string.week_evening_skip), { a.onSkip(); onNext() }, Modifier.fillMaxWidth())
+            }
         },
         overlay = {
             carry?.let { k ->
@@ -200,7 +224,8 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions) {
             }
         },
     ) {
-        item(key = "title") {
+        if (onNext != null) item(key = "title") { EveningSteps(3, stringResource(R.string.week_evening_title), weekStep = true) }
+        else item(key = "title") {
             Column {
                 ScreenTitle(stringResource(R.string.week_range, shortDay(ui.state.start), shortDay(ui.state.start.plusDays(6))), stringResource(R.string.week_open))
                 Spacer(Modifier.height(sp.sm))
@@ -236,6 +261,25 @@ fun WeekScreen(ui: WeekUi, thisWeek: LocalDate, a: WeekActions) {
                     }
                 }
             }
+        }
+        item(key = "things-header") {
+            Column {
+                SectionHeader(stringResource(if (ui.state.start.isAfter(ui.today)) R.string.week_things_next else R.string.week_things))
+                Text(stringResource(R.string.week_things_caption), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+            }
+        }
+        rows(ui.things, "thing", { it.id }) { t ->
+            TaskRow(
+                t.title, t.plannedFor?.let { Format.weekday(it) }, t.status == TaskStatus.DONE, { a.onToggleThing(t) },
+                size = t.effectiveSize, sizeGuess = t.sizeIsGuess, sizeMinutes = t.minutes,
+                trailing = if (t.status == TaskStatus.DONE) null else ({ TextAction(stringResource(R.string.week_things_any), { a.onAnyWeek(t) }, color = OrbitTheme.colors.textSecondary) }),
+            )
+        }
+        item(key = "things-add") {
+            OrbitTextField(
+                thing, { thing = it }, stringResource(R.string.week_things_hint), fill = OrbitTheme.colors.bgCard, leadingIcon = OrbitIcons.Plus, focusBorder = true,
+                onDone = { a.onAddThing(thing); thing = "" },
+            )
         }
     }
 

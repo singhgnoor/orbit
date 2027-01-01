@@ -688,4 +688,21 @@
     <string name="week_snack_set">Your week is set.</string>
     <string name="week_snack_number">This week is changed.</string>
     <string name="week_snack_added">On your calendar now.</string>
+    <string name="week_things">This week\'s things</string>
+    <string name="week_things_next">Next week\'s things</string>
+    <string name="week_things_caption">No day yet. They come up first when you plan one.</string>
+    <string name="week_things_hint">Something for that week</string>
+    <string name="week_things_any">Any week is fine</string>
+    <string name="week_snack_any">Back with your other tasks.</string>
+    <string name="triage_week">→ This week</string>
+    <string name="triage_week_next">→ Next week</string>
+    <string name="week_sometime">Sometime this week</string>
+    <string name="week_sometime_next">Sometime next week</string>
+    <string name="week_evening_kicker">EVENING · 1 TODAY → 2 TOMORROW → 3 WEEK → 4 PLACE</string>
+    <string name="week_evening_title">And your week?</string>
+    <string name="week_evening_next_week">Next: your week</string>
+    <string name="week_evening_next">Next: place tomorrow</string>
+    <string name="week_evening_skip">Not this week</string>
+    <string name="intention_counts">Counts</string>
+    <string name="intention_counts_evenings">Evenings I plan</string>
 </resources>

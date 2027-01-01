@@ -122,7 +122,8 @@ fun TodayEntry(
             task,
             onDismiss = { editing = null },
             commitments = commitments,
-            onSave = { title, note, size, part -> vm.edit(task, title, note, size, part) },
+            today = ui.today,
+            onSave = { title, note, size, part, week -> vm.edit(task, title, note, size, part, week) },
             onMove = { vm.moveToTomorrow(task) },
             onLetGo = { vm.letGo(task) },
         )
@@ -138,14 +139,17 @@ fun TodayEntry(
 }
 
 @Composable
-private fun EditTaskSheet(task: TaskEntity, commitments: List<com.gurnoor.orbit.data.CommitmentEntity>, onDismiss: () -> Unit, onSave: (String, String, TaskSize?, Long?) -> Unit, onMove: () -> Unit, onLetGo: () -> Unit) {
+private fun EditTaskSheet(task: TaskEntity, commitments: List<com.gurnoor.orbit.data.CommitmentEntity>, today: java.time.LocalDate, onDismiss: () -> Unit, onSave: (String, String, TaskSize?, Long?, java.time.LocalDate?) -> Unit, onMove: () -> Unit, onLetGo: () -> Unit) {
     var title by rememberSaveable(task.id) { mutableStateOf(task.title) }
     var note by rememberSaveable(task.id) { mutableStateOf(task.note) }
     // Null until a chip is tapped: an untouched size stays as it was (or keeps following the words).
     var picked by rememberSaveable(task.id) { mutableStateOf<TaskSize?>(null) }
     val shown = picked ?: if (task.sizeConfirmed) task.effectiveSize else (if (title != task.title) TaskSizer.guess(title).size else task.effectiveSize)
     var part by rememberSaveable(task.id) { mutableStateOf(task.commitmentId) }
-    val save = { onSave(title, note, picked, part) }
+    // "Sometime this week" (ORBIT_4_SPEC §6); on Sunday the coming one. Untouched, it stays as it was.
+    val planning = com.gurnoor.orbit.domain.Weeks.toPlan(today)
+    var week by rememberSaveable(task.id) { mutableStateOf(task.weekOf?.toEpochDay()) }
+    val save = { onSave(title, note, picked, part, week?.let(java.time.LocalDate::ofEpochDay)) }
     OrbitSheet(onDismiss = { save(); onDismiss() }) {
         // The fields scroll, so Save stays in reach with the keyboard open or larger text.
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -163,6 +167,14 @@ private fun EditTaskSheet(task: TaskEntity, commitments: List<com.gurnoor.orbit.
             Spacer(Modifier.height(OrbitTheme.spacing.xs))
             SizeChips(shown, { picked = it })
             com.gurnoor.orbit.ui.commitments.PartOfChips(commitments, part, { part = it }, Modifier.padding(top = OrbitTheme.spacing.md))
+            if (task.status == com.gurnoor.orbit.domain.TaskStatus.OPEN) {
+                Spacer(Modifier.height(OrbitTheme.spacing.md))
+                val on = week == planning.toEpochDay()
+                com.gurnoor.orbit.ui.components.OrbitChip(
+                    stringResource(if (planning.isAfter(today)) R.string.week_sometime_next else R.string.week_sometime), on,
+                    { week = if (on) null else planning.toEpochDay() },
+                )
+            }
         }
         Spacer(Modifier.height(OrbitTheme.spacing.lg))
         OrbitButton(stringResource(R.string.action_save), { save(); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)

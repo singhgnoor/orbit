@@ -16,6 +16,9 @@ object Weeks {
 
     /** A "sometime this week" task belongs to the week of [day]; after that it's an ordinary candidate (§6). */
     fun isFor(weekOf: LocalDate?, day: LocalDate): Boolean = weekOf == start(day)
+
+    /** The evening's extra step (§7): on Sundays, and only when there's a weekly rhythm to place. */
+    fun eveningStep(today: LocalDate, hasWeekly: Boolean): Boolean = today.dayOfWeek == DayOfWeek.SUNDAY && hasWeekly
 }
 
 /** Parts of the day a session may fall in (§3). */

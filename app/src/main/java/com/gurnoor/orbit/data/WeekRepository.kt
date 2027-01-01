@@ -188,6 +188,9 @@ class WeekRepository(private val c: AppContainer) {
         }.flowOn(Dispatchers.Default)
     }
 
+    /** Whether tonight's evening has the "Your week" step. One answer for its bars, its buttons and the way through. */
+    val eveningStep: Flow<Boolean> = db.habits().active().map { h -> Weeks.eveningStep(today(), h.any { it.isWeekly }) }.distinctUntilChanged()
+
     /** How each weekly rhythm stands on [date], by rhythm. Daily ones aren't in it. Cheap: no calendar is read. */
     fun standing(date: LocalDate): Flow<Map<Long, RhythmToday>> {
         val start = Weeks.start(date)

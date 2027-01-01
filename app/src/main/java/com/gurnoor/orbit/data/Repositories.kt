@@ -134,6 +134,14 @@ class TaskRepository(
     fun plannedFor(date: LocalDate): Flow<List<TaskEntity>> = db.tasks().plannedFor(date)
     val candidates: Flow<List<TaskEntity>> = db.tasks().unscheduledOpen()
 
+    /** The same, with that week's things first when a day of it is planned (ORBIT_4_SPEC §6). */
+    fun candidatesFor(day: LocalDate): Flow<List<TaskEntity>> = candidates.map { l -> l.sortedBy { !Weeks.isFor(it.weekOf, day) } }
+
+    fun forWeek(weekStart: LocalDate): Flow<List<TaskEntity>> = db.tasks().forWeek(weekStart)
+
+    /** Null = any week: it stays an ordinary task. */
+    suspend fun setWeek(taskId: Long, weekOf: LocalDate?) = db.withTransaction { db.tasks().byId(taskId)?.let { db.tasks().update(it.copy(weekOf = weekOf)) } }
+
     suspend fun complete(task: TaskEntity) {
         if (task.status == TaskStatus.DONE) return
         db.tasks().update(task.copy(status = TaskStatus.DONE, completedAt = clock.now()))
@@ -199,11 +207,11 @@ class TaskRepository(
      * New tasks get a size. With [size] (the chips were on screen, preselected or changed) it's
      * the user's choice; without, TaskSizer's guess, shown faded until confirmed or placed.
      */
-    suspend fun add(title: String, plannedFor: LocalDate? = null, slot: Int? = null, size: TaskSize? = null): Long {
+    suspend fun add(title: String, plannedFor: LocalDate? = null, slot: Int? = null, size: TaskSize? = null, weekOf: LocalDate? = null): Long {
         val g = TaskSizer.guess(title)
         return db.tasks().insert(
             TaskEntity(
-                title = title.trim(), plannedFor = plannedFor, slot = slot, createdAt = clock.now(),
+                title = title.trim(), plannedFor = plannedFor, slot = slot, createdAt = clock.now(), weekOf = weekOf,
                 size = size ?: g.size, sizeConfirmed = size != null, estimateMin = g.minutes?.takeIf { size == null || size == g.size },
             ),
         )
@@ -281,10 +289,11 @@ class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock)
         val now = clock.now()
         db.withTransaction {
             when (to) {
-                Triage.TOMORROW, Triage.TASK -> db.tasks().insert(
+                Triage.TOMORROW, Triage.TASK, Triage.WEEK -> db.tasks().insert(
                     TaskEntity(
                         title = item.text, source = TaskSource.DUMP, createdAt = item.createdAt, suggestNext = to == Triage.TOMORROW,
                         size = size, sizeConfirmed = size != null,
+                        weekOf = if (to == Triage.WEEK) Weeks.toPlan(clock.today()) else null,
                     ).withGuessedSize(),
                 )
                 Triage.NOTE -> db.notes().insert(

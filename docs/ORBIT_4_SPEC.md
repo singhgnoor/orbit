@@ -68,12 +68,14 @@ Full screen, from Today and from the side menu (**Your week**, after Today). Not
 - **Primary (the one orange element): Set the week.** It saves the dashed sessions exactly as shown and writes them. One Undo. The button is only there while something is dashed.
 
 ## 6. This week's things
-- `tasks.weekOf` = the Monday of the week. Set from Your week, Dump ("This week") or the task sheet.
+- `tasks.weekOf` = the Monday of the week. Set from Your week, Dump ("This week") or the task sheet. On Sunday those mean the coming week, and say "Next week".
+- **Any week is fine** takes it out of the week again. A thing that got a day stays in the list with its day.
 - They come first among the candidates when planning a day of that week.
 - When the week is over they're ordinary candidates again. Nothing is said, and it isn't a carry.
 
 ## 7. Plan the week (W2)
-- On Sunday the evening flow has one more step after Tomorrow: **Your week**, for the coming week. Skippable like the others, and left out on a short night.
+- On Sunday the evening flow has one more step after Tomorrow: **Your week**, for the coming week. Skippable like the others, left out on a short night, and only there when I have a weekly rhythm. The bars count four then.
+- **Not this week** goes on without saving anything. With nothing dashed the button is **Next: place tomorrow**.
 - **Same as last week** is one tap. In the first week, rhythms are suggested from scratch.
 - It can be opened on any day for the current week; on Sunday it's for the next one.
 
@@ -105,7 +107,7 @@ The encrypted backup copies the whole database, so it needs no change.
 - [x] **1** · This spec, `WeekPlanner` with tests, database 11
 - [x] **2** · Weekly rhythms: the sheet, Log, Today and day planning
 - [x] **3** · Your week, dragging, calendar writes. Still to check on the phone: `WeekFlowTest`, and that class events and cleared dates reach real Google Calendar.
-- [ ] **4** · Sunday's step, this week's things, intentions
+- [x] **4** · Sunday's step, this week's things, intentions
 - [ ] **5** · Bug pass, README, version 4.0
 
 ## 12. Not in 4.0
