@@ -132,6 +132,8 @@ fun PlanScreen(
     /** Step 2 of the one evening (§7): its header, "Next: place them", and the short night link. */
     evening: Boolean = false,
     onShortNight: (() -> Unit)? = null,
+    /** Sundays: "Your week" comes next (ORBIT_4_SPEC §7). */
+    weekStep: Boolean = false,
 ) {
     val size = ui.size
     val ctx = LocalContext.current
@@ -172,7 +174,7 @@ fun PlanScreen(
                 Spacer(Modifier.height(OrbitTheme.spacing.xs))
             }
             OrbitButton(
-                text = stringResource(if (ui.forToday) R.string.plan_cta_today else if (evening) R.string.evening_next_place else R.string.plan_cta),
+                text = stringResource(if (ui.forToday) R.string.plan_cta_today else if (evening && weekStep) R.string.week_evening_next_week else if (evening) R.string.evening_next_place else R.string.plan_cta),
                 onClick = onSet,
                 modifier = Modifier.fillMaxWidth(),
                 enabled = ui.ready,
@@ -193,7 +195,7 @@ fun PlanScreen(
             }
         },
     ) {
-        if (evening) item(key = "evening-steps") { com.gurnoor.orbit.ui.evening.EveningSteps(2, stringResource(R.string.evening_title_2)) }
+        if (evening) item(key = "evening-steps") { com.gurnoor.orbit.ui.evening.EveningSteps(2, stringResource(R.string.evening_title_2), weekStep) }
         if (!evening) item(key = "header") {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = OrbitTheme.spacing.xs)) {
                 IconTile(if (ui.forToday) OrbitIcons.Sun else OrbitIcons.Moon, Modifier.size(OrbitTheme.sizes.iconTile + OrbitTheme.spacing.sm))
@@ -334,7 +336,7 @@ fun PlanScreen(
                 Box {
                     TaskRow(
                         title = cand.title,
-                        meta = candidateMeta(cand, today),
+                        meta = candidateMeta(cand, today, ui.date),
                         done = false,
                         onToggle = { listActions.onCompleteTodo(cand) },
                         onClick = { onToggle(cand) },
@@ -381,7 +383,7 @@ fun PlanScreen(
                 Box {
                     TaskRow(
                         title = cand.title,
-                        meta = candidateMeta(cand, today),
+                        meta = candidateMeta(cand, today, ui.date),
                         done = false,
                         onToggle = { onToggle(cand) },
                         onClick = { onToggle(cand) },
@@ -451,11 +453,12 @@ fun PlanScreen(
 }
 
 @Composable
-private fun candidateMeta(c: Candidate, today: LocalDate): String {
+private fun candidateMeta(c: Candidate, today: LocalDate, planning: LocalDate): String {
     val ctx = LocalContext.current
     c.dump?.let { return Format.dumpAge(ctx, it.createdAt, today) }
     val t = c.task ?: return ""
     val parts = buildList {
+        if (com.gurnoor.orbit.domain.Weeks.isFor(t.weekOf, planning)) add(stringResource(if (com.gurnoor.orbit.domain.Weeks.isFor(t.weekOf, today)) R.string.week_this else R.string.week_next))
         when (t.source) {
             TaskSource.DUMP -> add(Format.dumpAge(ctx, t.createdAt, today))
             TaskSource.NOTION -> add(t.context ?: stringResource(R.string.task_meta_notion))

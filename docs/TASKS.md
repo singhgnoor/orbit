@@ -57,3 +57,12 @@
 - [x] W1 · Commitments: the gate, the screen, dump chip, Sleep on it, Part of, Week card
 - [x] W2 · Decisions: form, 24-hour lock, thoughts, evening review, calibration
 - [x] W3 · Bug pass, README, version 3.1
+
+## Orbit 4.0 · Plan your week (docs/ORBIT_4_SPEC.md)
+- [x] 1 · Spec, week planner and tests, migration 10→11
+- [x] 2 · Weekly rhythms in the sheet, on the Log and on Today
+- [x] 3 · Your week: days, dragging, one calendar event per session
+- [x] 4 · This week's things, Sunday's step, intentions that follow a rhythm
+- [x] 5 · Bug pass, README, version 4.0
+- [x] Emulator checks in Orbit dev: migration, all device tests, every new screen
+- [ ] On the phone: real Google Calendar, how dragging feels

@@ -3,6 +3,7 @@ package com.gurnoor.orbit.ui.screens.today
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -35,7 +38,13 @@ import com.gurnoor.orbit.R
 import com.gurnoor.orbit.data.DayPlanEntity
 import com.gurnoor.orbit.data.DropEventEntity
 import com.gurnoor.orbit.data.DumpItemEntity
+import com.gurnoor.orbit.data.PlannedDay
+import com.gurnoor.orbit.data.SessionOffer
 import com.gurnoor.orbit.data.TaskEntity
+import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.minutes
+import com.gurnoor.orbit.data.sizeIsGuess
+import com.gurnoor.orbit.domain.ContestFeed
 import com.gurnoor.orbit.domain.DropKind
 import com.gurnoor.orbit.domain.DumpTag
 import com.gurnoor.orbit.domain.Energy
@@ -44,7 +53,11 @@ import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.domain.XpRules
 import com.gurnoor.orbit.ui.Format
 import com.gurnoor.orbit.ui.OrbitScreen
-import com.gurnoor.orbit.ui.rows
+import com.gurnoor.orbit.ui.calendar.DayMode
+import com.gurnoor.orbit.ui.calendar.YourDayCard
+import com.gurnoor.orbit.ui.calendar.YourDayHeader
+import com.gurnoor.orbit.ui.calendar.longDuration
+import com.gurnoor.orbit.ui.calendar.openCalendarAt
 import com.gurnoor.orbit.ui.components.ButtonStyle
 import com.gurnoor.orbit.ui.components.CalendarLine
 import com.gurnoor.orbit.ui.components.HeroCard
@@ -59,20 +72,10 @@ import com.gurnoor.orbit.ui.components.OrbitTextField
 import com.gurnoor.orbit.ui.components.ProgressBar
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.TaskRow
-import com.gurnoor.orbit.data.effectiveSize
-import com.gurnoor.orbit.data.sizeIsGuess
-import com.gurnoor.orbit.data.minutes
-import androidx.compose.foundation.background
 import com.gurnoor.orbit.ui.components.TextAction
+import com.gurnoor.orbit.ui.rows
+import com.gurnoor.orbit.ui.shape.hhmm
 import com.gurnoor.orbit.ui.theme.OrbitTheme
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import com.gurnoor.orbit.data.PlannedDay
-import com.gurnoor.orbit.domain.ContestFeed
-import com.gurnoor.orbit.ui.calendar.DayMode
-import com.gurnoor.orbit.ui.calendar.YourDayCard
-import com.gurnoor.orbit.ui.calendar.YourDayHeader
-import com.gurnoor.orbit.ui.calendar.openCalendarAt
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -93,6 +96,10 @@ data class TodayActions(
     val onCloseDay: () -> Unit = {},
     val onAddContest: (ContestFeed.Contest) -> Unit = {},
     val onContestMenu: (ContestFeed.Contest) -> Unit = {},
+    val onSession: (TodaySession) -> Unit = {},
+    val onMoveSession: (SessionOffer) -> Unit = {},
+    val onLetSessionGo: (SessionOffer) -> Unit = {},
+    val onWeek: (current: Boolean) -> Unit = {},
 )
 
 @Composable
@@ -182,6 +189,7 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?
     item(key = "behind") {
         Text(stringResource(R.string.running_behind), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
     }
+    rhythms(ui, a)
     todos(ui, a)
     day?.let { yourDay(it, a) }
     item(key = "shape-links") {
@@ -190,7 +198,30 @@ private fun LazyListScope.planned(ui: TodayUi, a: TodayActions, day: PlannedDay?
         val slipped = ui.tasks.any { it.status == TaskStatus.OPEN && it.scheduledEnd?.isBefore(nowI) == true }
         Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.md)) {
             com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.shape_title), { a.onShape(false) })
+            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.week_open), { a.onWeek(false) })
             if (slipped) com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.shift_link), { a.onShape(true) }, color = OrbitTheme.colors.textSecondary)
+        }
+    }
+}
+
+/** Today's sessions with their normal check-in, and at most one offer for a day that went by (ORBIT_4_SPEC §2.4). */
+private fun LazyListScope.rhythms(ui: TodayUi, a: TodayActions) {
+    if (ui.sessions.isNotEmpty()) {
+        item(key = "rhythms-header") { SectionHeader(stringResource(R.string.week_today_header)) }
+        rows(ui.sessions, "session", { it.session.id }) { s ->
+            val ctx = LocalContext.current
+            TaskRow(
+                s.habit.name, stringResource(R.string.week_session_line, hhmm(s.session.start), ctx.longDuration(s.session.minutes.toLong())),
+                s.done, { a.onSession(s) }, onClick = { a.onWeek(true) },
+            )
+        }
+    }
+    ui.offer?.let { o ->
+        item(key = "offer-${o.old.id}") {
+            ChoiceNote(
+                stringResource(R.string.week_offer_title, o.name, Format.weekday(o.new.date), hhmm(o.new.span.start)), stringResource(R.string.week_offer_body),
+                stringResource(R.string.week_offer_move) to { a.onMoveSession(o) }, stringResource(R.string.week_offer_let_go) to { a.onLetSessionGo(o) },
+            )
         }
     }
 }
@@ -346,17 +377,24 @@ private fun QuickAdd(onAdd: (String, com.gurnoor.orbit.domain.TaskSize?) -> Unit
 
 /** §4.3 GentleNote: "This one's small. Keep it with your quick ones?" Move it · Keep it here. */
 @Composable
-private fun SmallTaskNote(onMove: () -> Unit, onKeep: () -> Unit) {
+private fun SmallTaskNote(onMove: () -> Unit, onKeep: () -> Unit) = ChoiceNote(
+    stringResource(R.string.small_note_title), stringResource(R.string.small_note_body),
+    stringResource(R.string.small_note_move) to onMove, stringResource(R.string.small_note_keep) to onKeep,
+)
+
+/** One gentle question on powder wash, with two answers. */
+@Composable
+private fun ChoiceNote(title: String, body: String, yes: Pair<String, () -> Unit>, no: Pair<String, () -> Unit>) {
     Column(
         Modifier.fillMaxWidth().clip(OrbitTheme.shapes.note).background(OrbitTheme.colors.accentPowderWash)
             .padding(horizontal = OrbitTheme.spacing.md, vertical = OrbitTheme.spacing.sm),
     ) {
-        Text(stringResource(R.string.small_note_title), style = OrbitTheme.type.label, color = OrbitTheme.colors.textPrimary)
-        Text(stringResource(R.string.small_note_body), style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
+        Text(title, style = OrbitTheme.type.label, color = OrbitTheme.colors.textPrimary)
+        Text(body, style = OrbitTheme.type.caption, color = OrbitTheme.colors.textSecondary)
         Spacer(Modifier.height(OrbitTheme.spacing.xs))
         Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
-            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.small_note_move), onMove)
-            com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.small_note_keep), onKeep, color = OrbitTheme.colors.textSecondary)
+            com.gurnoor.orbit.ui.components.TextAction(yes.first, yes.second)
+            com.gurnoor.orbit.ui.components.TextAction(no.first, no.second, color = OrbitTheme.colors.textSecondary)
         }
     }
 }
@@ -393,7 +431,9 @@ private fun LazyListScope.fresh(ui: TodayUi, a: TodayActions, day: PlannedDay?) 
         }
         item(key = "add") { QuickAdd(a.onAdd) }
     }
+    rhythms(ui, a)
     day?.let { yourDay(it, a) }
+    item(key = "week-link") { com.gurnoor.orbit.ui.components.TextAction(stringResource(R.string.week_open), { a.onWeek(false) }) }
     if (ui.inbox.isNotEmpty()) {
         item(key = "head-header") {
             SectionHeader(

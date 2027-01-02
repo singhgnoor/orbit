@@ -86,7 +86,7 @@ class PlanViewModel(private val c: AppContainer, private val forToday: Boolean) 
     private val ready = MutableStateFlow(false)
 
     /** Planned-for-this-date tasks + unscheduled open tasks + untriaged thoughts that aren't to-dos. */
-    private val candidates = combine(c.tasks.plannedFor(date), c.tasks.candidates, c.dump.inbox) { planned, open, inbox ->
+    private val candidates = combine(c.tasks.plannedFor(date), c.tasks.candidatesFor(date), c.dump.inbox) { planned, open, inbox ->
         val tasks = (planned.filter { it.status == TaskStatus.OPEN } + open).distinctBy { it.id }
         tasks.map { Candidate("t${it.id}", it.title, PlanPick.Existing(it.id), task = it) } +
             inbox.filter { it.tag != DumpTag.TODO }.map { Candidate("d${it.id}", it.text, PlanPick.FromDump(it.id), dump = it) }

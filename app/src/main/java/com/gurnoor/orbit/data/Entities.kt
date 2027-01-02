@@ -74,6 +74,8 @@ data class TaskEntity(
     val commitmentId: Long? = null,
     /** The colour picked for its block on Shape (a [com.gurnoor.orbit.domain.CalColour] key); null = the usual one. */
     val colorKey: String? = null,
+    /** 4.0 · "sometime this week": the Monday of that week (ORBIT_4_SPEC §6). Once it's over this means nothing. */
+    val weekOf: LocalDate? = null,
 )
 
 /** The size to show and award: the chosen one, or TaskSizer's guess for tasks from before 3.0. */
@@ -183,6 +185,15 @@ data class HabitEntity(
     /** Key from the log icon set (OrbitIcons.logIcon). */
     val icon: String = "spark",
     val activeInLog: Boolean = true,
+    // 4.0 (ORBIT_4_SPEC §3): a rhythm with a number of times a week. Not [target], which is what one day needs.
+    /** 1..7; null = a daily rhythm. One week can differ: [WeekRhythmEntity]. */
+    val timesPerWeek: Int? = null,
+    val sessionMin: Int? = null,
+    /** The part of the day for its sessions, in minutes of the day. */
+    val windowStart: Int? = null,
+    val windowEnd: Int? = null,
+    /** Favourite days, bit 0 = Monday … bit 6 = Sunday. A wish, unlike [daysMask]. */
+    val preferredDays: Int? = null,
 )
 
 /**
@@ -268,7 +279,39 @@ data class IntentionEntity(
     val text: String,
     val target: Int,
     val rewardTreatId: Long? = null,
+    /** 4.0 · the rhythm it counts; null = evenings planned. */
+    val habitId: Long? = null,
 )
+
+// ---------- Orbit 4: plan your week (ORBIT_4_SPEC §10) ----------
+
+/** A rhythm's place in the week. Whether it happened is only ever in habit_checks. Suggestions are never saved. */
+@Entity(tableName = "rhythm_sessions", indices = [Index("habitId"), Index("date")])
+data class RhythmSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitId: Long,
+    val date: LocalDate,
+    /** Minutes of [date]'s clock; after midnight it goes past 1440. */
+    val start: Int,
+    val minutes: Int,
+    /** "Let it go": not offered another time this week. */
+    val letGo: Boolean = false,
+)
+
+/** A session with its rhythm's name: a place taken in the day. */
+data class LiveSession(val id: Long, val habitId: Long, val name: String, val date: LocalDate, val start: Int, val minutes: Int)
+
+/** A week that was set, or left for now. [weekStart] is its Monday. */
+@Entity(tableName = "week_plans")
+data class WeekPlanEntity(
+    @PrimaryKey val weekStart: LocalDate,
+    val setAt: LocalDateTime? = null,
+    val skippedAt: LocalDateTime? = null,
+)
+
+/** How many times a rhythm was set to in one week; 0 = not that week. No row = [HabitEntity.timesPerWeek]. */
+@Entity(tableName = "week_rhythms", primaryKeys = ["weekStart", "habitId"])
+data class WeekRhythmEntity(val weekStart: LocalDate, val habitId: Long, val times: Int)
 
 @Entity(tableName = "drop_events")
 data class DropEventEntity(

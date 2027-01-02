@@ -127,21 +127,21 @@ class CommitmentRepository(
 
     /** Free hours over the next seven days, or null with no calendar access. */
     suspend fun freeHours(): Int? {
-        val everyday = db.shape().everydayOnce().map { EverydayBlock(it.id, it.name, it.minutes, it.windowStart, it.windowEnd, it.daysMask, it.enabled) }
         val days = CommitmentLoad.days(clock.today()).map { date ->
             val view = calendar.dayOnce(date) ?: return null
-            CommitmentLoad.Day(
-                date,
-                // Orbit's own task blocks are often the commitment's hours: they'd count twice.
-                view.timed.filter { it.ledger?.source !in OWN_BLOCKS }.map { CommitmentLoad.Event(it.event.title, it.start, it.end) },
-                everyday,
-                db.shape().overridesOnce(date).map { EverydayOverride(it.blockId, it.start, it.skipped) },
-            )
+            load(view, db.everydayFor(date), db.shape().overridesOnce(date).map { EverydayOverride(it.blockId, it.start, it.skipped) })
         }
         return CommitmentLoad.freeHours(days, clock.zone())
     }
 
-    private companion object {
-        val OWN_BLOCKS = setOf(EventSource.BIG3, EventSource.TASK, EventSource.QUICK)
+    companion object {
+        private val OWN_BLOCKS = setOf(EventSource.BIG3, EventSource.TASK, EventSource.QUICK)
+
+        /** A day for [CommitmentLoad]. Orbit's own task blocks are often the commitment's hours: they'd count twice. */
+        fun load(view: DayView, everyday: List<EverydayBlock>, overrides: List<EverydayOverride>) = CommitmentLoad.Day(
+            view.date,
+            view.timed.filter { it.ledger?.source !in OWN_BLOCKS }.map { CommitmentLoad.Event(it.event.title, it.start, it.end) },
+            everyday, overrides,
+        )
     }
 }

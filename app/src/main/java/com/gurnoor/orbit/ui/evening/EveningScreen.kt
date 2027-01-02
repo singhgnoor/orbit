@@ -64,16 +64,16 @@ import com.gurnoor.orbit.ui.theme.OrbitTheme
 
 /** "EVENING · 1 TODAY → 2 TOMORROW → 3 PLACE" and three short bars (E1). */
 @Composable
-fun EveningSteps(step: Int, title: String) {
+fun EveningSteps(step: Int, title: String, weekStep: Boolean = false) {
     val c = OrbitTheme.colors
     val sp = OrbitTheme.spacing
     Column {
-        Kicker(stringResource(R.string.evening_kicker))
+        Kicker(stringResource(if (weekStep) R.string.week_evening_kicker else R.string.evening_kicker))
         Spacer(Modifier.height(sp.xs))
         Text(title, style = OrbitTheme.type.titleLg, color = c.textPrimary)
         Spacer(Modifier.height(sp.sm))
         Row(horizontalArrangement = Arrangement.spacedBy(sp.xs)) {
-            for (i in 1..3) {
+            for (i in 1..if (weekStep) 4 else 3) {
                 Box(
                     Modifier.weight(1f).height(OrbitTheme.sizes.stepBar).clip(OrbitTheme.shapes.pill)
                         .background(if (i <= step) c.textPowder else c.lineHairline),
@@ -86,7 +86,7 @@ fun EveningSteps(step: Int, title: String) {
 /** Step 1 (E1): Look back, mood, one phone line. [alone] = opened from Log after planning: just this step. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EveningTodayScreen(vm: EveningViewModel, alone: Boolean, onNext: () -> Unit, onShortNight: () -> Unit, onAnchors: () -> Unit, onPhone: () -> Unit) {
+fun EveningTodayScreen(vm: EveningViewModel, alone: Boolean, onNext: () -> Unit, onShortNight: () -> Unit, onAnchors: () -> Unit, onPhone: () -> Unit, weekStep: Boolean = false) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = OrbitTheme.colors
     val sp = OrbitTheme.spacing
@@ -100,7 +100,7 @@ fun EveningTodayScreen(vm: EveningViewModel, alone: Boolean, onNext: () -> Unit,
             }
         },
     ) {
-        item(key = "head") { EveningSteps(1, stringResource(R.string.evening_title_1)) }
+        item(key = "head") { EveningSteps(1, stringResource(R.string.evening_title_1), weekStep) }
         // Look back: skipped automatically when nothing was planned.
         if (ui.rows.isNotEmpty()) {
             item(key = "hero") {

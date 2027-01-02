@@ -3,44 +3,49 @@ package com.gurnoor.orbit.ui.screens.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gurnoor.orbit.data.AppContainer
+import com.gurnoor.orbit.data.CalendarState
 import com.gurnoor.orbit.data.DayPlanEntity
+import com.gurnoor.orbit.data.DayPlanner
 import com.gurnoor.orbit.data.DropEventEntity
 import com.gurnoor.orbit.data.DumpItemEntity
+import com.gurnoor.orbit.data.EventDraft
+import com.gurnoor.orbit.data.HabitEntity
+import com.gurnoor.orbit.data.LiveSession
 import com.gurnoor.orbit.data.PlanPick
+import com.gurnoor.orbit.data.PlannedDay
+import com.gurnoor.orbit.data.SessionOffer
 import com.gurnoor.orbit.data.TaskEntity
+import com.gurnoor.orbit.domain.ColorKind
+import com.gurnoor.orbit.domain.ColourPicker
+import com.gurnoor.orbit.domain.ContestFeed
 import com.gurnoor.orbit.domain.Energy
+import com.gurnoor.orbit.domain.EventSource
+import com.gurnoor.orbit.domain.OrbitEventKind
+import com.gurnoor.orbit.domain.ReminderRule
 import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.domain.XpRules
 import com.gurnoor.orbit.notify.NudgeEngine
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import com.gurnoor.orbit.data.CalendarState
-import com.gurnoor.orbit.data.DayPlanner
-import com.gurnoor.orbit.data.EventDraft
-import com.gurnoor.orbit.data.PlannedDay
-import com.gurnoor.orbit.domain.ColorKind
-import com.gurnoor.orbit.domain.ColourPicker
-import com.gurnoor.orbit.domain.ContestFeed
-import com.gurnoor.orbit.domain.EventSource
-import com.gurnoor.orbit.domain.OrbitEventKind
-import com.gurnoor.orbit.domain.ReminderRule
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 /** One calendar event, already formatted for the Up next list. */
 data class EventLine(val time: String, val title: String, val meta: String?)
+
+data class TodaySession(val habit: HabitEntity, val session: LiveSession, val done: Boolean)
 
 data class TodayUi(
     val loaded: Boolean = false,
@@ -62,6 +67,10 @@ data class TodayUi(
     val sealed: Boolean = false,
     val logEveningFrom: Int = 17 * 60,
     val dayStartMinutes: Int = 4 * 60,
+    /** Weekly rhythms with a place today (ORBIT_4_SPEC §3). */
+    val sessions: List<TodaySession> = emptyList(),
+    /** One at a time: a session whose day went by, and where it could go. */
+    val offer: SessionOffer? = null,
 ) {
     /** After 17:00 (or after midnight before the boundary), until the day is sealed. Never a badge. */
     val showCloseDay: Boolean get() {
@@ -90,9 +99,16 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
         }
     }
 
+    private val rhythms = day.flatMapLatest { d ->
+        combine(c.habits.habits, c.week.standing(d), c.habits.checks(d, d), c.week.offers(d)) { habits, standing, checks, offers ->
+            val done = checks.map { it.habitId }.toSet()
+            habits.mapNotNull { h -> standing[h.id]?.session?.let { TodaySession(h, it, h.id in done) } }.sortedBy { it.session.start } to offers.firstOrNull()
+        }
+    }
+
     private val totals = combine(c.xp.lifetime, c.plans.plannedDays, c.settings.settings) { xp, days, s -> Triple(xp, days, s) }
 
-    val ui: StateFlow<TodayUi> = combine(day, dayData, totals, c.dump.inbox, combine(c.tasks.candidates, events) { a, b -> a to b }) { d, data, tot, inbox, extra ->
+    val ui: StateFlow<TodayUi> = combine(day, dayData, totals, c.dump.inbox, combine(day.flatMapLatest { c.tasks.candidatesFor(it) }, events, rhythms) { a, b, r -> Triple(a, b, r) }) { d, data, tot, inbox, extra ->
         val (plan, tasks, drop, sealed) = data
         val (xp, days, s) = tot
         TodayUi(
@@ -113,6 +129,8 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
             sealed = sealed,
             logEveningFrom = s.logEveningFrom,
             dayStartMinutes = s.dayStartMinutes,
+            sessions = extra.third.first,
+            offer = extra.third.second,
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi())
 
@@ -181,8 +199,8 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
     private fun changed() = c.scope.launch { OrbitWidgetUpdater.update(c.appContext) }
 
     fun toggle(task: TaskEntity) = viewModelScope.launch { c.tasks.toggle(task); changed() }
-    fun edit(task: TaskEntity, title: String, note: String, size: com.gurnoor.orbit.domain.TaskSize? = null, commitmentId: Long? = task.commitmentId) =
-        viewModelScope.launch { c.tasks.edit(task, title, note, size, commitmentId); changed() }
+    fun edit(task: TaskEntity, title: String, note: String, size: com.gurnoor.orbit.domain.TaskSize? = null, commitmentId: Long? = task.commitmentId, weekOf: java.time.LocalDate? = task.weekOf) =
+        viewModelScope.launch { c.tasks.edit(task, title, note, size, commitmentId); if (weekOf != task.weekOf) c.tasks.setWeek(task.id, weekOf); changed() }
 
     /** 3.1 "Part of": what a task can belong to. */
     val commitments = c.commitments.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -200,6 +218,19 @@ class TodayViewModel(private val c: AppContainer, events: Flow<List<EventLine>?>
         changed()
         val restored = original.copy(calendarEventId = null, scheduledStart = null, scheduledEnd = null)
         _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.task_snack_let_go) { c.tasks.restore(restored) }
+    }
+
+    /** The normal check-in, the same one as on the Log. */
+    fun toggleSession(s: TodaySession) = viewModelScope.launch { c.habits.toggle(s.habit, day.value); changed() }
+
+    // In the app's scope: leaving Today never stops a calendar write halfway.
+    fun moveSession(o: SessionOffer) = c.scope.launch {
+        val r = c.week.move(o.old.id, o.new.date, o.new.span.start) ?: return@launch
+        _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.week_snack_moved) { c.week.undo(r.undo) }
+    }
+    fun letSessionGo(o: SessionOffer) = c.scope.launch {
+        val r = c.week.letGo(o.old.id)
+        _undo.value = com.gurnoor.orbit.ui.UndoLine(com.gurnoor.orbit.R.string.week_snack_let_go) { c.week.undo(r.undo) }
     }
 
     /** §4.3 note on a Quick task in the Big 3. */

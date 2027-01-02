@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,11 +17,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import com.gurnoor.orbit.R
+import com.gurnoor.orbit.data.EverydayBlockEntity
 import com.gurnoor.orbit.data.HabitEntity
 import com.gurnoor.orbit.data.IntentionEntity
 import com.gurnoor.orbit.data.TreatEntity
@@ -56,6 +59,9 @@ import com.gurnoor.orbit.ui.components.ProgressBar
 import com.gurnoor.orbit.ui.components.SectionHeader
 import com.gurnoor.orbit.ui.components.dashedBorder
 import com.gurnoor.orbit.ui.theme.OrbitTheme
+import com.gurnoor.orbit.ui.week.RhythmSheet
+import com.gurnoor.orbit.ui.week.WeekSnackbar
+import com.gurnoor.orbit.ui.week.rhythmCaption
 import java.time.LocalDate
 
 data class RhythmsActions(
@@ -63,7 +69,9 @@ data class RhythmsActions(
     val onToggleRest: () -> Unit = {},
     val onSaveHabit: (HabitEntity) -> Unit = {},
     val onArchiveHabit: (HabitEntity) -> Unit = {},
-    val onSaveIntention: (String, Int, Long?) -> Unit = { _, _, _ -> },
+    val onHandOver: (EverydayBlockEntity) -> Unit = {},
+    val onUndo: (suspend () -> Unit) -> Unit = {},
+    val onSaveIntention: (String, Int, Long?, Long?) -> Unit = { _, _, _, _ -> },
     val onRedeem: (TreatRow) -> Unit = {},
 )
 
@@ -73,7 +81,7 @@ fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions, afterHeader: (LazyListScope.
     var editingIntention by rememberSaveable { mutableStateOf(false) }
     var redeeming by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    OrbitScreen {
+    OrbitScreen(overlay = { WeekSnackbar(a.onUndo) }) {
         item(key = "header") {
             Row(Modifier.fillMaxWidth().padding(top = OrbitTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -105,7 +113,7 @@ fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions, afterHeader: (LazyListScope.
                         pair.forEach { row ->
                             HabitTile(
                                 name = row.habit.name,
-                                schedule = row.habit.scheduleCaption,
+                                schedule = rhythmCaption(row.habit),
                                 week = row.week,
                                 monthLabel = stringResource(R.string.month_count, row.monthCount),
                                 onClick = { a.onCheckIn(row.habit) },
@@ -137,10 +145,10 @@ fun RhythmsScreen(ui: RhythmsUi, a: RhythmsActions, afterHeader: (LazyListScope.
 
     editingHabit?.let { id ->
         val h = ui.habits.firstOrNull { it.habit.id == id }?.habit ?: HabitEntity(name = "")
-        HabitSheet(h, onDismiss = { editingHabit = null }, onSave = a.onSaveHabit, onArchive = a.onArchiveHabit)
+        RhythmSheet(h, ui.everyday, onDismiss = { editingHabit = null }, onSave = a.onSaveHabit, onPutAway = a.onArchiveHabit, onHandOver = a.onHandOver)
     }
     if (editingIntention) {
-        IntentionSheet(ui.intention, ui.treats.map { it.treat }, onDismiss = { editingIntention = false }, onSave = a.onSaveIntention)
+        IntentionSheet(ui.intention, ui.treats.map { it.treat }, ui.habits.map { it.habit }, onDismiss = { editingIntention = false }, onSave = a.onSaveIntention)
     }
     redeeming?.let { id ->
         ui.treats.firstOrNull { it.treat.id == id }?.let { row ->
@@ -263,29 +271,15 @@ private fun TreatsCard(treats: List<TreatRow>, onRedeem: (TreatRow) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HabitSheet(habit: HabitEntity, onDismiss: () -> Unit, onSave: (HabitEntity) -> Unit, onArchive: (HabitEntity) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(habit.name) }
-    var schedule by rememberSaveable { mutableStateOf(habit.scheduleCaption) }
-    OrbitSheet(onDismiss = onDismiss) {
-        Text(stringResource(R.string.habit_edit_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
-        Spacer(Modifier.height(OrbitTheme.spacing.md))
-        OrbitTextField(name, { name = it }, stringResource(R.string.habit_name_hint), focusBorder = true)
-        Spacer(Modifier.height(OrbitTheme.spacing.sm))
-        OrbitTextField(schedule, { schedule = it }, stringResource(R.string.habit_schedule_hint), focusBorder = true)
-        Spacer(Modifier.height(OrbitTheme.spacing.lg))
-        OrbitButton(stringResource(R.string.action_save), {
-            if (name.isNotBlank()) onSave(habit.copy(name = name.trim(), scheduleCaption = schedule.trim()))
-            onDismiss()
-        }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
-        if (habit.id != 0L) CalmLink(stringResource(R.string.habit_archive), { onArchive(habit); onDismiss() }, Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun IntentionSheet(current: IntentionEntity?, treats: List<TreatEntity>, onDismiss: () -> Unit, onSave: (String, Int, Long?) -> Unit) {
+private fun IntentionSheet(current: IntentionEntity?, treats: List<TreatEntity>, rhythms: List<HabitEntity>, onDismiss: () -> Unit, onSave: (String, Int, Long?, Long?) -> Unit) {
+    var counts by rememberSaveable { mutableStateOf(current?.habitId) }
     var text by rememberSaveable { mutableStateOf(current?.text.orEmpty()) }
     var target by rememberSaveable { mutableIntStateOf(current?.target ?: 5) }
+    // The words follow what it counts, until they're my own.
+    val usual = stringResource(R.string.intention_default)
+    val follow = { name: String -> if (text.isBlank() || text == usual || rhythms.any { it.name == text }) text = name }
     var reward by rememberSaveable { mutableStateOf(current?.rewardTreatId) }
     OrbitSheet(onDismiss = onDismiss) {
         Text(stringResource(R.string.intention_edit_title), style = OrbitTheme.type.titleMd, color = OrbitTheme.colors.textPrimary)
@@ -295,7 +289,16 @@ private fun IntentionSheet(current: IntentionEntity?, treats: List<TreatEntity>,
         Text(stringResource(R.string.intention_target), style = OrbitTheme.type.label, color = OrbitTheme.colors.textSecondary)
         Spacer(Modifier.height(OrbitTheme.spacing.xs))
         Row(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
-            (3..7).forEach { n -> OrbitChip("$n", target == n, { target = n }) }
+            (1..7).forEach { n -> OrbitChip("$n", target == n, { target = n }, Modifier.weight(1f)) }
+        }
+        if (rhythms.isNotEmpty()) {
+            Spacer(Modifier.height(OrbitTheme.spacing.md))
+            Text(stringResource(R.string.intention_counts), style = OrbitTheme.type.label, color = OrbitTheme.colors.textSecondary)
+            Spacer(Modifier.height(OrbitTheme.spacing.xs))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs), verticalArrangement = Arrangement.spacedBy(OrbitTheme.spacing.xs)) {
+                OrbitChip(stringResource(R.string.intention_counts_evenings), counts == null, { counts = null; follow(usual) })
+                rhythms.forEach { h -> OrbitChip(h.name, counts == h.id, { counts = h.id; follow(h.name); h.timesPerWeek?.let { target = it } }) }
+            }
         }
         Spacer(Modifier.height(OrbitTheme.spacing.md))
         Text(stringResource(R.string.intention_reward), style = OrbitTheme.type.label, color = OrbitTheme.colors.textSecondary)
@@ -305,7 +308,7 @@ private fun IntentionSheet(current: IntentionEntity?, treats: List<TreatEntity>,
             treats.forEach { t -> OrbitChip(t.name, reward == t.id, { reward = t.id }) }
         }
         Spacer(Modifier.height(OrbitTheme.spacing.lg))
-        OrbitButton(stringResource(R.string.action_save), { onSave(text, target, reward); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
+        OrbitButton(stringResource(R.string.action_save), { onSave(text, target, reward, counts); onDismiss() }, Modifier.fillMaxWidth(), style = ButtonStyle.Secondary)
     }
 }
 

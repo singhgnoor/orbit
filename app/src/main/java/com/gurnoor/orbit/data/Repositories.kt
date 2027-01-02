@@ -21,14 +21,13 @@ import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.domain.TaskSize
 import com.gurnoor.orbit.domain.TaskSizer
 import com.gurnoor.orbit.domain.Triage
+import com.gurnoor.orbit.domain.Weeks
 import com.gurnoor.orbit.domain.XpRules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.temporal.TemporalAdjusters
 
 // ---------- XP ----------
 
@@ -135,6 +134,14 @@ class TaskRepository(
     fun plannedFor(date: LocalDate): Flow<List<TaskEntity>> = db.tasks().plannedFor(date)
     val candidates: Flow<List<TaskEntity>> = db.tasks().unscheduledOpen()
 
+    /** The same, with that week's things first when a day of it is planned (ORBIT_4_SPEC §6). */
+    fun candidatesFor(day: LocalDate): Flow<List<TaskEntity>> = candidates.map { l -> l.sortedBy { !Weeks.isFor(it.weekOf, day) } }
+
+    fun forWeek(weekStart: LocalDate): Flow<List<TaskEntity>> = db.tasks().forWeek(weekStart)
+
+    /** Null = any week: it stays an ordinary task. */
+    suspend fun setWeek(taskId: Long, weekOf: LocalDate?) = db.withTransaction { db.tasks().byId(taskId)?.let { db.tasks().update(it.copy(weekOf = weekOf)) } }
+
     suspend fun complete(task: TaskEntity) {
         if (task.status == TaskStatus.DONE) return
         db.tasks().update(task.copy(status = TaskStatus.DONE, completedAt = clock.now()))
@@ -200,11 +207,11 @@ class TaskRepository(
      * New tasks get a size. With [size] (the chips were on screen, preselected or changed) it's
      * the user's choice; without, TaskSizer's guess, shown faded until confirmed or placed.
      */
-    suspend fun add(title: String, plannedFor: LocalDate? = null, slot: Int? = null, size: TaskSize? = null): Long {
+    suspend fun add(title: String, plannedFor: LocalDate? = null, slot: Int? = null, size: TaskSize? = null, weekOf: LocalDate? = null): Long {
         val g = TaskSizer.guess(title)
         return db.tasks().insert(
             TaskEntity(
-                title = title.trim(), plannedFor = plannedFor, slot = slot, createdAt = clock.now(),
+                title = title.trim(), plannedFor = plannedFor, slot = slot, createdAt = clock.now(), weekOf = weekOf,
                 size = size ?: g.size, sizeConfirmed = size != null, estimateMin = g.minutes?.takeIf { size == null || size == g.size },
             ),
         )
@@ -282,10 +289,11 @@ class DumpRepository(private val db: OrbitDatabase, private val clock: AppClock)
         val now = clock.now()
         db.withTransaction {
             when (to) {
-                Triage.TOMORROW, Triage.TASK -> db.tasks().insert(
+                Triage.TOMORROW, Triage.TASK, Triage.WEEK -> db.tasks().insert(
                     TaskEntity(
                         title = item.text, source = TaskSource.DUMP, createdAt = item.createdAt, suggestNext = to == Triage.TOMORROW,
                         size = size, sizeConfirmed = size != null,
+                        weekOf = if (to == Triage.WEEK) Weeks.toPlan(clock.today()) else null,
                     ).withGuessedSize(),
                 )
                 Triage.NOTE -> db.notes().insert(
@@ -422,7 +430,6 @@ class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock
         if (rest) db.habits().addRestDay(RestDayEntity(date)) else db.habits().removeRestDay(date)
 
     suspend fun save(habit: HabitEntity) = if (habit.id == 0L) db.habits().insert(habit) else { db.habits().update(habit); habit.id }
-    suspend fun archive(habit: HabitEntity) = db.habits().update(habit.copy(archived = true))
 
     /**
      * Adds an idea from L4. If the same anchor was removed earlier (same name and kind), it comes back
@@ -437,7 +444,10 @@ class HabitRepository(private val db: OrbitDatabase, private val clock: AppClock
             db.habits().insert(template.copy(id = 0, order = order, archived = false, activeInLog = true))
         }
     }
-    suspend fun reorder(ordered: List<HabitEntity>) = db.habits().updateAll(ordered.mapIndexed { i, h -> h.copy(order = i) })
+    /** Only the order changes: the list on screen may be older than the rows. */
+    suspend fun reorder(ordered: List<HabitEntity>) = db.withTransaction {
+        db.habits().updateAll(ordered.mapIndexedNotNull { i, h -> db.habits().byId(h.id)?.copy(order = i) })
+    }
 
     /** Default anchors on first run (DAILY_LOG_SPEC §4). Only when there are no habits at all. */
     suspend fun ensureDefaults() = db.withTransaction {
@@ -558,7 +568,7 @@ class TreatRepository(private val db: OrbitDatabase, private val clock: AppClock
     suspend fun saveIntention(i: IntentionEntity) = db.treats().upsertIntention(i)
 
     companion object {
-        fun weekStart(date: LocalDate): LocalDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        fun weekStart(date: LocalDate): LocalDate = Weeks.start(date)
     }
 }
 

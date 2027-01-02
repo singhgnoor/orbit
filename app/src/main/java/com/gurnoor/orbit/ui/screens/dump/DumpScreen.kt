@@ -497,6 +497,11 @@ private fun InboxItem(item: DumpItemEntity, today: LocalDate, open: Boolean, onC
                     TriageButton(stringResource(R.string.triage_done), primary = false, Modifier.weight(1f)) { onDone() }
                 }
             }
+            // ORBIT_4_SPEC §6: no day yet, but that week. On Sunday it means the coming one.
+            Row(Modifier.padding(top = OrbitTheme.spacing.xs)) {
+                val next = com.gurnoor.orbit.domain.Weeks.toPlan(today).isAfter(today)
+                TriageButton(stringResource(if (next) R.string.triage_week_next else R.string.triage_week), primary = false, Modifier.fillMaxWidth()) { onTriage(Triage.WEEK) }
+            }
           }
         }
     }

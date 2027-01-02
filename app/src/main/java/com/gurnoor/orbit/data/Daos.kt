@@ -37,6 +37,13 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE status = 'OPEN' AND plannedFor IS NULL ORDER BY suggestNext DESC, priority, createdAt DESC")
     fun unscheduledOpen(): Flow<List<TaskEntity>>
 
+    /** "Sometime this week", the done ones too. */
+    @Query("SELECT * FROM tasks WHERE weekOf = :weekStart AND status != 'LET_GO' ORDER BY createdAt, id") fun forWeek(weekStart: LocalDate): Flow<List<TaskEntity>>
+
+    /** Open tasks with a time that only Orbit knows about (the others are on the calendar). */
+    @Query("SELECT * FROM tasks WHERE status = 'OPEN' AND calendarEventId IS NULL AND scheduledStart >= :from AND scheduledStart < :to")
+    fun timedInOrbit(from: Instant, to: Instant): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun byId(id: Long): TaskEntity?
 
@@ -300,6 +307,7 @@ interface ShapeDao {
     @Update suspend fun updateEveryday(b: EverydayBlockEntity)
 
     @Query("SELECT * FROM everyday_overrides WHERE date = :date") fun overrides(date: LocalDate): Flow<List<EverydayOverrideEntity>>
+    @Query("SELECT * FROM everyday_overrides WHERE date >= :from AND date <= :to") fun overridesBetween(from: LocalDate, to: LocalDate): Flow<List<EverydayOverrideEntity>>
     @Query("SELECT * FROM everyday_overrides WHERE date = :date") suspend fun overridesOnce(date: LocalDate): List<EverydayOverrideEntity>
     @Upsert suspend fun upsertOverride(o: EverydayOverrideEntity)
 
@@ -367,4 +375,36 @@ interface DecisionDao {
     /** Orbit dev's sample data only (SeedData). */
     @Query("DELETE FROM decisions") suspend fun clearSample()
     @Query("DELETE FROM decision_notes") suspend fun clearSampleNotes()
+}
+
+/** Orbit 4 (ORBIT_4_SPEC §10). */
+@Dao
+interface WeekDao {
+    @Query("SELECT * FROM rhythm_sessions WHERE date >= :from AND date <= :to ORDER BY date, start") fun sessions(from: LocalDate, to: LocalDate): Flow<List<RhythmSessionEntity>>
+    @Query("SELECT * FROM rhythm_sessions WHERE date >= :from AND date <= :to ORDER BY date, start") suspend fun sessionsOnce(from: LocalDate, to: LocalDate): List<RhythmSessionEntity>
+    @Query("SELECT * FROM rhythm_sessions WHERE id = :id") suspend fun session(id: Long): RhythmSessionEntity?
+    /** Sessions that hold a place in the day: not let go, and their rhythm is still a weekly one. */
+    @Query("SELECT s.id, s.habitId, h.name, s.date, s.start, s.minutes FROM rhythm_sessions s JOIN habits h ON h.id = s.habitId WHERE s.letGo = 0 AND h.archived = 0 AND h.timesPerWeek IS NOT NULL ORDER BY s.date, s.start")
+    fun live(): Flow<List<LiveSession>>
+    @Query("SELECT s.id, s.habitId, h.name, s.date, s.start, s.minutes FROM rhythm_sessions s JOIN habits h ON h.id = s.habitId WHERE s.letGo = 0 AND h.archived = 0 AND h.timesPerWeek IS NOT NULL ORDER BY s.date, s.start")
+    suspend fun liveOnce(): List<LiveSession>
+    @Upsert suspend fun putSessions(s: List<RhythmSessionEntity>)
+    @Query("DELETE FROM rhythm_sessions WHERE id IN (:ids)") suspend fun deleteSessions(ids: Collection<Long>)
+    @Insert suspend fun insertSession(s: RhythmSessionEntity): Long
+    @Update suspend fun updateSession(s: RhythmSessionEntity)
+    @Delete suspend fun deleteSession(s: RhythmSessionEntity)
+
+    @Query("SELECT * FROM week_plans WHERE weekStart = :weekStart") fun plan(weekStart: LocalDate): Flow<WeekPlanEntity?>
+    @Query("SELECT * FROM week_plans WHERE weekStart = :weekStart") suspend fun planOnce(weekStart: LocalDate): WeekPlanEntity?
+    @Upsert suspend fun upsertPlan(p: WeekPlanEntity)
+    @Query("DELETE FROM week_plans WHERE weekStart = :weekStart") suspend fun deletePlan(weekStart: LocalDate)
+
+    @Query("SELECT * FROM week_rhythms WHERE weekStart = :weekStart") fun rhythms(weekStart: LocalDate): Flow<List<WeekRhythmEntity>>
+    @Query("SELECT * FROM week_rhythms WHERE weekStart = :weekStart") suspend fun rhythmsOnce(weekStart: LocalDate): List<WeekRhythmEntity>
+    @Upsert suspend fun upsertRhythm(r: WeekRhythmEntity)
+    @Query("DELETE FROM week_rhythms WHERE weekStart = :weekStart") suspend fun deleteRhythms(weekStart: LocalDate)
+
+    @Query("DELETE FROM rhythm_sessions") suspend fun clearSessions()
+    @Query("DELETE FROM week_plans") suspend fun clearPlans()
+    @Query("DELETE FROM week_rhythms") suspend fun clearRhythms()
 }

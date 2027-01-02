@@ -227,4 +227,21 @@ class MigrationTest {
         helper.createDatabase(name, 8).close()
         helper.runMigrationsAndValidate(name, 10, true, *Migrations.ALL).close()
     }
+
+    /** ORBIT_4_SPEC §10: rhythms, tasks and the intention stay as they were, with the new columns empty. */
+    @Test fun v10ToV11AddsTheWeek() {
+        helper.createDatabase(name, 10).use { db ->
+            db.execSQL("INSERT INTO habits (id, name, scheduleCaption, `order`, archived, kind, target, moment, icon, activeInLog) VALUES (1, 'Read', '10 pages', 0, 0, 'MANUAL', 1, 'EVENING', 'book', 1)")
+            db.execSQL("INSERT INTO tasks (id, title, note, source, priority, status, createdAt, suggestNext) VALUES (1, 'Read chapter 4', '', 'MANUAL', 2, 'OPEN', 1000, 0)")
+            db.execSQL("INSERT INTO intentions (weekStart, text, target) VALUES (20822, 'plan most evenings', 5)")
+        }
+        helper.runMigrationsAndValidate(name, 11, true, *Migrations.ALL).use { db ->
+            db.query("SELECT h.name, t.title, i.target, h.timesPerWeek, h.sessionMin, h.windowStart, h.windowEnd, h.preferredDays, t.weekOf, i.habitId FROM habits h, tasks t, intentions i").use { c ->
+                c.moveToFirst(); assertEquals(1, c.count)
+                assertEquals("Read", c.getString(0)); assertEquals("Read chapter 4", c.getString(1)); assertEquals(5, c.getInt(2))
+                for (i in 3..9) assert(c.isNull(i))
+            }
+            for (t in listOf("rhythm_sessions", "week_plans", "week_rhythms")) db.query("SELECT COUNT(*) FROM `$t`").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        }
+    }
 }

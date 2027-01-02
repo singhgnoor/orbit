@@ -7,13 +7,13 @@ import com.gurnoor.orbit.data.AppContainer
 import com.gurnoor.orbit.data.CalendarState
 import com.gurnoor.orbit.data.DayView
 import com.gurnoor.orbit.data.EventDraft
-import com.gurnoor.orbit.data.EverydayBlockEntity
 import com.gurnoor.orbit.data.EverydayOverrideEntity
 import com.gurnoor.orbit.data.TaskEntity
 import com.gurnoor.orbit.data.effectiveSize
+import com.gurnoor.orbit.data.everydayFlow
 import com.gurnoor.orbit.data.minutes
-import com.gurnoor.orbit.domain.ColorKind
 import com.gurnoor.orbit.domain.CalColour
+import com.gurnoor.orbit.domain.ColorKind
 import com.gurnoor.orbit.domain.ColourPicker
 import com.gurnoor.orbit.domain.DayShifter
 import com.gurnoor.orbit.domain.EventSource
@@ -29,21 +29,21 @@ import com.gurnoor.orbit.domain.TaskSize
 import com.gurnoor.orbit.domain.TaskStatus
 import com.gurnoor.orbit.ui.UndoLine
 import com.gurnoor.orbit.widget.OrbitWidgetUpdater
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 /** A class or event from another calendar (or an Orbit event that isn't a task): it never moves. */
 data class FixedItem(val key: String, val title: String, val span: Span, val colorKey: String?, val displayColor: Int)
@@ -144,15 +144,15 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
 
     private val inputs = combine(
         c.db.tasks().plannedFor(date),
-        c.tasks.candidates,
-        c.calendarService.day(date),
+        c.tasks.candidatesFor(date),
+        c.calendarService.dayInOrbit(date),
         c.calendarService.state,
-        combine(c.db.shape().everyday(), c.db.shape().overrides(date), c.settings.settings) { e, o, s -> Triple(e, o, s) },
+        combine(c.db.everydayFlow(date), c.db.shape().overrides(date), c.settings.settings) { e, o, s -> Triple(e, o, s) },
     ) { planned, cands, view, state, ev -> Inputs(planned, cands, view, state, ev.first, ev.second, ev.third.breathingRoom, ev.third.colourMap) }
 
     private data class Inputs(
         val planned: List<TaskEntity>, val candidates: List<TaskEntity>, val view: DayView?, val state: CalendarState,
-        val everyday: List<EverydayBlockEntity>, val overrides: List<EverydayOverrideEntity>, val breathing: Boolean,
+        val everyday: List<EverydayBlock>, val overrides: List<EverydayOverrideEntity>, val breathing: Boolean,
         val colours: Map<ColorKind, String>,
     )
 
@@ -201,9 +201,8 @@ class ShapeViewModel(private val c: AppContainer, val date: LocalDate) : ViewMod
         }
         tray.sortWith(compareBy({ !it.bigThree }, { it.task?.slot ?: 9 }, { !it.isQuick }))
 
-        val everydayBlocks = i.everyday.map { EverydayBlock(it.id, it.name, it.minutes, it.windowStart, it.windowEnd, it.daysMask, it.enabled) }
         val overrides = i.overrides.map { EverydayOverride(it.blockId, it.start, it.skipped) }
-        val placed = EverydayPlacer.place(everydayBlocks, date.dayOfWeek, fixed.map { Fixed(it.title, it.span) }, blocks.map { it.span }, overrides)
+        val placed = EverydayPlacer.place(i.everyday, date.dayOfWeek, fixed.map { Fixed(it.title, it.span) }, blocks.map { it.span }, overrides)
         val byId = i.everyday.associateBy { it.id }
         val everyday = placed.filter { !it.fromEvent }.map { p ->
             val b = byId[p.blockId]!!
